@@ -1,0 +1,31 @@
+this_project:
+  project_dir: "."
+  fastqfiles_dir:    "Fastqfiles"
+  fastqc_dir: "FastQC"
+  multiqc_dir: "multiqc_data"
+  trimmed_dir: "Trimmed"
+  read_taxonomy_dir: "Read_taxonomy"
+  resvar: 
+    new_resvar: "new_variants"
+    all_resvar: "all_samples_variants"
+  resistance: "Resistance"
+  mtbseq_dir: "."
+all:
+  resmut_dir: "resistance_catalog"
+  resistance: "Resistance"
+  kraken_summary: "Taxa_summary_all"
+  comperative_analysis:
+    topdir: "Comparative_analysis"
+    draftdirs:
+      full_genome: "full_genome"
+      lineage: "draft_lineage"
+      SNPs4000: "draft_4000SNPs"
+      SNPs30956: "draft_30956SNPs"
+    Clusters_0SNPs: "Clusters_0SNPs"
+mtbseq:
+  called: "Called"
+  position_table: "Position_Tables"
+  statistics: "Statistics"
+  joint: "Joint"
+  amend: "Amend"
+  groups: "Groups"

@@ -1,0 +1,9 @@
+io_copy_path_to_ram <- function(path) {
+  
+  if (ram_enough(path)) {
+    message(paste("Copying", path, "to /dev/shm"))
+    x = system(paste("cp -r", path,  "/dev/shm"))
+    return(x ==0)
+  } else return(FALSE)
+  
+}

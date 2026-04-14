@@ -1,0 +1,63 @@
+# Analysing sequence quantity and quality of each library
+step_quality_trim <- function(config) {
+  step_name = "Step: Trimmomatic quality trimming"
+  message(step_name)
+  
+  # 1. Validate inputs
+  input_files <- io_list_input_files(
+    config$dirs$this_project$fastqfiles_dir, 
+    patterns = config$filename_patterns$fastq_patterns
+      )
+  
+  # 2. get metadata
+  # metadata <-  get_sample_info(input_files, config$filename_patterns$fastq_patterns)
+  metadata = io_read_table(file.path(config$dirs$this_project$project_dir, 
+                                     config$filenames$metadata))
+  
+  # 3. Create results directory
+  trimmed_dir = file.path(config$dirs$this_project$project_dir, 
+                          config$dirs$this_project$trimmed_dir)
+  io_create_dirs(trimmed_dir, NULL)
+  
+  # 4. Find sample IDs for which we already have trimmed files. 
+  # We don't need to run it again
+  trimmed_pattern = config$filename_patterns$fastq_patterns$trimmomatic
+  preexist = io_check_preexist(dir = trimmed_dir, 
+                              sampleids = metadata$ID, 
+                              filename_pattern = trimmed_pattern, 
+                              n = 2)
+  if (length(preexist) >0) {
+    cat(paste(paste("Already have trimmed files for",preexist), collapse = "\n"))  
+    cat("\n")
+  }
+  
+  metadata1 = metadata[!metadata$ID %in% preexist,]
+ 
+  # 4. Number of cores to use
+  n_cores = get_n_cores(config$parameters$nc)
+  
+  # 5. Run Trimmomatic
+  if (nrow(metadata1) > 0)
+    io_run_trimmomatic(input_files = input_files, 
+                     output_dir = trimmed_dir, 
+                     sample_info = metadata, 
+                     trim_param = config$parameters$trim_param, 
+                     nc = n_cores)  
+  # 6. Adding trimmed files to metadata
+  preexist = io_find_preexist(dir = trimmed_dir, 
+                               sampleids = metadata$ID, 
+                               filename_pattern = trimmed_pattern)
+  metadata = add_trimmed_to_metadata(metadata = metadata, 
+                                     preexist = preexist, 
+                                    trimmed_pattern = trimmed_pattern)
+  
+  # 7. Write metadata
+  io_write_tsv(
+    metadata,
+    file.path(config$dirs$this_project$project_dir, 
+              config$filenames$metadata)
+  )
+  
+  cat("\n")
+  invisible(metadata)
+}

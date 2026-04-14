@@ -1,0 +1,87 @@
+# Analysing sequence quantity and quality of each library
+step_fastqc <- function(config) {
+  step_name = "Step: Fastqc quality control"
+  message(step_name)
+  
+  # 1. Validate inputs
+  input_files <- io_list_input_files(
+    config$dirs$this_project$fastqfiles_dir, 
+    patterns = config$filename_patterns$fastq_patterns)
+  
+  # 2. Create results directory
+  fastqc_dir = file.path(config$dirs$this_project$project_dir,
+                         config$dirs$this_project$fastqc_dir)
+  io_create_dirs(fastqc_dir, NULL)
+  
+  # 3. Read metadata
+  metadatafile = file.path(config$dirs$this_project$project_dir, 
+                           config$filenames$metadata)
+  metadata = read.delim(metadatafile, stringsAsFactors = F, check.names = F)
+  
+  # 4. Find sample IDs for which the analysis was already run. 
+  # We don't need to run it again
+  preexist_html = io_check_preexist(dir = fastqc_dir, 
+                              sampleids = metadata$ID, 
+                              filename_pattern = config$filename_patterns$fastqc$html, 
+                              n = 2)
+  preexist_zip = io_check_preexist(dir = fastqc_dir, 
+                                   sampleids = metadata$ID, 
+                                   filename_pattern = config$filename_patterns$fastqc$zip, 
+                                  n = 2)
+  preexist = intersect(preexist_html, preexist_zip)
+  if (length(preexist) > 0) {
+    cat(paste(paste("Already have Fastqc files for",preexist), collapse = "\n"))
+    cat("\n")
+  }
+  
+  metadata1 = metadata[!metadata$ID %in% preexist,]
+  if (nrow(metadata1) >0) {
+    
+    # 5. number of cores to use
+    n_cores = get_n_cores(config$parameters$nc)
+    
+    # 6. run fastqc
+    io_run_fastqc(input_files, fastqc_dir, n_cores)  
+    
+  }
+
+ 
+  # 5. run multiqc
+  
+  # Checking if we already ran multiqc
+  multiqc_dir = io_list_input_files(fastqc_dir, 
+                                    patterns = config$filename_patterns$multiqc_dir)
+  statfile = lapply(multiqc_dir, io_list_input_files, 
+                    patterns = config$filenames$multiqc_stat)
+  statfile = unlist(statfile)
+  if (length(statfile) > 0) 
+    statfile = statfile[file.exists(statfile)]
+  while (length(statfile) >0) {
+    f = statfile[1]
+    qc_stat = io_read_table(f)
+    # Making sure all samples appear in the statistics file
+    ind = lapply(qc_stat$Sample, function(x)
+      grep(x, basename(input_files)))
+    ind = unlist(ind)
+    if (all(sort(ind) == seq_len(length(input_files)))) {
+      old_multiqc_dir = dirname(f)
+      new_multiqc_dir <- old_multiqc_dir |>
+        stringr::str_replace(basename(old_multiqc_dir), 
+                             config$dirs$this_project$multiqc_dir)
+      if (old_multiqc_dir != new_multiqc_dir) {
+        io_copy(old_multiqc_dir, new_multiqc_dir)
+        new_multiqc_file <- new_multiqc_dir |>
+          stringr::str_replace("_data$", "_report.html")
+        old_multiqc_file <- old_multiqc_dir |>
+          stringr::str_replace("_data$", "_report.html")
+        io_copy(old_multiqc_file, new_multiqc_file)
+      }
+      cat("\n")
+      return(invisible())
+    }
+    statfile = statfile[-1]
+  }
+  io_run_multiqc(dir = fastqc_dir, env = config$conda_env$multiqc)
+  cat("\n")
+  invisible(fastqc_dir)
+}

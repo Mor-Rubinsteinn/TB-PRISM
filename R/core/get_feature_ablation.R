@@ -1,0 +1,79 @@
+get_feature_ablation = function(uncovered,
+                                res_region, 
+                                vcatalog, 
+                                uc_length = 50, 
+                                ignore_uncovered = c("rpoA_upstream_deletion", 
+                                                     "rrl_deletion")) {
+ 
+  if (length(uncovered)== 0 || nrow(uncovered) == 0) return(NULL)
+  
+  names(uncovered)[1] = "POS"
+  
+  if ("Allel" %in% names(uncovered))
+    names(uncovered)[names(uncovered) == "Allel"] = "Allele"
+  
+  # take only large enough deletions
+  uncovered = large_deletions(uncovered, uc_length=uc_length) # Only long enough regions are taken into account
+  if (length(uncovered)== 0 || nrow(uncovered) == 0) return(NULL)
+  
+  # Taking only uncovered regions relevant for resistance
+  x = sapply(uncovered$POS, function(p)
+    sum(p>=res_region$From & p <= res_region$To) >0)
+  if (sum(x) == 0) return(NULL)
+  uncovered = uncovered[x,]
+  
+  uncovered$ResistanceRegion = sapply(uncovered$POS, function(p)
+    res_region$GeneName[res_region$From<=p & res_region$To>=p][1])
+  
+  uncovered = merge_uncovered(uncovered) # Merging adjacent uncovered points
+  variant = paste(uncovered$ResistanceRegion, "deletion", sep = "_")
+  
+  # Ignoring some uncovered regions that are known to be artefacts
+  x = variant %in% ignore_uncovered
+  if (all(x)) return(NULL)
+  uncovered = uncovered[!x, ]
+  variant = variant[!x]
+  
+  
+  # Finding deletions that appear explicitly in the catalog of variants
+  ind = find_id_in_table(ID = variant, 
+                         df = vcatalog, 
+                         id_column = "variant", 
+                         mustall = FALSE, 
+                         IDname = "genomic deletions")
+    
+  a = vcatalog[unlist(ind),]
+  a$POS = uncovered$POS[sapply(ind, length)==1]
+  
+  # Deletions that do not appear in the catalog:
+  variant = variant[!(variant %in% vcatalog$variant)]
+  if (length(variant) >0) {
+    b = vcatalog[seq_len(length(variant)),]
+    for (i in which(sapply(vcatalog, is.character))) 
+      b[[i]] = ""
+    b$chromosome = "NC_000962.3"
+    b$POS = uncovered$POS[sapply(ind, length)==0]
+    b$variant = variant
+    b$effect = "feature_ablation"
+    b$effect[grep("upstream", b$variant)] = "upstream_deletion"
+    b$effect[grep("downstream", b$variant)] = "downstream_deletion"
+    b$gene = variant |>
+      stringr::str_replace("_(up|down)stream", "") |>
+      stringr::str_replace("_deletion", "")
+    for (i in seq_len(length(variant))) {
+      region = variant[i] |> stringr::str_replace("_deletion", "")
+      drug = res_region$Drug[res_region$GeneName==region]
+      b[i, paste(drug, "Conf_Grade", sep = "_")] = "3) Unfamiliar mutation"
+    }
+    a = rbind(a,b)
+  }
+  n = nrow(a)
+  # Adding NA's in the cover and frequency columns
+  a = cbind(a, data.frame(COV = rep(NA, n), FREQ =  rep(NA, n), 
+                          gene_pos =  get_uncovered_gene_pos(a, res_region), 
+                          codon_number = rep(NA, n), 
+                          stringsAsFactors = F))
+  a$mutation[a$mutation == ""] = 
+    paste("Possible deletion of bases", a$gene_pos[a$mutation == ""])
+  return(a)
+}
