@@ -1,4 +1,4 @@
-pipeline_dir = normalizePath("/data/home/mor/TWP/TWP/")
+pipeline_dir = normalizePath("/data/home/mor/TAPWAT")
 
 f = list.files(file.path(pipeline_dir, "R", "core"), full.names = T)
 f = f[grep("helper", f, invert = T)]

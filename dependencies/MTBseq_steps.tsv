@@ -1,0 +1,14 @@
+TBstep	dir	file_type	file_pattern	comperative_analysis
+TBfull				
+TBbwa	Bam		<sampleid>_<lib>.bam$	
+TBrefine	GATK_Bam	bam	<sampleid>_<lib>.gatk.bam$	
+TBpile	Mpileup		<sampleid>_<lib>.gatk.mpileup$	
+TBlist	Position_Tables	postab	<sampleid>_<lib>.gatk_position_table.tab	input
+TBvariants	Called	variant	<sampleid>_<lib>.gatk_position_variants_cf4_cr4_fr75_ph4_outmode000.tab	input
+TBvariants	Called	uncovered	<sampleid>_<lib>.gatk_position_uncovered_cf4_cr4_fr75_ph4_outmode000.tab	input
+TBstats	Statistics	stattab	Mapping_and_Variant_Statistics.tab	
+TBstrains	Classification	lintab	Strain_Classification.tab	
+TBjoin	Joint	joint	<project>_joint_cf4_cr4_fr75_ph4_samples<nsamples>.tab	output
+TBamend	Amend	amend	<project>_joint_cf4_cr4_fr75_ph4_samples<nsamples>_amended.tab	output
+TBgroups	Groups	matrix	<project>_joint_cf4_cr4_fr75_ph4_samples<nsamples>_amended_u95_phylo_w[0-9]+.matrix$	output
+TBgroups	Groups	groups	<project>_joint_cf4_cr4_fr75_ph4_samples<nsamples>_amended_u95_phylo_w[0-9]+_d[0-9]+.groups	output
