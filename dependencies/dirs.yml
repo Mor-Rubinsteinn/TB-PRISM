@@ -10,6 +10,7 @@ this_project:
     all_resvar: "all_samples_variants"
   resistance: "Resistance"
   mtbseq_dir: "."
+  report: "Reports"
 all:
   resmut_dir: "resistance_catalog"
   resistance: "Resistance"

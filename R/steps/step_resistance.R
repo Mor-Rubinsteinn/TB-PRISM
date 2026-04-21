@@ -236,12 +236,13 @@ step_resistance <- function(config, snakemakefile) {
                       vcatalog = vcatalog)
   
   # 9. Getting lineage information, to identify M. canettii isolates which are PZA resistant
-  lineagefile = normalizePath(file.path(
+  mtbseqdir = normalizePath(file.path(
     config$dirs$this_project$project_dir, 
-                                        config$dirs$this_project$mtbseq_dir, 
-                                        "Classification", 
-                                        config$filenames$lineage))
-  
+    config$dirs$this_project$mtbseq_dir))
+  lineagefile = normalizePath(file.path(
+    mtbseqdir,
+    "Classification", 
+    config$filenames$lineage))
   lineage = io_read_table(lineagefile)
   
   # 10. Summarizing resistance to each drug

@@ -44,3 +44,4 @@ step_add_2_comparative_analysis(config)
 step_find_clusters(config = config, 
                    draft_table = draft_table, 
                    mtbseq_steps = mtbseq_steps)
+step_write_reports(config)

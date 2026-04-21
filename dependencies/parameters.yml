@@ -45,7 +45,7 @@ cutoffs:
 
 
  # What to do when a sample was already analyzed before with differnt results.
- # Can have the following valus:
+ # Can have the following values:
  #    skip - keep previous results
  #    replace - replace previous results with new ones
  #    quit - quit and report error
@@ -56,7 +56,7 @@ update_policy:
   resistance: "quit"
   
  # What to do when a sample was already add to comparative analysis from another run.
- # Can have the following valus:
+ # Can have the following values:
  #    skip - keep previous results
  #    replace - replace previous results with new ones
  #    quit - quit and report error
@@ -66,7 +66,7 @@ already_in_ca: "replace"
 
 
  # What to do when a sample does not meet creteria for including in MTBseq.
- # Can have the following valus:
+ # Can have the following values:
  #    skip - don't include this sample in MTBseq
  #    takeall - include all samples in MTBseq
  #    quit - quit and report error
@@ -75,5 +75,65 @@ already_in_ca: "replace"
 mtb_include_policy: "skip"
 comparative_analysis_include_policy: "skip"
 
+# How to get the sequencing date:
+# Can have the following values:
+#    skip - live blank
+#    seqfile_date - The creation date of the original raw sequencing fastq file
+#    ask_user - get as input from user
+seqdate: "seqfile_date"
 
-  
+# How to get the sequencing platform:
+# Can have the following values:
+#    skip - live blank
+#    ask_user - get as input from user
+seqplatform: "skip"
+
+# How to name of the sequencing run:
+# Can have the following values:
+#    skip - live blank
+#    origdirname - directory name of the original directory with sequence files
+#    ask_user - get as input from user
+seqrun: "origdirname"
+
+# Resisatnce mutations to include in the final report
+report_res_mutations:
+# Resistance mutations for 1st line drugs:
+  # Possible values:
+    # 1. status -  Report resistance status only,
+    # 2. high - Report resistance status and high probability mutations (categories 1 and 2),
+    # 3. high_unknown - Report resistance status, high probability mutations and mutations of unknown effect,
+    # 4. no_synonymous - Report resistance status and all mutations except for synonymous mutations,
+    # 5. all - Report resistance status and all mutations
+  first_line_mutations: "no_synonymous"
+  # Should resistance status and resistance mutations for 2nd line drugs be reported?
+  # Possible values:
+    # 1. no - Do not report 2nd line resistance status or mutations,
+    # 2. high_1line - Report 2nd line resistance only if 1st line probability of resistance is high
+    # 3. yes - Always report 2nd line resistance
+  report_2line: "yes"
+# Resistance mutations for 2st line drugs:
+# Possible values:
+    # 1. status -  Report resistance status only,
+    # 2. high - Report resistance status and high probability mutations (categories 1 and 2),
+    # 3. high_unknown - Report resistance status, high probability mutations and mutations of unknown effect,
+    # 4. no_synonymous - Report resistance status and all mutations except for synonymous mutations,
+    # 5. all - Report resistance status and all mutations
+  second_line_mutations: "no_synonymous"
+
+# Parameters for checking if a strain is BCG:
+# The region between ET2 primers must be absent while the regions between ET1 
+# primers and between ET3 primers must be covered to identify BCG.
+is_BCG:
+  bcgprimerstart:
+    ET1: 4350168
+    ET2: 4359672
+    ET3: 4359796
+  bcgprimerend:
+    ET1: 4350189
+    ET2: 4359693
+    ET3: 4359817
+  skipline: 4350000
+  step: 50000
+  max_ET2: 4
+  ET1plusET3_over_ET2: 10
+

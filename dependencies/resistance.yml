@@ -1,14 +1,16 @@
+res_catalog: "WHO-UCN-TB-2023.5"
+
 # A list of gene-drug pairs which contains the genes in 
 # which a Loss of Function mutation leads to resistance with 
 # confidence grade of 2. Column 2 in table 1 in the WHO document
-  LoF_grade2: 
-    effect:
+LoF_grade2:
+  effect:
       - "feature_ablation"
       - "start_lost"
       - "stop_gained"
       - "LoF"
       - "frameshift_variant"
-    gene:
+  gene:
       katG: "INH" 
       pncA: "PZA" 
       Rv0678:
@@ -27,7 +29,7 @@
       ethA: "ETO"   
       tlyA: "CAP"
 
-  highlevel_res:
+highlevel_res:
     MXF:
       gene: "gyrA"
       mutations:

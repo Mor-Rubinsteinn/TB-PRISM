@@ -1,28 +1,15 @@
-run_info = function(pipeline_dir, session = FALSE) {
-  msg = paste(basename(pipeline_dir), git_tag(pipeline_dir))
-  msg = c(msg, git_version(pipeline_dir))
-  timestamp <- format(Sys.time(), "%Y-%m-%d %H:%M:%S")
-  msg = c(msg, timestamp)
+run_info = function(pipeline_dir, 
+                    session = FALSE, 
+                    runtime = FALSE) {
+  info = paste(basename(pipeline_dir), git_tag(pipeline_dir))
+  info = c(info, git_version(pipeline_dir))
+  if (runtime) 
+    info = c(info, format(Sys.time(), "%Y-%m-%d %H:%M:%S"))
   if (session) {
-    sinfo = sessione_info()
-    msg = paste(c(msg, sinfo, ""), collapse = "\n")
+    sinfo = session_info()
+    info = paste(c(info, sinfo, ""), collapse = "\n")
   }
-  return(msg)
-}
-
-git_version = function(gitdir) {
-  cmd = paste("git --git-dir=", gitdir, "/.git log", sep ="")
-  x = system(cmd, intern = T)
-  x = x[1:(grep("^Date: ", x)[1])]
-  x = gsub(" +<.*@.*>", "", x)
-  x[length(x)] = gsub(" \\+[0-9]+$", "", x[length(x)])
-  return(x)
-}
-
-git_tag = function(gitdir) {
-  cmd = paste("git --git-dir=", gitdir, "/.git tag", sep ="")
-  x = system(cmd, intern = T)
-  return(x)
+  return(info)
 }
 
 session_info = function() {
@@ -31,4 +18,5 @@ session_info = function() {
   si = gsub("^\\[[0-9]+\\]", "", si)
   si = gsub("^ *", "", si)
   si = gsub(" +$", "", si)
+  return(si)
 }
