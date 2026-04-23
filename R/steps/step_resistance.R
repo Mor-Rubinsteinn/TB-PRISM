@@ -61,6 +61,9 @@ step_resistance <- function(config, snakemakefile) {
                    nc = config$parameters$nc)
   
   # 2. Create results directory
+  druglist = c(config$drugs$first_line, 
+               config$drugs$second_line)
+  
   resistance_dir = file.path(config$dirs$this_project$project_dir,
                                 config$dirs$this_project$resistance)
   io_create_dirs(resistance_dir)
@@ -143,7 +146,7 @@ step_resistance <- function(config, snakemakefile) {
                                        res_region = res_region, 
                                        vcatalog = vcatalog,
                                        LoF = config$resistance$LoF_grade2, 
-                                       drugs = names(config$drugs), 
+                                       drugs = names(druglist), 
                                        h37rv)
     
     if (is.null(new_mutations)) next
@@ -249,10 +252,10 @@ step_resistance <- function(config, snakemakefile) {
   resistance = lapply(metadata$ID, function(id)
                       get_resistance(mutations = mutations[[id]], 
                                      deletions = deletions[[id]], 
-                                     druglist = names(config$drugs),
+                                     druglist = names(druglist),
                                      highlevel_res = config$resistance$highlevel_res,
                                      res_region = res_region, 
-                                     lineage = lineage))
+                                     lineage = lineage[lineage$SampleID == id,]))
   names(resistance) = metadata$ID
   
   # 11. Writing resistance reports
@@ -263,7 +266,7 @@ step_resistance <- function(config, snakemakefile) {
     io_write_res_report(resistance = resistance[[id]], 
                         resistancefile = f, 
                         samplename = id, 
-                        druglist = config$drugs)
+                        druglist = druglist)
   }
   
   # 12. Compare to previous results, if they exist
@@ -279,7 +282,7 @@ step_resistance <- function(config, snakemakefile) {
       normalizePath(
         file.path(all_res_dir, f)))
     if (file.exists(f)) {
-      old_res = io_read_resistance(f, druglist = config$drugs)
+      old_res = io_read_resistance(f, druglist = druglist)
       # Getting a list of difference between new and old results
       difflist = compare_resistance_report(old_res = old_res, new_res = new_res)
       
@@ -300,7 +303,7 @@ step_resistance <- function(config, snakemakefile) {
       io_write_res_report(resistance = new_res, 
                           resistancefile = f, 
                           samplename = id, 
-                          druglist = config$drugs)
+                          druglist = druglist)
     }
   }
   

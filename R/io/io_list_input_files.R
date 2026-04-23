@@ -8,7 +8,7 @@ io_list_input_files <- function(input_files,
   input_files = input_files[!dir.exists(input_files)]
   
   # Checking that the files names follow the expected pattern
-  if (length(input_files > 0))
+  if (length(input_files) > 0)
     input_files = input_files[sapply(basename(input_files), 
                                      check_file_type, patterns = patterns)]
   

@@ -39,7 +39,7 @@ io_run_mtbseq = function(TBstep = "TBfull",
     args = c(args, "--window", window)
   
   if (length(distance))
-    args = c(args, "--distance", maxdist)
+    args = c(args, "--distance", distance)
   
 
   if (length(mincovf) >0) args = c(args, "--mincovf", mincovf)

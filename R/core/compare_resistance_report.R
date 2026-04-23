@@ -156,7 +156,7 @@ compare_drug_name = function(new_res, old_res) {
 check_drug_names = function(res) {
   resname = names(res)
   if (sum(duplicated(resname)) > 0) {
-    dupname = unique(resname(duplicated(resname))) 
+    dupname = unique(resname[duplicated(resname)]) 
     dupname = paste(dupname, collapse = ", ")
     m = paste("Drugs", dupname, "appear more than once")
     stop(m)
@@ -169,7 +169,7 @@ compare_summary = function(dnew_res, dold_res) {
   old_summmary = gsub("Mutation/s", "Mutation", old_summmary)
   old_summmary = gsub("confering", "conferring", old_summmary)
   if (new_summmary != old_summmary) {
-   return(paste0("New results: ", new_summmary[i], "; old results: ", old_summmary))
+   return(paste0("New results: ", new_summmary, "; old results: ", old_summmary))
   } else return(NULL)
 }
 

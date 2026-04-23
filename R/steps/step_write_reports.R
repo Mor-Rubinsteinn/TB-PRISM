@@ -1,8 +1,9 @@
 ### Create reports for each sample with species, lineage, coverage, 
 ### resistance and resistance mutations ###
 
-step_write_reports = function(cofig, 
-                              reference = "M. tuberculosis_H37Rv NC_000962.3") {
+step_write_reports = function(config, 
+                              reference = "M. tuberculosis_H37Rv NC_000962.3",
+                              pipeline_dir) {
   
   step_name = "Step: Write reports"
   message(step_name)

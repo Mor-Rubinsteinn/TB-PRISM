@@ -120,7 +120,7 @@ get_annotation = function(annotation_strings,
                                  infonames = infonames)
     # For the same mutation there may be several annotation, relative to several
     # genes. Choosing the most relevant one:
-    mut_annot = select_annotaion(mut_annot, infonaems, res_region)
+    mut_annot = select_annotaion(mut_annot, infonames, res_region)
   })
   return(do.call("rbind", annotation))
 }

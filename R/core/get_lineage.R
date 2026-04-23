@@ -2,8 +2,8 @@ get_lineage = function(lineage_file,
                        ids, 
                        postabfiles, 
                        is_BCG_params) {
-  lineage = io_read_table(lineagefile)
-  lineage = sort_table(ids = ids, df = lineage, dfname = lineagefile)
+  lineage = io_read_table(lineage_file)
+  lineage = sort_table(ids = ids, df = lineage, dfname = lineage_file)
   final_lineage = paste(lineage$`Coll lineage (easy)`, 
                         lineage$`Coll lineage_name (easy)`)
   x = lineage$`Homolka species` != "M. tuberculosis" & lineage$`Homolka species` != "unknown" &

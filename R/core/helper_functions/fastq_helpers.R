@@ -81,23 +81,17 @@ fastq_uniformat = function(filenames,
         patterns$r1_uniform_pattern |>
           stringr::str_replace("ID", fq_info$ID[i]) |>
           stringr::str_replace("LibNumber", fq_info$LibNumber[i])
-        # sub("ID", fq_info$ID[i], 
-        #     sub("LibNumber", fq_info$LibNumber[i], 
-        #         patterns$r1_uniform_pattern))
-      )
+          )
     } else {
       return(
         patterns$r1_uniform_pattern |>
           stringr::str_replace("1", "2") |>
           stringr::str_replace("ID", fq_info$ID[i]) |>
           stringr::str_replace("LibNumber", fq_info$LibNumber[i])
-        # sub("ID", fq_info$ID[i], 
-        #     sub("LibNumber", fq_info$LibNumber[i], 
-        #         sub("1", "2", 
-        #             patterns$r1_uniform_pattern)))
-      )
+        )
     }
   })
+  return(new_filenames)
 }
 
 get_sample_info = function(filenames, patterns) {

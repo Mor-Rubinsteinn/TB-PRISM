@@ -14,7 +14,7 @@ update_all_kraken = function(new_kraken,
             rbind(all_kraken[!all_kraken$SampleID %in% new_kraken$SampleID, ], new_kraken), 
           "ask_user_all" = ui_kraken_update_ask_user(
             new_kraken, 
-            all_new_kraken,
+            all_kraken,
             kraken_compare,
             all = TRUE),
           "ask_user_onebyone" = ui_kraken_update_ask_user(

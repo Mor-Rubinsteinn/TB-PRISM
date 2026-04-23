@@ -1,6 +1,6 @@
-# Getting a matrix of pairwise distances (in number of SNPs) between samples, 
-# and the cutoff for the minimum distance between samples to be considered as
-# belonging to the same cluster. Returning a data.frame of clusters
+#  Getting a pairwise distance matrix and a minimum distance cutoff.
+#  finding clusters with distances matching this cutoff. 
+#  Returning a data.frame of sample id and cluster it belongs to.
 matrix2cluster = function(mat, cutoff=0) {
   groups = data.frame(id = character(), group=character())
   i = 0
@@ -201,32 +201,6 @@ run_comparative_analysis = function(sample_id,
                              n_cores = n_cores)
   # invisible(NULL)
   return(tbjointcmd)
-}
-
-#  Getting a pairwise distance matrix and a minimum distance cutoff, 
-#  finding clusters with distances matching this cutoff. 
-#  Returning a data.frame of sample id and cluster it belongs to.
-matrix2cluster = function(mat, cutoff=0) {
-  groups = data.frame(id = character(), group=character())
-  i = 0
-  wh =  which(mat <= cutoff, arr.ind = T)
-  wh = wh[wh[, 1] < wh[, 2], , drop = F]
-  wh = cbind(rownames(mat)[wh[, 1]], rownames(mat)[wh[, 2]])
-  while (nrow(wh) >0) {
-    i = i+1
-    group = wh[1, ]
-    grouprows = 1
-    x = which(wh[, 1] %in% group | wh[, 2] %in% group)
-    while (length(grouprows) < length(x)) {
-      grouprows = x
-      group = as.character(wh[grouprows,])
-      x = which(wh[, 1] %in% group | wh[, 2] %in% group)
-    }  
-    group = sort(unique(group))
-    groups = rbind(groups, data.frame(id=group, group = paste("group", i, sep = "_")))
-    wh = wh[which(!(wh[, 1] %in% group | wh[, 2] %in% group)), , drop = F]
-  }
-  return(groups)
 }
 
 # Getting a list of data.frames. Each data.frame has two columns, sample ids and

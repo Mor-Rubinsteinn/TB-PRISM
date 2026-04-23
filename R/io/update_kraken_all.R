@@ -44,7 +44,7 @@ update_kraken_all = function(kraken_summary_all_file, kraken_summary_file, mode,
       all_kraken = switch(mode
             "replace" = {
               source(file.path(pipeline_root, "R", "core", "helper_functions", "add_and_replace_in_table.R"))
-              return(replace_kraken_summary(all_kraken, new_kraken))
+              return(add_and_replace_in_table(all_kraken, new_kraken, by="SampleID"))
             }, 
             "skip" = {
               rbind(all_kraken, 

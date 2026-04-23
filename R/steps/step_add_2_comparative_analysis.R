@@ -23,7 +23,8 @@ step_add_2_comparative_analysis = function(config) {
   statistics = io_read_table(statfile)   
   metadata = filter_by_cover(metadata = metadata, 
                              statistics = statistics, 
-                             min_cover = config$parameters$cutoffs$min_cover)
+                             min_cover = config$parameters$cutoffs$min_cover, 
+                             include_policy = config$parameters$comparative_analysis_include_policy)
   
   # 3. File created by MTBseq
   called_dir = normalizePath(file.path(config$dirs$this_project$project_dir,

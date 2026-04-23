@@ -18,7 +18,7 @@ add_2_drafts = function(draftdirs,
   io_import_files(
     input_files = sampleID$variantfile,
     destination_dir = file.path(draft, subdirs["called_dir"]),
-    destination_filenames = , basename(sampleID$variantfile),
+    destination_filenames = basename(sampleID$variantfile),
     mode = import_mode)
   
   io_import_files(

@@ -217,7 +217,7 @@ additional_rule_AMK_KAN = function(drugsummary, drugmut, drug, LoF_grade2) {
 
 canetti_PZA_rule = function(lineage, drugsummary) {
   i = grep("canet+i+", lineage$`Homolka species`)
-  if (length(i) > 0 && lineage$SampleID[i] == samplename)
+  if (length(i) > 0)
     drugsummary[["PZA"]] = "intrinsically resistant (M. canettii)"
   return(drugsummary)
 }

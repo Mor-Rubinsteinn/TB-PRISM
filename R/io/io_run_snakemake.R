@@ -1,7 +1,7 @@
 io_run_snakemake = function(env, snakefile, nc) {
   io_import_files(input_files = snakefile, 
                   destination_dir = ".", 
-                  destination_filenames = basename(snakemakefile), 
+                  destination_filenames = basename(snakefile), 
                   mode = "symlink")
   
   threads = get_n_cores(nc)

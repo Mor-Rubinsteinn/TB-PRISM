@@ -55,20 +55,6 @@ step_read_taxonomy <- function(config) {
   
   # 8. Checking that all samples have report files and updating metadata file
   
-  # ID_string = "\\(*\\[*[A-Za-z0-9-]+\\]*\\+*\\)+" # The string that matches the ID in the output filename pattern
-  # report_pattern <- 
-  #   report_pattern |>
-  #   stringr::str_replace(ID_string, "ID") |>
-  #   stringr::str_replace("\\$*$", "") |>
-  #   stringr::str_replace("^\\^*", "")
-  # metadata$report_file = sapply(metadata$ID, function(id) 
-  #   file.path(read_taxonomy_dir,
-  #             gsub("(ID|id)", id, report_pattern)))
-  # if (!all(file.exists(metadata$report_file)))
-  #   stop(paste(c("Missing report kraken2 report files:", 
-  #                  metadata$report_file[!file.exists(metadata$report_file)]), 
-  #                  sep = "\n"))
-  
   preexist = io_find_preexist(dir = read_taxonomy_dir, 
                               sampleids = metadata$ID, 
                               filename_pattern = report_pattern)
