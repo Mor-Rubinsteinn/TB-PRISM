@@ -61,14 +61,14 @@ check_pair = function(fq_info) {
   pair_table = table(fq_info$ID, fq_info$Read)
   x = lapply(1:2, function(read) {
     if (any(pair_table[, read] ==0)) {
-      stop(paste("Missing R1 file for", 
+      stop(paste(paste0("Missing R", read, " file for"),
                  paste(names(which(pair_table[, read] ==0)), collapse = ", ")))
     }
     if (any(pair_table[, read] > 1)) {
-      stop(paste("More than one R1 file for", 
+      stop(paste(paste0("More than one R", read, " file for"),
                  paste(names(which(pair_table[, read] > 1)), collapse = ", ")))
     }
-  })  
+  })
 }
 
 fastq_uniformat = function(filenames, 

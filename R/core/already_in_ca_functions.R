@@ -63,6 +63,10 @@ check_if_already_in_ca = function(metadata,
 
   msg = announce_prev_results(prev_dir)
   cat(msg, sep = "\n\n")
+  # Ignoring samples from the current directry that were already added 
+  x = names(which(sapply(prev_dir, function(x) x == getwd())))
+  sampleID = sampleID[!sampleID$ID %in% x, ]
+  prev_dir = prev_dir[!names(prev_dir) %in% x]
   return(prev_dir)
  }
 

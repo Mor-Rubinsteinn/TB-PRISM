@@ -7,7 +7,8 @@ io_run_snakemake = function(env, snakefile, nc) {
   threads = get_n_cores(nc)
   if (length(threads) <1 || threads <1)
     threads = 1
-  # system(paste("conda activate", env))
-  system(paste("snakemake --cores", threads, "--printshellcmds --show-failed-logs"))
-  # system("conda deactivate")
+
+  status = system(paste("snakemake --cores", threads, "--printshellcmds --show-failed-logs"))
+  if (status != 0)
+    stop("Snakemake failed with exit code ", status, ". Check logs above.")
 }

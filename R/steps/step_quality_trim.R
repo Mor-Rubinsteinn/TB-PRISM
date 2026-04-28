@@ -33,17 +33,17 @@ step_quality_trim <- function(config) {
   
   metadata1 = metadata[!metadata$ID %in% preexist,]
  
-  # 4. Number of cores to use
+  # 5. Number of cores to use
   n_cores = get_n_cores(config$parameters$nc)
   
-  # 5. Run Trimmomatic
+  # 6. Run Trimmomatic
   if (nrow(metadata1) > 0)
     io_run_trimmomatic(input_files = input_files, 
                      output_dir = trimmed_dir, 
                      sample_info = metadata, 
                      trim_param = config$parameters$trim_param, 
                      nc = n_cores)  
-  # 6. Adding trimmed files to metadata
+  # 7. Adding trimmed files to metadata
   preexist = io_find_preexist(dir = trimmed_dir, 
                                sampleids = metadata$ID, 
                                filename_pattern = trimmed_pattern)
@@ -51,7 +51,7 @@ step_quality_trim <- function(config) {
                                      preexist = preexist, 
                                     trimmed_pattern = trimmed_pattern)
   
-  # 7. Write metadata
+  # 8. Write metadata
   io_write_tsv(
     metadata,
     file.path(config$dirs$this_project$project_dir, 

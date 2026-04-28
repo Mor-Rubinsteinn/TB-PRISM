@@ -61,19 +61,14 @@ io_run_mtbseq = function(TBstep = "TBfull",
   if (length(check) >0) args = c(args, "--check", check)
   
   cat(paste0("\n", paste(c(cmd, args), collapse = " "), "\n"))
-  
-  if (!is.null(env))
-    system(paste("conda activate", env))
-  
+ 
   res <- system2(cmd, args, stdout = TRUE)
   
   status <- attr(res, "status")
   if (length(status) == 0) status = 0
   if (status !=0) {
-    stop("\n### Could not run MTBseq. Did you remember to activate bioconda? ###\n")
+    stop("\n### Could not run MTBseq. Did you remember to activate the conda environment? ###\n")
   }
-  if (!is.null(env))
-    system("conda deactivate")
   
   return(paste(c(cmd, args)))
 }
