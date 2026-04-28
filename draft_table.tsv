@@ -1,5 +1,0 @@
-draft_level	n_sites	dir	reference_name	window	maxdist	runtime_intercept	runtime_nsample	runtime_nsamples_square	n_samples_2_use_draft
-lineage	62	draft_lineage	SNPpositions_lineage_M._tuberculosis_H37Rv_2015-11-13	0	2	0.128514795	0	0.003216297	2
-4000 SNPs	4000	draft_4000SNPs	SNPpositions4000_M._tuberculosis_H37Rv_2015-11-13	0	12	4	4.3408505794526e-4	0.003216297	7
-30956 SNPs	30956	draft_30956SNPs	SNPpositions30956_M._tuberculosis_H37Rv_2015-11-13	0	12	1.204104859	0.00340544	0.003216297	4
-full	full genome	full_genome	M._tuberculosis_H37Rv_2015-11-13	NA	12	1.0098633	0.486628861	0.003216297	2

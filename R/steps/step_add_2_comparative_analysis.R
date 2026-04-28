@@ -7,7 +7,7 @@ step_add_2_comparative_analysis = function(config) {
     normalizePath(file.path(
       config$dirs$this_project$project_dir,
       config$dirs$this_project$mtbseq_dir)),
-                           config$filenames$mtbseq_sampleid)
+    config$filenames$mtbseq_sampleid)
   metadata = io_read_table(filename = metadatafile, header = FALSE)
   names(metadata)[1:2] = c("ID", "Lib")
 
@@ -28,16 +28,16 @@ step_add_2_comparative_analysis = function(config) {
 
   # 3. File created by MTBseq
   called_dir = normalizePath(file.path(config$dirs$this_project$project_dir,
-                         config$dirs$this_project$mtbseq_dir,
-                         "Called"))
+                                       config$dirs$this_project$mtbseq_dir,
+                                       "Called"))
   variantfiles = io_list_input_files(input_files = called_dir,
-                            patterns = config$filename_patterns$called_varaint)
+                                     patterns = config$filename_patterns$called_varaint)
   variantfiles = sort_files_by_id(ID = metadata$ID,
                                   filelist = variantfiles)
   ucfiles = io_list_input_files(input_files = called_dir,
-                            patterns = config$filename_patterns$called_uncovered)
+                                patterns = config$filename_patterns$called_uncovered)
   ucfiles = sort_files_by_id(ID = metadata$ID,
-                                  filelist = ucfiles)
+                             filelist = ucfiles)
 
   postab_dir = normalizePath(file.path(config$dirs$this_project$project_dir,
                                        config$dirs$this_project$mtbseq_dir,
@@ -45,7 +45,7 @@ step_add_2_comparative_analysis = function(config) {
   postabfiles = io_list_input_files(input_files = postab_dir,
                                     patterns = config$filename_patterns$pos_tab)
   postabfiles = sort_files_by_id(ID = metadata$ID,
-                                  filelist = postabfiles)
+                                 filelist = postabfiles)
 
   metadata = cbind(metadata, data.frame(postabfile = postabfiles,
                                         variantfile = variantfiles,
@@ -65,7 +65,7 @@ step_add_2_comparative_analysis = function(config) {
   prev_dir = check_if_already_in_ca(metadata = metadata,
                                     dirs = dirs_all,
                                     patterns = config$filename_patterns)
-  # Ignoring samples from the current directry that were already added
+  # Ignoring samples from the current directory that were already added
   x = names(which(sapply(prev_dir, function(x) x == getwd())))
   metadata = metadata[!metadata$ID %in% x, ]
   prev_dir = prev_dir[!names(prev_dir) %in% x]

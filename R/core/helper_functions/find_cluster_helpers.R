@@ -71,29 +71,8 @@ pgroup_2_matrices =  function(pgroup,
 
 }
 
-# Getting a list of sample ids and a draft directory.
-# Returning the samples that have Position tables and Called files
-# sampleid_in_draftdir = function(sample_id,
-#                                 draftdir,
-#                                 needed_files) {
-#   for (i in seq_len(nrow(needed_files))) {
-#     idlib = paste(sample_id$id, sample_id$lib, sep = "_")
-#     d  = file.path(draftdir, needed_files$dir[i])
-#     file_list = io_find_preexist(dir = d,
-#                                  sampleids = idlib,
-#                                  filename_pattern = needed_files$pattern[i])
-#     if (!identical(idlib, names(file_list)))
-#       stop(paste("Unexpected value when looking for files in", d))
-#     if (sum(sapply(file_list, length) ==0) >1) {
-#       missing = idlib[sapply(file_list, length) ==0]
-#       warning(paste(c(
-#         paste0("These samples do not have all the needed files in ", d, ":"),
-#         missing), collapse = "\n"))
-#     }
-#     sample_id  = sample_id[sapply(file_list, length) == 1, ]
-#   }
-#     return(sample_id)
-# }
+# Checking if a certain sample has the files needed for running comparative 
+# analysis in a the draft-level directory.
 sampleid_in_draftdir = function(sample_id,
                                 draftdir,
                                 input_steps) {
@@ -132,6 +111,8 @@ get_dist_matrix = function(sample_id,
                            n_cores = 1) {
   cat("\ncompare", nrow(sample_id), "samples\n", "")
 
+  old_wd = getwd()
+  on.exit(setwd(old_wd))
   setwd(draftdir)
 
   # Running comparative analysis
@@ -142,7 +123,7 @@ get_dist_matrix = function(sample_id,
                                         window=window,
                                         output_steps = output_steps,
                                         n_cores = n_cores
-                                        )
+  )
   # Getting the pairwise distance matrix found from the comparative analysis
   p = paste0(project_name, "_joint_cf4_cr4_fr75_ph4_samples", nrow(sample_id),
              "_amended_u95_phylo_w", window, ".matrix")
@@ -173,7 +154,10 @@ run_comparative_analysis = function(sample_id,
                                     output_steps = NULL,
                                     maxdist = NULL,
                                     n_cores = 1) {
+  old_wd = getwd()
+  on.exit(setwd(old_wd))
   setwd(draftdir)
+
   sampleidfile = paste(project_name, "_sampleid", sep="")
   io_write_tsv(df = sample_id,
                filename = sampleidfile,
@@ -188,6 +172,8 @@ run_comparative_analysis = function(sample_id,
       io_list_input_files(output_steps$dir[i],
                           patterns = output_steps$file_pattern[i])
     })
+    # Keeping files in "Groups" directory, as they are not heavy and may be usefull
+    # in the future
     x = x[basename(dir.name(x)) != "Groups"]
     io_file_remove(unlist(x))
   }

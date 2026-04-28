@@ -20,7 +20,7 @@ step_MTBseq <- function(config,
 
   # 3. Create MTBseq directory
   mtbseq_dir = normalizePath(file.path(config$dirs$this_project$project_dir,
-                         config$dirs$this_project$mtbseq_dir))
+                                       config$dirs$this_project$mtbseq_dir))
   io_create_dirs(mtbseq_dir)
 
   #### Which samples meet the cutoffs and are recommended for taking: ####
@@ -31,7 +31,7 @@ step_MTBseq <- function(config,
   multiqc_dir = io_list_input_files(fastqc_dir,
                                     patterns = config$dirs$this_project$multiqc_dir)
   multiqc_statfile = normalizePath(file.path(multiqc_dir,
-                         config$filenames$multiqc_stat))
+                                             config$filenames$multiqc_stat))
   if (length(multiqc_statfile) > 1)
     multiqc_statfile = multiqc_statfile[1]
   qc_stat = io_read_table(multiqc_statfile)
@@ -72,15 +72,15 @@ step_MTBseq <- function(config,
       message()
   }
 
-  # 6. Deciding whether to include samples that were marked not suitible
+  # 6. Deciding whether to include samples that were marked not suitable
   if (sum(!good) >0) {
     samples2take = switch(config$parameters$mtb_include_policy,
-           skip = metadata$ID[good],
-           takeall = metadata$ID,
-           quit = quit(),
-           ask_user = ask_user_mtbseq_samples(id = metadata$ID,
-                                              good = good,
-                                              failed_msg = failed)
+                          skip = metadata$ID[good],
+                          takeall = metadata$ID,
+                          quit = quit(),
+                          ask_user = ask_user_mtbseq_samples(id = metadata$ID,
+                                                             good = good,
+                                                             failed_msg = failed)
     )
   } else samples2take = metadata$ID
 
@@ -134,12 +134,12 @@ step_MTBseq <- function(config,
   }
   for (tbstep in TBstep) {
     x = io_run_mtbseq(TBstep = tbstep,
-                  sampleidfile = sampleidfile,
-                  n_cores = get_n_cores(config$parameters$nc),
-                  continue = continue)
+                      sampleidfile = sampleidfile,
+                      n_cores = get_n_cores(config$parameters$nc),
+                      continue = continue)
   }
   cat("\n")
   return(invisible())
- }
+}
 
 

@@ -2,59 +2,60 @@
 step_fastqc <- function(config) {
   step_name = "Step: Fastqc quality control"
   message(step_name)
-  
+
   # 1. Validate inputs
   input_files <- io_list_input_files(
-    config$dirs$this_project$fastqfiles_dir, 
+    config$dirs$this_project$fastqfiles_dir,
     patterns = config$filename_patterns$fastq_patterns)
-  
+
   # 2. Create results directory
   fastqc_dir = file.path(config$dirs$this_project$project_dir,
                          config$dirs$this_project$fastqc_dir)
   io_create_dirs(fastqc_dir, NULL)
-  
+
   # 3. Read metadata
-  metadatafile = file.path(config$dirs$this_project$project_dir, 
+  metadatafile = file.path(config$dirs$this_project$project_dir,
                            config$filenames$metadata)
   metadata = read.delim(metadatafile, stringsAsFactors = F, check.names = F)
-  
-  # 4. Find sample IDs for which the analysis was already run. 
+
+  # 4. Find sample IDs for which the analysis was already run.
   # We don't need to run it again
-  preexist_html = io_check_preexist(dir = fastqc_dir, 
-                              sampleids = metadata$ID, 
-                              filename_pattern = config$filename_patterns$fastqc$html, 
-                              n = 2)
-  preexist_zip = io_check_preexist(dir = fastqc_dir, 
-                                   sampleids = metadata$ID, 
-                                   filename_pattern = config$filename_patterns$fastqc$zip, 
-                                  n = 2)
+  preexist_html = io_check_preexist(dir = fastqc_dir,
+                                    sampleids = metadata$ID,
+                                    filename_pattern = config$filename_patterns$fastqc$html,
+                                    n = 2)
+  preexist_zip = io_check_preexist(dir = fastqc_dir,
+                                   sampleids = metadata$ID,
+                                   filename_pattern = config$filename_patterns$fastqc$zip,
+                                   n = 2)
   preexist = intersect(preexist_html, preexist_zip)
   if (length(preexist) > 0) {
     cat(paste(paste("Already have Fastqc files for",preexist), collapse = "\n"))
     cat("\n")
   }
-  
+
   metadata1 = metadata[!metadata$ID %in% preexist,]
   if (nrow(metadata1) >0) {
-    
+
     # 5. number of cores to use
     n_cores = get_n_cores(config$parameters$nc)
-    
-    # 6. run fastqc
-    io_run_fastqc(input_files, fastqc_dir, n_cores)  
-    
+
+    # 6. run fastqc on unprocessed samples only
+    input_files1 = input_files[grep(paste(metadata1$ID, collapse = "|"), input_files)]
+    io_run_fastqc(input_files1, fastqc_dir, n_cores)
+
   }
 
- 
+
   # 5. run multiqc
-  
+
   # Checking if we already ran multiqc
-  multiqc_dir = io_list_input_files(fastqc_dir, 
+  multiqc_dir = io_list_input_files(fastqc_dir,
                                     patterns = config$filename_patterns$multiqc_dir)
-  statfile = lapply(multiqc_dir, io_list_input_files, 
+  statfile = lapply(multiqc_dir, io_list_input_files,
                     patterns = config$filenames$multiqc_stat)
   statfile = unlist(statfile)
-  if (length(statfile) > 0) 
+  if (length(statfile) > 0)
     statfile = statfile[file.exists(statfile)]
   while (length(statfile) >0) {
     f = statfile[1]
@@ -66,7 +67,7 @@ step_fastqc <- function(config) {
     if (all(sort(ind) == seq_len(length(input_files)))) {
       old_multiqc_dir = dirname(f)
       new_multiqc_dir <- old_multiqc_dir |>
-        stringr::str_replace(basename(old_multiqc_dir), 
+        stringr::str_replace(basename(old_multiqc_dir),
                              config$dirs$this_project$multiqc_dir)
       if (old_multiqc_dir != new_multiqc_dir) {
         io_copy(old_multiqc_dir, new_multiqc_dir)

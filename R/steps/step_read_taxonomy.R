@@ -22,8 +22,8 @@ step_read_taxonomy <- function(config) {
   # We don't need to run it again
   report_pattern = config$filename_patterns$kraken_report_pattern
   preexist = io_check_preexist(dir = read_taxonomy_dir,
-                              sampleids = metadata$ID,
-                              filename_pattern = report_pattern)
+                               sampleids = metadata$ID,
+                               filename_pattern = report_pattern)
   if (length(preexist) > 0) {
     cat(paste(paste("Already have kraken2 reports for",preexist), collapse = "\n"))
     cat("\n")
@@ -40,7 +40,7 @@ step_read_taxonomy <- function(config) {
   } else memory_map = FALSE
 
   # 6. Run kraken2 on each pair of fastq files
-  if (nrow(metadata1 >0)) {
+  if (nrow(metadata1) > 0) {
     metadata = io_run_kraken2(metadata = metadata1,
                               output_dir = read_taxonomy_dir,
                               kraken_db_path = config$parameters$kraken_db_path,
@@ -62,8 +62,8 @@ step_read_taxonomy <- function(config) {
                  names(which(sapply(preexist, length) ==0))), sep = "\n"))
   metadata$kraken_report_file = normalizePath(unlist(preexist[metadata$ID]))
   io_write_tsv(metadata,
-                 file.path(config$dirs$this_project$project_dir,
-                           config$filenames$metadata))
+               file.path(config$dirs$this_project$project_dir,
+                         config$filenames$metadata))
 
   # 9. Creating a summary file with top results for each sample
   kraken_summary = io_summarize_kraken_reports(metadata,
@@ -71,13 +71,13 @@ step_read_taxonomy <- function(config) {
 
   # 10. Exporting the summary
   read_taxonomy_dir =
-  normalizePath(file.path(
-    config$dirs$this_project$project_dir,
-    config$dirs$this_project$read_taxonomy_dir))
+    normalizePath(file.path(
+      config$dirs$this_project$project_dir,
+      config$dirs$this_project$read_taxonomy_dir))
 
   io_write_tsv(kraken_summary,
-              file=file.path(read_taxonomy_dir,
-                             config$filenames$kraken_summary$summary_file))
+               file=file.path(read_taxonomy_dir,
+                              config$filenames$kraken_summary$summary_file))
 
   # 11. Updateing the file with kraken results from all sequencing runs
 
@@ -94,14 +94,7 @@ step_read_taxonomy <- function(config) {
                                           all_kraken = all_kraken,
                                           kraken_compare_cutoffs = config$parameters$cutoffs$kraken_compare)
 
-  #   11.c. If any of the samples already have previous results,
-  #   notifying the user:
-  # if (length(kraken_compare) >0)
-  # x = kraken_compare |>
-  #   show_kraken_compare() |>
-  #   ui_notify()
-
-  # 11.d Adding the information of the project directory to the new results
+  # 11.c Adding the information of the project directory to the new results
   kraken_summary$dir = normalizePath(read_taxonomy_dir)
 
 

@@ -253,6 +253,7 @@ step_resistance <- function(config, snakemakefile) {
                                      deletions = deletions[[id]],
                                      druglist = names(druglist),
                                      highlevel_res = config$resistance$highlevel_res,
+                                     LoF_grade2 = config$resistance$LoF_grade2,
                                      res_region = res_region,
                                      lineage = lineage[lineage$SampleID == id,]))
   names(resistance) = metadata$ID

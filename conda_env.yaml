@@ -1,7 +1,0 @@
-# multiqc:  "/opt/miniconda3/envs/multiqc/"
-# mtbseq:  "/opt/miniconda3/envs/bioconda/"
-# snakemake: "snakemake"
-
-multiqc:  NULL
-mtbseq:  NULL
-snakemake: NULL
