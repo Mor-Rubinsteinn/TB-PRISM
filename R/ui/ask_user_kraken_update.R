@@ -1,0 +1,95 @@
+# This function is used when the table containing all kraken2 results from all
+# runs already contains samples from the current run, with different results.
+# It asks the users what they would like to do - replace the old results with the
+# current ones or keep them and ignore current results.
+# Input: 1. A table with all previous kraken2 reuslts,
+#        2. A table with kraken2 resulst from the current run,
+#        3. A list of comparisons between samples apperaing in both tables, including
+#        all the difference.
+# Output: The table with kraken2 results from all runs, including the samples from
+#         current run.+
+ask_user_kraken_update = function(all_kraken,
+                                  new_kraken,
+                                  kraken_compare) {
+
+  # If non of the new samples have previous results returning concatenation of both tables
+  if (length(kraken_compare)== 0) {
+    return(rbind(all_kraken, new_kraken))
+  }
+  # The number of samples with different results
+  ndiff = sapply(lapply(kraken_compare, "[[", "diff_table"), nrow)
+  if (sum(ndiff)== 0) {
+    return(rbind(all_kraken, new_kraken))
+  }
+  new_kraken = new_kraken[!new_kraken$SampleID %in% names(which(ndiff ==0)), ]
+  if (nrow(new_kraken) == 0) return(all_kraken)
+  kraken_compare = kraken_compare[ndiff>0]
+
+
+  # A message summarizing the differences to inform the user:
+  msg = "Kraken2 results already found for the following samples:\n"
+  if (length(kraken_compare) == 1)
+    msg = "Kraken2 results already found for the following sample:\n"
+  for (x in kraken_compare) {
+    msg = c(msg, x$msg)
+    if (nrow(x$diff_table) > 0)
+      msg = c(msg, diff_table2msg(x$diff_table))
+    msg = c(msg, "\n")
+  }
+  msg = c(msg,
+          "Would you like to replace the previous results with the results from the current run?")
+  msg = paste(msg, collapse ="\n")
+
+  options = c("No",
+              "Yes")
+  if (length(kraken_compare) > 1)
+    options = c(options,
+                "Decide separately for each sample")
+  x = ask_user(msg = msg, options = options)
+  if (x == "Decide separately for each sample") {
+    # A table with samples which only appear in one table, so they will definitly be
+    # in the final table
+    kraken = rbind(all_kraken[!all_kraken$SampleID %in% names(kraken_compare), ],
+                   new_kraken[!new_kraken$SampleID %in% names(kraken_compare), ])
+    # For each sample that appear in both tables, adding the results the user chose
+    # for this sample to the table of final resutls
+    for (id in names(kraken_compare)) {
+      kraken = rbind(kraken, ask_user_kraken_update(
+        all_kraken = all_kraken[all_kraken$SampleID == id,],
+        new_kraken = new_kraken[new_kraken$SampleID == id,],
+        kraken_compare = kraken_compare[id]
+      ))
+    }
+  } else {
+    if (x == "No") {
+      nomsg = paste(c("The following samples will NOT be replaced in the table of all kraken2 resulsts:",
+                      prev_dir_id,
+                      "Confirm?"), collapse = "\n")
+      x = ask_user(msg = nomsg, options =  c("No", "Yes"))
+      if (x == "No") {
+        kraken = ask_user_kraken_update(all_kraken = all_kraken,
+                                        new_kraken = new_kraken,
+                                        kraken_compare = kraken_compare)
+      } else {
+        # Adding results only for samples that are not already in the table of all runs
+        return(rbind(all_kraken, new_kraken[!new_kraken$SampleID %in% all_kraken$SampleID, ]))
+      }
+    }
+    if (x == "Yes") {
+      yesmsg = paste(c("The following samples WILL be replaced in the table of all kraken2 resulsts:",
+                       prev_dir_id,
+                       "Confirm?"), collapse = "\n")
+      x = ask_user(msg = yesmsg, options =  c("No", "Yes"))
+      if (x == "No") {
+        kraken = ask_user_kraken_update(all_kraken = all_kraken,
+                                        new_kraken = new_kraken,
+                                        kraken_compare = kraken_compare)
+      } else {
+        # Deleting all previous samples that appear in the current run from the table
+        # of all runs, and then adding all samples of the current run.
+        return(rbind(all_kraken[!all_kraken$SampleID %in% new_kraken$SampleID, ], new_kraken))
+      }
+    }
+  }
+  return(kraken)
+}

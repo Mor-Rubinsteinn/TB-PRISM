@@ -2,7 +2,7 @@
 step_read_taxonomy <- function(config) {
   step_name = "Step: Read taxonomy (kraken2)"
   message(step_name)
-  
+
   # 1. Get metadata
   # metadata <- get_sample_info(input_files, config$filename_patterns$fastq_patterns)
   metadatafile = file.path(config$dirs$this_project$project_dir,
@@ -10,78 +10,77 @@ step_read_taxonomy <- function(config) {
   metadata = io_read_table(filename = metadatafile)
 
   # 2. Validate inputs
-  input_files <- io_list_input_files(c(metadata$R1_trimmed, metadata$R2_trimmed), 
+  input_files <- io_list_input_files(c(metadata$R1_trimmed, metadata$R2_trimmed),
                                      config$filename_patterns$fastq_patterns)
 
   # 3. Create results directory
-  read_taxonomy_dir = file.path(config$dirs$this_project$project_dir, 
+  read_taxonomy_dir = file.path(config$dirs$this_project$project_dir,
                                 config$dirs$this_project$read_taxonomy_dir)
   io_create_dirs(read_taxonomy_dir)
-  
-  # 4. Find sample IDs for which the analysis was already run. 
+
+  # 4. Find sample IDs for which the analysis was already run.
   # We don't need to run it again
   report_pattern = config$filename_patterns$kraken_report_pattern
-  preexist = io_check_preexist(dir = read_taxonomy_dir, 
-                              sampleids = metadata$ID, 
+  preexist = io_check_preexist(dir = read_taxonomy_dir,
+                              sampleids = metadata$ID,
                               filename_pattern = report_pattern)
   if (length(preexist) > 0) {
     cat(paste(paste("Already have kraken2 reports for",preexist), collapse = "\n"))
     cat("\n")
   }
-  
+
   metadata1 = metadata[!metadata$ID %in% preexist,]
-  
-  # 5. Checking if there is enough free memory to load kraken database to the 
+
+  # 5. Checking if there is enough free memory to load kraken database to the
   # ram memory. Copying kraken database to run saves the need to load it time and
   # time again for each sample.
   if (config$parameters$kraken_db_load == "memory_map" & nrow(metadata1) > 1) {
     message = "Copying kraken database to ram memory"
     memory_map = io_copy_path_to_ram(config$parameters$kraken_db_path)
   } else memory_map = FALSE
-    
+
   # 6. Run kraken2 on each pair of fastq files
   if (nrow(metadata1 >0)) {
     metadata = io_run_kraken2(metadata = metadata1,
-                              output_dir = read_taxonomy_dir, 
+                              output_dir = read_taxonomy_dir,
                               kraken_db_path = config$parameters$kraken_db_path,
                               report_pattern = report_pattern,
                               memory_map = memory_map,
                               nc = config$parameters$nc)
   }
-  
+
   # 7. If kraken database was copied to memory, deleting it
   if (memory_map)
     io_rm_from_ram(config$parameters$kraken_db_path)
-  
+
   # 8. Checking that all samples have report files and updating metadata file
-  
-  preexist = io_find_preexist(dir = read_taxonomy_dir, 
-                              sampleids = metadata$ID, 
+  preexist = io_find_preexist(dir = read_taxonomy_dir,
+                              sampleids = metadata$ID,
                               filename_pattern = report_pattern)
   if (!all(sapply(preexist, length) == 1))
-    stop(paste(c("Missing report kraken2 report files for:", 
+    stop(paste(c("Missing report kraken2 report files for:",
                  names(which(sapply(preexist, length) ==0))), sep = "\n"))
   metadata$kraken_report_file = normalizePath(unlist(preexist[metadata$ID]))
-  io_write_tsv(metadata, 
-                 file.path(config$dirs$this_project$project_dir, 
+  io_write_tsv(metadata,
+                 file.path(config$dirs$this_project$project_dir,
                            config$filenames$metadata))
-  
+
   # 9. Creating a summary file with top results for each sample
-  kraken_summary = io_summarize_kraken_reports(metadata, 
+  kraken_summary = io_summarize_kraken_reports(metadata,
                                                top_taxa = config$parameters$top_taxa)
-  
+
   # 10. Exporting the summary
-  read_taxonomy_dir = 
+  read_taxonomy_dir =
   normalizePath(file.path(
-    config$dirs$this_project$project_dir,  
-    config$dirs$this_project$read_taxonomy_dir))  
-  
-  io_write_tsv(kraken_summary, 
-              file=file.path(read_taxonomy_dir, 
+    config$dirs$this_project$project_dir,
+    config$dirs$this_project$read_taxonomy_dir))
+
+  io_write_tsv(kraken_summary,
+              file=file.path(read_taxonomy_dir,
                              config$filenames$kraken_summary$summary_file))
-  
+
   # 11. Updateing the file with kraken results from all sequencing runs
-  
+
   #   11.a.  Reading the file with kraken results from all sequencing runs
   kraken_all_file = normalizePath(
     file.path(
@@ -89,33 +88,34 @@ step_read_taxonomy <- function(config) {
         file.path(getwd(), "..", "..", config$dirs$all$kraken_summary)),
       config$filenames$kraken_summary$summary_all_file))
   all_kraken = io_read_table(kraken_all_file)
-  
+
   #   11.b. Comparing previous results to current ones
-  kraken_compare = compare_kraken_results(kraken_summary, all_kraken,
+  kraken_compare = compare_kraken_results(kraken = kraken_summary,
+                                          all_kraken = all_kraken,
                                           kraken_compare_cutoffs = config$parameters$cutoffs$kraken_compare)
-  
-  #   11.c. If any of the samples already have previous results, 
+
+  #   11.c. If any of the samples already have previous results,
   #   notifying the user:
   # if (length(kraken_compare) >0)
   # x = kraken_compare |>
   #   show_kraken_compare() |>
   #   ui_notify()
-  
+
   # 11.d Adding the information of the project directory to the new results
   kraken_summary$dir = normalizePath(read_taxonomy_dir)
 
 
-  #   11.d Adding new results to previous ones. 
+  #   11.d Adding new results to previous ones.
   #  For samples that already have previous results,
   #  deciding according to policy.
-  all_kraken = update_all_kraken(kraken_summary, 
-                                   all_kraken,
-                                   kraken_compare, 
-                                   config$parameters$update_policy$kraken)
-                         
+  all_kraken = update_all_kraken(new_kraken = kraken_summary,
+                                 all_kraken = all_kraken,
+                                 kraken_compare = kraken_compare,
+                                 update_policy = config$parameters$update_policy$kraken)
+
   # 11 e. updating the file with all kraken results from all runs:
   io_update_table(df = all_kraken,
-                  filename = kraken_all_file) 
+                  filename = kraken_all_file)
   cat("\n")
   return(invisible)
 }

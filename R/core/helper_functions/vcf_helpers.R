@@ -2,13 +2,13 @@
 # These helper functions are used for parsing the "info" part of a vcf file
 ####################################
 
-empty_region_table = data.frame(GeneID = character(), 
+empty_region_table = data.frame(GeneID = character(),
                                 GeneName = character(),
                                 From = numeric(),
                                 To = numeric())
 
 # parsing the information part of a vcf.
-# updating a catalog of mutations, we want to ignore mutations that are 
+# updating a catalog of mutations, we want to ignore mutations that are
 # already in the catalog).
 parse_vcfinfo = function(vcf) {
   x = vcfR::getFIX(vcf)
@@ -16,10 +16,10 @@ parse_vcfinfo = function(vcf) {
     x = data.frame(t(x))
   if (length(x) ==0 || nrow(x) == 0)
     return(NULL)
-  
+
   vcftidy = vcfR::vcfR2tidy(vcf, info_only = T)
   vcfinfo = data.frame(vcftidy$fix)
-  
+
   for (i in seq_len(length(vcfinfo))) {
     x = suppressWarnings(as.numeric(vcfinfo[[i]]))
     if (all(!is.na(x)))
@@ -30,16 +30,19 @@ parse_vcfinfo = function(vcf) {
 
   return(vcfinfo)
 }
-  
+
 # ignore_signature: variants that should not be corrected but kept as is.
-correct_vcfinfo = function(vcfinfo, 
-                           ignore_signature = character(), 
-                           res_region = empty_region_table, 
+correct_vcfinfo = function(vcfinfo,
+                           ignore_signature = character(),
+                           res_region = empty_region_table,
                            h37rv) {
-  
+
   # Ignore T 761152 -> A mutation
   vcfinfo = ignore_761152(vcfinfo)
-  
+
+  # Correct frame shift at the 3' end of fbiC
+  vcfinfo = correct_fbiC_Ala855fs_freq(vcfinfo)
+
   # Splitting lines with multiple alleles into separate lines for each allele
   vcfinfo = split_alleles(vcfinfo)
 
@@ -48,17 +51,17 @@ correct_vcfinfo = function(vcfinfo,
   info1 = vcfinfo[sample_signature %in% ignore_signature, ]
   info2 = vcfinfo[!sample_signature %in% ignore_signature, ]
 
-  # Splitting missense variants that replace more than one consecutive codons 
+  # Splitting missense variants that replace more than one consecutive codons
   # into separate variants, one for each codon
-  info2 = split_consecutives(info2, 
-                             res_region, 
+  info2 = split_consecutives(info2,
+                             res_region,
                              h37rv)
   vcfinfo = rbind(info2, info1)
-  
-  # Checking that after splitting multi-allels and consecutive codons, 
+
+  # Checking that after splitting multi-allels and consecutive codons,
   # the frequency and coverage are legit
   check_cov_freq(vcfinfo)
-  
+
   x = get_mutation_signature(vcfinfo)
   vcfinfo = vcfinfo[!duplicated(x), ]
   return(vcfinfo)
@@ -91,7 +94,7 @@ split_alleles <- function(vcfinfo) {
       for (j in seq_len(nrow(a))) a[j, ] <- simplify_mutation(a[j, ])
     x <- a$REF != a$ALT
     a <- a[x, ]
-    if (i == nrow(vcfinfo)) vcfinfo <- rbind(vcfinfo[-i, ], a) else 
+    if (i == nrow(vcfinfo)) vcfinfo <- rbind(vcfinfo[-i, ], a) else
       if (i ==1) vcfinfo <- rbind(a, vcfinfo[-i, ]) else
         vcfinfo <- rbind(vcfinfo[seq_len(i-1), ], a, vcfinfo[(i+1):nrow(vcfinfo), ])
   }
@@ -99,14 +102,14 @@ split_alleles <- function(vcfinfo) {
 }
 
 # Splitting missense variants that replace more than one consecutive codons
-# into separate variants, one for each codon. 
-split_consecutives = function(vcfinfo, 
-                              res_region = empty_region_table, 
+# into separate variants, one for each codon.
+split_consecutives = function(vcfinfo,
+                              res_region = empty_region_table,
                               h37rv) {
   ind = which(nchar(vcfinfo$REF) > 1 & nchar(vcfinfo$ALT) >1)
   if (length(ind) ==0) return(vcfinfo)
-  
-  
+
+
   for (i in rev(ind)) {
     # cat("\n", i , "\n")
     pos = vcfinfo$POS[i]
@@ -126,15 +129,15 @@ split_consecutives = function(vcfinfo,
         refk = substring(ref, min(pk)-pos+1, max(pk)-pos+1)
         altk = substring(alt, min(pk)-pos+1, max(pk)-pos+1)
         if (length(grep("upstream", res_region$GeneID[k])) == 0) {
-          gene_pos = sapply(pk, function(x) 
+          gene_pos = sapply(pk, function(x)
             get_gene_pos(x, refk, altk, res_region[k, ]))
           codon_n = ceiling(gene_pos/3)
           x = which(!duplicated(codon_n))
           if (length(x) > 1) {
             posk = pk[x]
-            refk = sapply(seq_len(length(x)), function(m) 
+            refk = sapply(seq_len(length(x)), function(m)
               substring(refk, x[m], min(x[m+1]-1, length(pk), na.rm = T)))
-            altk = sapply(seq_len(length(x)), function(m) 
+            altk = sapply(seq_len(length(x)), function(m)
               substring(altk, x[m], min(x[m+1]-1, length(pk), na.rm = T)))
           }
         }
@@ -161,10 +164,10 @@ split_consecutives = function(vcfinfo,
         a = correct_variant_type(a, res_region, h37rv)
         a = a[names(vcfinfo)]
         if (i ==1) {
-          if (i == nrow(vcfinfo)) vcfinfo = a else 
+          if (i == nrow(vcfinfo)) vcfinfo = a else
             vcfinfo = rbind(a, vcfinfo[-i, ])
         } else {
-          if (i == nrow(vcfinfo)) 
+          if (i == nrow(vcfinfo))
             vcfinfo = rbind(vcfinfo[seq_len(nrow(vcfinfo)-1), ], a) else
               vcfinfo = rbind(vcfinfo[seq_len(i-1), ], a, vcfinfo[(i+1):nrow(vcfinfo), ])
         }
@@ -174,13 +177,13 @@ split_consecutives = function(vcfinfo,
   return(vcfinfo)
 }
 
-# Getting a sequence of a gene, the position in the gene, the reference and the 
+# Getting a sequence of a gene, the position in the gene, the reference and the
 # alternative allele, and returning the sequence of the gene with the alternative allele.
 mutate_gene = function(geneseq, pos, ref, alt) {
   if (pos == 1) seq1 = character() else
     seq1 = as.character(geneseq[seq_len(pos-1)])
-  x = pos + nchar(ref) -1 
-  if (x > length(geneseq)) 
+  x = pos + nchar(ref) -1
+  if (x > length(geneseq))
     stop("reference allele stretches beyond gene length")
   if (x == length(geneseq)) seq2 = "" else
     seq2 = as.character(geneseq[(x+1):length(geneseq)])
@@ -212,7 +215,7 @@ add_freq_cov = function(vcfinfo) {
   return(vcfinfo)
 }
 
-# Checking that after splitting multi-allels and consecutive codons, 
+# Checking that after splitting multi-allels and consecutive codons,
 # the frequency and coverage are legit
 check_cov_freq = function(vcfinfo) {
   pos = lapply(seq_len(nrow(vcfinfo)), function(i)
@@ -220,11 +223,11 @@ check_cov_freq = function(vcfinfo) {
   for (i in seq_len(nrow(vcfinfo))) {
     j = which(sapply(pos, function(x) any(x %in% pos[[i]])))
     if (!all(vcfinfo$COV[i] == vcfinfo$COV[j]))
-      stop(paste("Position", paste(pos[[i]], collapse = ","), 
+      stop(paste("Position", paste(pos[[i]], collapse = ","),
                  "appears multiple times with different coverages"))
     freq = sum(as.numeric(vcfinfo$FREQ[j]))
     if (freq - 1 > 0.05)
-      stop(paste("The sum of frequencies of all alelles in position", 
+      stop(paste("The sum of frequencies of all alelles in position",
                  paste(pos[[i]], collapse = ","), "is greater than 1"))
   }
 }

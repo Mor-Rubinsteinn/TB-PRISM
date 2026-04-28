@@ -1,16 +1,16 @@
 # Get a name of a sequencing run, according to specified method
-get_seqrun = function(runby ="", 
+get_seqrun = function(runby ="",
                        filename = NULL) {
-  if (length(runby) ==0 || runby == "") 
+  if (length(runby) ==0 || runby == "")
     runby = "skip"
-  
-  filerun = switch(runby, 
+
+  filerun = switch(runby,
                    skip = "",
-                   origdirname = get_seqrun_from_file(filename), 
+                   origdirname = get_seqrun_from_file(filename),
                    ask_user = "ask_user")
   if (runby == "ask_user") {
     question = "Please enter sequencing run name"
-    filerun = ask.user(question =question, 
+    filerun = ask_user(msg = question,
                         choices = NULL,
     )
   }
@@ -18,18 +18,18 @@ get_seqrun = function(runby ="",
 }
 
 # Get a date, according to specified method
-get_seqdate = function(dateby ="", 
+get_seqdate = function(dateby ="",
                        filename = NULL) {
-  if (length(dateby) ==0 || dateby == "") 
+  if (length(dateby) ==0 || dateby == "")
     dateby = "skip"
-  
-  filedate = switch(dateby, 
+
+  filedate = switch(dateby,
                     skip = "",
-                    seqfile_date = date_created(filename), 
+                    seqfile_date = date_created(filename),
                     ask_user = "ask_user")
   if (dateby == "ask_user") {
     question = "Please enter sequencing date"
-    filedate = ask.user(question =question, 
+    filedate = ask_user(msg = question,
                         choices = NULL,
                         output_type = "date"
     )
@@ -44,15 +44,15 @@ date_created = function(filename) {
 
 # Get a the sequencing platform of a sequencing run
 get_seqplatform = function(platformby ="") {
-  if (length(platformby) ==0 || platformby == "") 
+  if (length(platformby) ==0 || platformby == "")
     platformby = "skip"
-  
-  filerun = switch(platformby, 
+
+  filerun = switch(platformby,
                    skip = "",
                    ask_user = "ask_user")
   if (platformby == "ask_user") {
     question = "Please enter sequencing platform"
-    filerun = ask.user(question =question, 
+    filerun = ask_user(msg = question,
                        choices = NULL,
     )
   }
@@ -66,7 +66,7 @@ get_seqrun_from_file = function(filename) {
 }
 
 
-is_mixture = function(kraken, 
+is_mixture = function(kraken,
                       cutoffs) {
   for (level in names(cutoffs)) {
     taxon = kraken[grep(paste0("1st ", level, "$"), names(kraken))]
@@ -79,10 +79,10 @@ is_mixture = function(kraken,
 }
 
 # Getting a table and sorting it by the order of sample names.
-# If not all samples are included, print a warning and add empty rows for the 
+# If not all samples are included, print a warning and add empty rows for the
 # missing samples
 sort_table = function(ids,
-                      df, 
+                      df,
                       dfname = "Table") {
   idcolumn = grep("SampleID", ignore.case = T, names(df))
   if (length(idcolumn) ==0)
@@ -94,12 +94,12 @@ sort_table = function(ids,
     missing = setdiff(ids, df[[idcolumn]])
     warning(paste(
       paste(
-        dfname, "missing the following results:"), 
+        dfname, "missing the following results:"),
       paste(missing, collapse = "\n"),
       sep = "\n"))
-    x = matrix(data = rep("", length(missing)*(ncol(df)-1)), 
-               nrow = length(missing), 
-               ncol = ncol(df)-1, 
+    x = matrix(data = rep("", length(missing)*(ncol(df)-1)),
+               nrow = length(missing),
+               ncol = ncol(df)-1,
                dimnames = list(NULL, names(df)[-1]))
     newdf = data.frame(SampleID = missing, x, check.names = F)
     df = rbind(df, newdf)
@@ -109,7 +109,7 @@ sort_table = function(ids,
 }
 
 get_taxonomy_info = function(metadata,
-                             kraken2file, 
+                             kraken2file,
                              mix_cutoff) {
   kraken = io_read_table(kraken2file)
   kraken = sort_table(ids = metadata$ID, df = kraken, dfname = kraken2file)
@@ -121,29 +121,29 @@ get_taxonomy_info = function(metadata,
   comment[mixture] = "Suspected mixture"
   return(data.frame(toptaxa, comment = comment, check.names = F))
 }
-                  
+
 get_mapping_info = function(metadata,
                             statfile) {
   mapstat = io_read_table(statfile)
   mapstat = sort_table(ids = metadata$ID, df = mapstat, dfname = statfile)
-  mapstat = mapstat[c("(Any) Coverage median", 
+  mapstat = mapstat[c("(Any) Coverage median",
                       "% Mapped Reads",
                       "% (Any) Total Bases",
                       "% (Unambiguous) Total Bases")]
   # The original MTBseq output file contains fraction instead of percentage
   mapstat$`% (Any) Total Bases` = paste(100 * mapstat$`% (Any) Total Bases`, "%")
   mapstat$`% (Unambiguous) Total Bases` = paste(100 * mapstat$`% (Unambiguous) Total Bases`, "%")
-  
-  names(mapstat) = c("Median coverage depth", 
-                     "% of reads mapped", 
-                     "Any coverage breadth", 
+
+  names(mapstat) = c("Median coverage depth",
+                     "% of reads mapped",
+                     "Any coverage breadth",
                      "Unambiguous coverage breadth")
   return(mapstat)
 }
 
 add_end_line = function(df) {
   df[is.na(df)] <- "NA"
-  l = lapply(df, function(x) 
+  l = lapply(df, function(x)
     paste(rep("_", max(nchar(x))), collapse = ""))
   return(rbind(df, l))
 }

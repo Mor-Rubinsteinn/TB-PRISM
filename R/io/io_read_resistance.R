@@ -4,35 +4,33 @@ io_read_resistance = function(filename, druglist) {
   restext = scan(filename, what = "", sep = "\n", quiet = T, blank.lines.skip = F)
   restext = gsub("\t+$", "", restext)
   blankline = which(restext == "")
-  if (length(blankline) == 0) 
-    blankline = sapply(names(druglist), function(d) 
-      which(restext==d || restext == druglist[[d]]))
+  if (length(blankline) == 0)
+    blankline = sapply(names(druglist), function(drug)
+      which(restext==d | restext == druglist[[drug]]))
   resistance = lapply(names(druglist), function(drug) {
     drugline = which(restext == drug | restext == druglist[[drug]])
     if (length(drugline) ==0) {
       # cat(drug, "")
-      a = lapply(restext, function(x) 
+      a = lapply(restext, function(x)
         c(
-          grep(x, drug, ignore.case = T), 
+          grep(x, drug, ignore.case = T),
           grep(x, druglist[[drug]], ignore.case = T)
           ))
       drugline = which(sapply(a, length) == 1 & restext != "")
     }
-    if (length(drugline) == 0) 
-      return(list(mutations = NULL, 
+    if (length(drugline) == 0)
+      return(list(mutations = NULL,
                   summary = "No Data"))
-    
+
     drugsummary = restext[drugline +1]
     endline = min(blankline[blankline >drugline]-1, length(restext))
     if (endline < drugline + 3) drugmut = NULL else {
-      # drugmut = io_read_table(file = filename, colClasses = colClasses, 
-                              # skip = drugline+1, nrows = endline-drugline-2)
-      drugmut = io_read_table(file = filename, 
-                              skip = drugline+1, 
+      drugmut = io_read_table(file = filename,
+                              skip = drugline+1,
                               nrows = endline-drugline-2)
     }
     return(list(mutations = drugmut, summary = drugsummary))
   })
-  names(resistance) = druglist
+  names(resistance) = names(druglist)
   return(resistance)
 }

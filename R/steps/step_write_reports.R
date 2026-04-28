@@ -1,37 +1,36 @@
-### Create reports for each sample with species, lineage, coverage, 
+### Create reports for each sample with species, lineage, coverage,
 ### resistance and resistance mutations ###
 
-step_write_reports = function(config, 
-                              reference = "M. tuberculosis_H37Rv NC_000962.3",
+step_write_reports = function(config,
                               pipeline_dir) {
-  
+
   step_name = "Step: Write reports"
   message(step_name)
-  
-  # 1. Get pipeline inforamtion 
+
+  # 1. Get pipeline inforamtion
   runinfo = run_info(pipeline_dir)
   res_catalog = config$resistance$res_catalog
-  
-  
-  # 2. Get sample names 
+
+
+  # 2. Get sample names
   metadatafile = file.path(config$dirs$this_project$project_dir,
                            config$filenames$metadata)
   metadata = io_read_table(filename = metadatafile)
-  
-  
+
+
   # 3. Create results directory
-  report_dir = file.path(config$dirs$this_project$project_dir, 
+  report_dir = file.path(config$dirs$this_project$project_dir,
                          config$dirs$this_project$report)
   io_create_dirs(report_dir)
   # Pattern for report file name
   outputname = config$filename_patterns$report
-  
-  
+
+
   # 4. Getting sequencing information
-  metadata$seq_run = get_seqrun(runby = config$parameters$seqrun, 
+  metadata$seq_run = get_seqrun(runby = config$parameters$seqrun,
                         filename = metadata$R1_original_path)
   # We take the date of the creation of the sequence files
-  metadata$seq_date = get_seqdate(dateby = config$parameters$seqdate, 
+  metadata$seq_date = get_seqdate(dateby = config$parameters$seqdate,
                          filename = metadata$R1_original_path)
   metadata$seq_date = as.character(metadata$seq_date)
   metadata$seq_platform = get_seqplatform(platformby = config$parameters$seqplatform)
@@ -39,7 +38,7 @@ step_write_reports = function(config,
 
   # 5. Get Taxonomy information
   taxonomy = get_taxonomy_info(metadata,
-                             kraken2file = 
+                             kraken2file =
                                normalizePath(
                                  file.path(config$dirs$this_project$project_dir,
                                          config$dirs$this_project$read_taxonomy_dir,
@@ -48,25 +47,25 @@ step_write_reports = function(config,
   )
   names(taxonomy) = paste("taxonomy", names(taxonomy), sep = "_")
   metadata = cbind(metadata, taxonomy)
-                                                       
-  
+
+
   # 6. Get information about mapping to H37rv genome
   mapping = get_mapping_info(metadata,
-                             statfile = 
+                             statfile =
                                normalizePath(
-                                 file.path(config$dirs$this_project$project_dir, 
-                                           config$dirs$this_project$mtbseq_dir, 
-                                           config$dirs$mtbseq$statistics, 
+                                 file.path(config$dirs$this_project$project_dir,
+                                           config$dirs$this_project$mtbseq_dir,
+                                           config$dirs$mtbseq$statistics,
                                            config$filenames$mtbseq_statistics))
   )
   names(mapping) = paste("mapping", names(mapping), sep= "_")
   metadata = cbind(metadata, mapping)
-  
-  
+
+
   # 7. Get resistance information
-  res_dir =  normalizePath(file.path(config$dirs$this_project$project_dir, 
+  res_dir =  normalizePath(file.path(config$dirs$this_project$project_dir,
                                      config$dirs$this_project$resistance))
-    
+
   resistance = lapply(metadata$ID, function(id) {
     f =  config$filenames$resistance
     f = gsub("ID", id, f)
@@ -74,52 +73,60 @@ step_write_reports = function(config,
       normalizePath(
         file.path(res_dir, f)))
     drug_res_4_report(filename = f,
-                      drugs = config$drugs, 
-                      report_res_mutations = config$parameters$report_res_mutations) 
+                      drugs = config$drugs,
+                      report_res_mutations = config$parameters$report_res_mutations)
   })
-  
-  
+
+
   # 8. Get epidemiology information
   # 8.1 Lineage of each sample
   mtbseqdir = normalizePath(file.path(
-    config$dirs$this_project$project_dir, 
+    config$dirs$this_project$project_dir,
     config$dirs$this_project$mtbseq_dir))
   lineagefile = normalizePath(file.path(
     mtbseqdir,
-    "Classification", 
+    "Classification",
     config$filenames$lineage))
-  
+
   postabdir = normalizePath(file.path(
-    mtbseqdir, 
+    mtbseqdir,
     "Position_Tables"))
   postabfiles = io_list_input_files(postabdir, pattern = config$filename_patterns$pos_tab)
-  
-  metadata$lineage = get_lineage(lineagefile, 
+
+  metadata$lineage = get_lineage(lineagefile,
                         ids = metadata$ID,
                         postabfiles = postabfiles,
                         is_BCG_params = config$parameters$is_BCG)
-  
-  
+
+
   # 8.2 Clusters
   groupfile = normalizePath(file.path(
     config$dirs$this_project$project_dir,
-    "Clusters", 
+    "Clusters",
     config$filenames$cluster_file
   ))
-  groups = io_read_table(groupfile)  
+  groups = io_read_table(groupfile)
   clusters = lapply(metadata$ID, function(id) {
     groups$id[groups$group %in% groups$group[groups$id == id]]
   })
   names(clusters) = metadata$ID
-  
- 
+
+
   # 9. General inforamtion
+  # Reference genome:
+  reffile = normalizePath(
+    file.path(getwd(), "..", "..", config$filenames$ref_genome))
+  if (file.exists(reffile)) {
+    reference = scan(reffile, what = "", n = 1, sep = "\n")
+    reference = sub("^>", "", refe)
+  } else
+    reference = "M. tuberculosis_H37Rv NC_000962.3"
   general_info = list(pipeline_version = runinfo,
                       runinfo = runinfo,
-                      res_catalog = res_catalog, 
+                      res_catalog = res_catalog,
                       reference = reference)
-  
-  
+
+
   # 10. Write a report for each sample
   for (i in seq_len(nrow(metadata))) {
     f = outputname |>
@@ -133,15 +140,15 @@ step_write_reports = function(config,
         stringr::str_replace("<date>", x)
     }
     io_write_id_report(metadata = metadata[i,],
-                       filename = file.path(report_dir, f), 
+                       filename = file.path(report_dir, f),
                        general_info = general_info,
-                       resistance = resistance[[i]], 
+                       resistance = resistance[[i]],
                        clusters = clusters[[i]]
     )
-    
+
   }
-  
-  
+
+
   cat("\n")
   invisible(metadata)
 }

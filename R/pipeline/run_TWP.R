@@ -1,4 +1,4 @@
-pipeline_dir = normalizePath("/data/home/mor/TAPWAT")
+pipeline_dir = normalizePath("/data/home/mor/TB-PRISM")
 
 f = list.files(file.path(pipeline_dir, "R", "core"), full.names = T)
 f = f[grep("helper", f, invert = T)]
@@ -32,8 +32,8 @@ step_read_taxonomy(config)
 
 mtbseq_steps = io_read_table(file = normalizePath(
   file.path(configdir, "MTBseq_steps.tsv")))
-step_MTBseq(config, 
-            mtbseq_steps = mtbseq_steps, 
+step_MTBseq(config,
+            mtbseq_steps = mtbseq_steps,
             run_ca = FALSE)
 snakemakefile = normalizePath(file.path(pipeline_dir, "snakefiles", "Snakefile"))
 # step_resistance(config, snakemakefile)
@@ -41,7 +41,10 @@ snakemakefile = normalizePath(file.path(pipeline_dir, "snakefiles", "Snakefile")
 draft_table = read.delim(normalizePath(file.path(configdir, "draft_table.tsv")))
 
 step_add_2_comparative_analysis(config)
-step_find_clusters(config = config, 
-                   draft_table = draft_table, 
+step_find_clusters(config = config,
+                   draft_table = draft_table,
                    mtbseq_steps = mtbseq_steps)
-step_write_reports(config)
+step_write_reports(config,
+                   reference = ,
+                   pipeline_dir = pipeline_dir)
+step_delete_temp_dirs(config)

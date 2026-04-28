@@ -1,48 +1,60 @@
-# Getting the summary of results of kraken2 of a certain run, and all previous 
+# Getting the summary of results of kraken2 of a certain run, and all previous
 # kraken2 results. Checking if threre are common samples, and if so, how similar
 # are their results.
-compare_kraken_results = function(kraken, 
-                                  all_kraken, 
+# Returning a named list of the samples that already appear in the table of all
+# previous kraken results. The sample names are the names of the list, and the
+# content for each sample is a string detailing the difference between current and
+# previous results.
+compare_kraken_results = function(kraken,
+                                  all_kraken,
                                   kraken_compare_cutoffs) {
-  
-  New_results_msg =  
+
+  New_results_msg =
     "No previous results."
-  same_results_msg =  
+  same_results_msg =
     "The previous results are the same as the present one."
-  similar_results_msg = 
-    paste("The previous results are from dir,", 
+  similar_results_msg =
+    paste("The previous results are from dir,",
           "\nand they are similar to the present one.")
-  different_results_msg = 
-    paste("The previous results are from dir,", 
+  different_results_msg =
+    paste("The previous results are from dir,",
           "\nand they are the different from the present one.")
-  
+
   id_in_all = kraken$SampleID %in% all_kraken$SampleID
   if (all(!id_in_all)) return(NULL)
   kraken_compare = lapply(kraken$SampleID[id_in_all], function(id) {
-    
+
     id_kraken = kraken[kraken$SampleID == id, ] |>
       df_numeric()
     id_kraken_inall = all_kraken[all_kraken$SampleID == id, names(kraken)] |>
       df_numeric()
-    id_diff = get_kraken_diff(id_kraken, 
+    id_diff = get_kraken_diff(id_kraken,
                               id_kraken_inall)
-    
-    if (nrow(id_diff) ==0)  
+
+    if (nrow(id_diff) ==0)
       msg = same_results_msg else {
       if (is_similar(id_diff, kraken_compare_cutoffs))
         msg = similar_results_msg else
         msg = different_results_msg
     }
-    
+
     msg = gsub("dir", all_kraken[all_kraken$SampleID == id, "dir"], msg)
     msg = paste0(id, ": ", msg)
     return(list(msg = msg, diff_table = id_diff))
   })
   names(kraken_compare) = kraken$SampleID[id_in_all]
-  return(kraken_compare) 
+  message("Kraken results already found for the following samples:")
+  for (x in kraken_compare) {
+    message(x$msg)
+    if (nrow(x$diff_table) > 0)
+      message(diff_table2msg(x$diff_table))
+    message("\n")
+  }
+
+  return(kraken_compare)
 }
 
-
+# Converting columns in a data.frame, which can be converted into numeric to numeric values
 df_numeric = function(df) {
   df |>
   dplyr::mutate(
@@ -57,31 +69,31 @@ df_numeric = function(df) {
 }
 
 # Getting a table of all differences between 2 rows of a kraken summary table.
-get_kraken_diff = function(id_kraken, 
+get_kraken_diff = function(id_kraken,
                            id_kraken_inall) {
   x = id_kraken == id_kraken_inall
-  differences_table = data.frame(unlist(id_kraken_inall[!x]), 
+  differences_table = data.frame(unlist(id_kraken_inall[!x]),
                                  unlist(id_kraken[!x]))
   rownames(differences_table) = names(id_kraken)[!x]
   colnames(differences_table) = c("Previous run", "This run")
   return(differences_table)
 }
 
-# Often, for different versions of the database, 
+# Often, for different versions of the database,
 # or different analysis runs of the same sequncing,
 # there maybe slight differences in the kraken2 results.
 # These cases may still be considered as similar results.
-# The differences are usually in the annotations that get few 
+# The differences are usually in the annotations that get few
 # reads assigned to them, or there maybe small differences in the
 # percentages of reads assigned to a taxon.
 
 is_similar = function(diff_table, kraken_compare_cutoffs) {
-  # Ignoring different annotations, 
-  # when the percentage of reads for these annotation are 
+  # Ignoring different annotations,
+  # when the percentage of reads for these annotation are
   # bellow cutoff
-  if (length(kraken_compare_cutoffs) == 0) 
+  if (length(kraken_compare_cutoffs) == 0)
     return(nrow(diff_table) >0)
-  
+
   # Rows in diff_table referring to percentage difference
   p = !(diff_table$`This run` |>
           as.numeric() |>
@@ -89,12 +101,12 @@ is_similar = function(diff_table, kraken_compare_cutoffs) {
           is.na())
   if (sum(p) == 0)
     return(nrow(diff_table) >0)
-  
+
   # ptable = apply(diff_table[p, ], 2, as.numeric, simplify = F)
   # rownames(ptable) = rownames(diff_table)[p]
   ptable = diff_table[p, ]
   storage.mode(ptable) <- "numeric"
-  
+
   # Ignoring annotations with percentage of reads smaller than cutoff
   if ("max_percentge" %in% names(kraken_compare_cutoffs)) {
     max_p = kraken_compare_cutoffs$max_percentge
@@ -108,7 +120,7 @@ is_similar = function(diff_table, kraken_compare_cutoffs) {
       if (nrow(diff_table) == 0) return(TRUE)
     }
   }
-  
+
   # Ignoring differences in percentage of reads smaller than cutoff
   if ("percentage_diff" %in% names(kraken_compare_cutoffs)) {
     pdiff = kraken_compare_cutoffs$percentage_diff
@@ -133,8 +145,8 @@ diff_table2msg = function(diff_table) {
     diff_table[[i]] = paste0(diff_table[[i]], strrep(" ", mn-nchar(diff_table[[i]])))
     names(diff_table)[i] = paste0(names(diff_table)[i], strrep(" ", mn-nchar(names(diff_table)[i])))
   }
-  msg = paste(c(paste(colnames(diff_table), collapse = "\t"), 
-                apply(diff_table, 1, paste, collapse = "\t")), 
+  msg = paste(c(paste(colnames(diff_table), collapse = "\t"),
+                apply(diff_table, 1, paste, collapse = "\t")),
               collapse = "\n")
   msg
 }

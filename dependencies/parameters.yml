@@ -13,12 +13,12 @@ kraken_db_path: "/data/krakenDB/"
 kraken_db_load: "memory_map"
 
 top_taxa:
-  taxonnames:  
+  taxonnames:
      - "genus"
      - "species-complex"
      - "species"
      - "sub-species"
-  taxonsymbols: 
+  taxonsymbols:
      - "G"
      - "G1"
      - "S"
@@ -41,7 +41,7 @@ cutoffs:
         Mycobacterium tuberculosis complex: 90 # Minimal percentage of reads annotated as species-complex=Mycobacterium tuberculosis complex
       species:
         Mycobacterium tuberculosis: 2 # Minimal percentage of reads annotated as species=Mycobacterium tuberculosis
-  min_cover: 25        
+  min_cover: 25
 
 
  # What to do when a sample was already analyzed before with differnt results.
@@ -54,7 +54,7 @@ cutoffs:
 update_policy:
   kraken: "skip"
   resistance: "quit"
-  
+
  # What to do when a sample was already add to comparative analysis from another run.
  # Can have the following values:
  #    skip - keep previous results
@@ -70,8 +70,7 @@ already_in_ca: "replace"
  #    skip - don't include this sample in MTBseq
  #    takeall - include all samples in MTBseq
  #    quit - quit and report error
- #    ask_user_all - let user decide for all samples at once.
- #    ask_user_onebyone - ask user to decide separately for each sample
+ #    ask_user - let user decide
 mtb_include_policy: "skip"
 comparative_analysis_include_policy: "skip"
 
@@ -121,7 +120,7 @@ report_res_mutations:
   second_line_mutations: "no_synonymous"
 
 # Parameters for checking if a strain is BCG:
-# The region between ET2 primers must be absent while the regions between ET1 
+# The region between ET2 primers must be absent while the regions between ET1
 # primers and between ET3 primers must be covered to identify BCG.
 is_BCG:
   bcgprimerstart:

@@ -1,5 +1,5 @@
 #  Getting a pairwise distance matrix and a minimum distance cutoff.
-#  finding clusters with distances matching this cutoff. 
+#  finding clusters with distances matching this cutoff.
 #  Returning a data.frame of sample id and cluster it belongs to.
 matrix2cluster = function(mat, cutoff=0) {
   groups = data.frame(id = character(), group=character())
@@ -16,7 +16,7 @@ matrix2cluster = function(mat, cutoff=0) {
       grouprows = x
       group = as.character(wh[grouprows,])
       x = which(wh[, 1] %in% group | wh[, 2] %in% group)
-    }  
+    }
     group = sort(unique(group))
     groups = rbind(groups, data.frame(id=group, group = paste("group", i, sep = "_")))
     wh = wh[which(!(wh[, 1] %in% group | wh[, 2] %in% group)), , drop = F]
@@ -30,35 +30,35 @@ remove_redundancy = function(ids, group) {
   if (sum(ids %in% group$id) <= 1) return(ids)
   group = group[group$id %in% ids,]
   group = group[sample(nrow(group)), ]
-  rem = lapply(unique(group$group), function(groupname) 
+  rem = lapply(unique(group$group), function(groupname)
     group$id[group$group==groupname][-1])
   ids = setdiff(ids, unlist(rem))
   return(ids)
 }
 
 # A function for getting distance matrices for potential clusters in a draft level
-pgroup_2_matrices =  function(pgroup, 
-                              sample_id, 
-                              draftdir, 
-                              ref, 
-                              window = 0, 
-                              output_steps = NULL, 
+pgroup_2_matrices =  function(pgroup,
+                              sample_id,
+                              draftdir,
+                              ref,
+                              window = 0,
+                              output_steps = NULL,
                               n_cores = 1) {
-  
-  # Creating a three letter stamp, to distinguish the files created in this 
+
+  # Creating a three letter stamp, to distinguish the files created in this
   # specific run
   stamp = paste(sample(LETTERS, 3, replace = T), collapse = "")
 
-  # for each potential cluster, getting a pairwise distance matrix 
+  # for each potential cluster, getting a pairwise distance matrix
   groupnames = unique(pgroup$group)
   matlist = lapply(groupnames, function(g) {
     id = pgroup$id[pgroup$group == g]
-    get_dist_matrix(sample_id = sample_id[sample_id$id %in% id, ], 
-                    ref = ref, 
-                    draftdir = draftdir, 
+    get_dist_matrix(sample_id = sample_id[sample_id$id %in% id, ],
+                    ref = ref,
+                    draftdir = draftdir,
                     project_name = gsub("group", stamp, g),
-                    window = window, 
-                    output_steps = output_steps, 
+                    window = window,
+                    output_steps = output_steps,
                     n_cores = n_cores)
   })
   names(matlist) = groupnames
@@ -68,52 +68,52 @@ pgroup_2_matrices =  function(pgroup,
   } else
     stop(paste("Results files do not match potential groups (pgroup) for", stamp))
   return(matlist)
-  
+
 }
 
-# Getting a list of sample ids and a draft directory. 
+# Getting a list of sample ids and a draft directory.
 # Returning the samples that have Position tables and Called files
-# sampleid_in_draftdir = function(sample_id, 
+# sampleid_in_draftdir = function(sample_id,
 #                                 draftdir,
 #                                 needed_files) {
 #   for (i in seq_len(nrow(needed_files))) {
 #     idlib = paste(sample_id$id, sample_id$lib, sep = "_")
 #     d  = file.path(draftdir, needed_files$dir[i])
-#     file_list = io_find_preexist(dir = d, 
-#                                  sampleids = idlib, 
+#     file_list = io_find_preexist(dir = d,
+#                                  sampleids = idlib,
 #                                  filename_pattern = needed_files$pattern[i])
-#     if (!identical(idlib, names(file_list))) 
+#     if (!identical(idlib, names(file_list)))
 #       stop(paste("Unexpected value when looking for files in", d))
 #     if (sum(sapply(file_list, length) ==0) >1) {
 #       missing = idlib[sapply(file_list, length) ==0]
 #       warning(paste(c(
-#         paste0("These samples do not have all the needed files in ", d, ":"), 
+#         paste0("These samples do not have all the needed files in ", d, ":"),
 #         missing), collapse = "\n"))
 #     }
 #     sample_id  = sample_id[sapply(file_list, length) == 1, ]
 #   }
 #     return(sample_id)
 # }
-sampleid_in_draftdir = function(sample_id, 
+sampleid_in_draftdir = function(sample_id,
                                 draftdir,
                                 input_steps) {
-  
+
   input_steps$file_pattern <- input_steps$file_pattern |>
     stringr::str_replace("<sampleid>", ".*") |>
     stringr::str_replace("<lib>", ".*")
   idlib = paste(sample_id$id, sample_id$lib, sep = "_")
-  
+
   for (i in seq_len(nrow(input_steps))) {
     d  = file.path(draftdir, input_steps$dir[i])
-    file_list = io_find_preexist(dir = d, 
-                                 sampleids = idlib, 
+    file_list = io_find_preexist(dir = d,
+                                 sampleids = idlib,
                                  filename_pattern = input_steps$file_pattern[i])
-    if (!identical(idlib, names(file_list))) 
+    if (!identical(idlib, names(file_list)))
       stop(paste("Unexpected value when looking for files in", d))
     if (sum(sapply(file_list, length) ==0) >1) {
       missing = idlib[sapply(file_list, length) ==0]
       warning(paste(c(
-        paste0("These samples do not have all the needed files in ", d, ":"), 
+        paste0("These samples do not have all the needed files in ", d, ":"),
         missing), collapse = "\n"))
     }
     sample_id  = sample_id[sapply(file_list, length) == 1, ]
@@ -121,30 +121,30 @@ sampleid_in_draftdir = function(sample_id,
   return(sample_id)
 }
 
-  
+
 # A function for getting a group of samples and returning a pairwise distance matrix
-get_dist_matrix = function(sample_id, 
-                           draftdir, 
-                           ref = NULL, 
-                           project_name="temp", 
+get_dist_matrix = function(sample_id,
+                           draftdir,
+                           ref = NULL,
+                           project_name="temp",
                            window=0,
-                           output_steps = NULL, 
+                           output_steps = NULL,
                            n_cores = 1) {
   cat("\ncompare", nrow(sample_id), "samples\n", "")
 
   setwd(draftdir)
-  
+
   # Running comparative analysis
-  tbjointcmd = run_comparative_analysis(sample_id, 
-                                        draftdir, 
+  tbjointcmd = run_comparative_analysis(sample_id,
+                                        draftdir,
                                         ref = ref,
-                                        project_name=project_name, 
-                                        window=window, 
-                                        output_steps = output_steps, 
+                                        project_name=project_name,
+                                        window=window,
+                                        output_steps = output_steps,
                                         n_cores = n_cores
                                         )
   # Getting the pairwise distance matrix found from the comparative analysis
-  p = paste0(project_name, "_joint_cf4_cr4_fr75_ph4_samples", nrow(sample_id), 
+  p = paste0(project_name, "_joint_cf4_cr4_fr75_ph4_samples", nrow(sample_id),
              "_amended_u95_phylo_w", window, ".matrix")
   if (is.na(window)) p = gsub("amended_u95_phylo_wNA", "amended_u95_phylo_w.*", p)
   distmatfile = list.files(paste0(draftdir, "/Groups"), pattern = p, full.names = T)
@@ -162,22 +162,22 @@ get_dist_matrix = function(sample_id,
     cat("\nsaving environment to ", getwd(), "/tmp.RData\n", sep="")
     save(list =ls(), file = "tmp.RData")
     quit("no")
-  }    
+  }
 }
 
-run_comparative_analysis = function(sample_id, 
-                                    draftdir, 
-                                    ref = NULL, 
-                                    project_name="temp", 
+run_comparative_analysis = function(sample_id,
+                                    draftdir,
+                                    ref = NULL,
+                                    project_name="temp",
                                     window=0,
-                                    output_steps = NULL, 
-                                    maxdist = NULL, 
+                                    output_steps = NULL,
+                                    maxdist = NULL,
                                     n_cores = 1) {
   setwd(draftdir)
   sampleidfile = paste(project_name, "_sampleid", sep="")
-  io_write_tsv(df = sample_id, 
-               filename = sampleidfile, 
-               append = FALSE, 
+  io_write_tsv(df = sample_id,
+               filename = sampleidfile,
+               append = FALSE,
                col.names = FALSE)
   if (is.list(output_steps) & "file_pattern" %in% names(output_steps)) {
     # Removing files under the same project name with the same number of samples
@@ -185,19 +185,20 @@ run_comparative_analysis = function(sample_id,
       stringr::str_replace("<project>", project_name) |>
       stringr::str_replace("<nsamples>", as.character(nrow(sample_id)))
     x = lapply(seq_len(nrow(output_steps)), function(i) {
-      io_list_input_files(output_steps$dir[i], 
+      io_list_input_files(output_steps$dir[i],
                           patterns = output_steps$file_pattern[i])
     })
+    x = x[basename(dir.name(x)) != "Groups"]
     io_file_remove(unlist(x))
   }
 
-  # Running MTBseq comparative analysis: 
-  tbjointcmd = io_run_mtbseq(sampleidfile = sampleidfile, 
-                             TBstep = "TBjoin", 
-                             ref = ref, 
-                             window = window, 
-                             distance = maxdist, 
-                             project_name = project_name, 
+  # Running MTBseq comparative analysis:
+  tbjointcmd = io_run_mtbseq(sampleidfile = sampleidfile,
+                             TBstep = "TBjoin",
+                             ref = ref,
+                             window = window,
+                             distance = maxdist,
+                             project_name = project_name,
                              n_cores = n_cores)
   # invisible(NULL)
   return(tbjointcmd)
@@ -205,27 +206,27 @@ run_comparative_analysis = function(sample_id,
 
 # Getting a list of data.frames. Each data.frame has two columns, sample ids and
 # the clusters/groups each sample belongs to. Merging all these data.frame into
-# one. This includes new names because the same name is used for different 
-# clusters in different data.frame. 
-# If the same sample appears in more than one data.frame, all the clusters it 
+# one. This includes new names because the same name is used for different
+# clusters in different data.frame.
+# If the same sample appears in more than one data.frame, all the clusters it
 # belongs to will be merged to one big cluster.
 merge_groups = function(pgroups = list()) {
   empty_group = data.frame(id=character(), group = character(), stringsAsFactors = F)
-  pgroups = pgroups[sapply(pgroups, function(x) 
+  pgroups = pgroups[sapply(pgroups, function(x)
     length(x) >=2 && nrow(x >0))]
-  if (length(pgroups) == 0) 
+  if (length(pgroups) == 0)
     return(empty_group)
-  
+
   # The first data.frame in the list will be the base for buliding one master
   # data.frame
   pgroup = pgroups[[1]]
   if (length(pgroups) <=1) return(pgroup)
-  
+
   # Getting the highest group number. new groups will have numbers higher than
   # it.
   groupindex = as.numeric(gsub("group_", "", unique(pgroup$group)))
   m = max(c(0, groupindex))
-  
+
   # Going over the data.frames of groups and comparing them to the master data.frame
   for (i in 2:length(pgroups)) {
     group = pgroups[[i]]
@@ -233,7 +234,7 @@ merge_groups = function(pgroups = list()) {
     for (g in unique(group$group)) {
       gid = group$id[group$group == g]
       # If some of the samples in the new group are included in the master already,
-      # the samples that appear in the in this group with them will be added 
+      # the samples that appear in the in this group with them will be added
       # to their master clusters:
       if (sum(gid %in% pgroup$id) >0) {
         prevg = pgroup$group[pgroup$id %in% gid]
@@ -245,10 +246,10 @@ merge_groups = function(pgroups = list()) {
           pgroup = rbind(pgroup, x)
         }
       # If none of the samples in the new group appear in the master data.frame,
-      # this group will be added to the master data.frame with a new group name.  
+      # this group will be added to the master data.frame with a new group name.
       } else {
         m = m+1
-        x = data.frame(id = gid, group = rep(paste("group_", m, sep = ""), length(gid)), 
+        x = data.frame(id = gid, group = rep(paste("group_", m, sep = ""), length(gid)),
                        stringsAsFactors = F)
         pgroup = rbind(pgroup, x)
       }
@@ -258,7 +259,7 @@ merge_groups = function(pgroups = list()) {
   return(pgroup)
 }
 
-# Getting a data.frame with two columns, sample ids and the clusters/groups 
+# Getting a data.frame with two columns, sample ids and the clusters/groups
 # each sample belongs to. sorting by group names.
 sort_group = function(group) {
   n = as.numeric(sub("group_", "", group$group))
@@ -267,7 +268,7 @@ sort_group = function(group) {
 
 # Filtering out groups that have no member in 'sample_id_new'
 group_only_new = function(group, sample_id_new) {
-  sample_id_new_group = tapply(group$id, group$group, function(id) 
+  sample_id_new_group = tapply(group$id, group$group, function(id)
     any(id %in% sample_id_new$id))
   group = group[group$group %in% names(which(sample_id_new_group)), ]
   return(group)
