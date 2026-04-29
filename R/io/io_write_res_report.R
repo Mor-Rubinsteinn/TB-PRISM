@@ -14,7 +14,7 @@ io_write_res_report = function(resistance,
     writeLines(text = druglist[[drug]], con = myfile)
     writeLines(text = resistance[[drug]]$summary, con = myfile)
     mut = resistance[[drug]]$mutations
-    if (class(mut) == "data.frame" && nrow(mut) >0)
+    if (inherits(mut, "data.frame") && nrow(mut) >0)
       suppressWarnings(write.table(mut, file = myfile, append = T, quote = F, 
                                    sep = "\t", row.names = F))
     writeLines(text = "", con = myfile)

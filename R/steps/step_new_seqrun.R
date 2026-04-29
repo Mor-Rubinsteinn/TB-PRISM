@@ -1,4 +1,17 @@
-# Preparing a directory with new sequences to analyse:
+#' Import and register a new sequencing run
+#'
+#' Validates input FASTQ files, extracts sample IDs and library numbers from
+#' filenames, creates the project directory structure, renames files to a
+#' uniform naming convention, and writes an initial `sample_info.tsv` metadata
+#' table.
+#'
+#' @param input_files Character vector of paths to the raw FASTQ files for
+#'   this run.
+#' @param config Named list of pipeline configuration loaded from the YAML
+#'   files in `inst/dependencies/` (see [load_config()]).
+#'
+#' @return Invisibly returns the sample metadata `data.frame`.
+#' @export
 step_new_seqrun <- function(input_files,
                             config) {
   step_name = "Step: New sequencing run"

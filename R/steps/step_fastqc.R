@@ -1,4 +1,15 @@
-# Analysing sequence quantity and quality of each library
+#' Run FastQC and MultiQC quality control
+#'
+#' Runs FastQC on all FASTQ files in the project's `Fastqfiles` directory,
+#' skipping samples that already have results. Aggregates output with MultiQC.
+#' Samples already processed in a previous run are detected automatically and
+#' not reprocessed.
+#'
+#' @param config Named list of pipeline configuration loaded from the YAML
+#'   files in `inst/dependencies/` (see [load_config()]).
+#'
+#' @return Invisibly returns the path to the FastQC output directory.
+#' @export
 step_fastqc <- function(config) {
   step_name = "Step: Fastqc quality control"
   message(step_name)

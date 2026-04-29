@@ -1,6 +1,20 @@
-### Create reports for each sample with species, lineage, coverage,
-### resistance and resistance mutations ###
-
+#' Write per-sample summary reports
+#'
+#' Assembles a tab-delimited report for each sample combining sequencing
+#' metadata (run name, date, platform), taxonomy (Kraken2), mapping statistics
+#' (H37Rv coverage), lineage, drug resistance predictions, and transmission
+#' cluster membership. Reports are written to the project `Reports/` directory.
+#' If a report for a sample already exists, the filename is timestamped to
+#' avoid overwriting.
+#'
+#' @param config Named list of pipeline configuration loaded from the YAML
+#'   files in `inst/dependencies/` (see [load_config()]).
+#' @param pipeline_dir Path to the root of the tbprism package / pipeline
+#'   installation, used to retrieve version information.
+#'
+#' @return Invisibly returns the metadata `data.frame` with all assembled
+#'   report fields.
+#' @export
 step_write_reports = function(config,
                               pipeline_dir) {
 
@@ -91,7 +105,7 @@ step_write_reports = function(config,
   postabdir = normalizePath(file.path(
     mtbseqdir,
     "Position_Tables"))
-  postabfiles = io_list_input_files(postabdir, pattern = config$filename_patterns$pos_tab)
+  postabfiles = io_list_input_files(postabdir, patterns = config$filename_patterns$pos_tab)
 
   metadata$lineage = get_lineage(lineagefile,
                         ids = metadata$ID,
@@ -118,7 +132,7 @@ step_write_reports = function(config,
     file.path(getwd(), "..", "..", config$filenames$ref_genome))
   if (file.exists(reffile)) {
     reference = scan(reffile, what = "", n = 1, sep = "\n")
-    reference = sub("^>", "", refe)
+    reference = sub("^>", "", reference)
   } else
     reference = "M. tuberculosis_H37Rv NC_000962.3"
   general_info = list(pipeline_version = runinfo,

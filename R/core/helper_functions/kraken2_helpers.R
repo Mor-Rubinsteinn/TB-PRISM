@@ -16,15 +16,15 @@ check_avaliable_ram = function() {
   return(ram)
 }
 
-# enough_memory = function(dir) {
-#   x = system(paste("du", shQuote(dir)), intern = T)
-#   if (length(grep("^[0-9]+( |\t)", x)) ==0) dbsize = 0 else
-#     dbsize = as.numeric(gsub("( |\t).*", "",x))
-#   dbsize = sum(dbsize)
-#   logger::log_info("Kraken database size: {dbsize}")
-#   # Taking a little safety margin
-#   return(ram > dbsize * 1.02)
-# }
+enough_memory = function(dir) {
+  x = system(paste("du", shQuote(dir)), intern = TRUE)
+  if (length(grep("^[0-9]+( |\t)", x)) == 0) dbsize = 0 else
+    dbsize = as.numeric(gsub("( |\t).*", "", x))
+  dbsize = sum(dbsize)
+  logger::log_info("Kraken database size: {dbsize}")
+  ram = check_avaliable_ram()
+  ram > dbsize * 1.02
+}
 
 # copying kraken database to RAM
 db2ram = function(kraken_database_path, rampath) {

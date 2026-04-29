@@ -1,4 +1,16 @@
-# Preparing a directory with new sequences to analyse:
+#' Classify reads taxonomically with Kraken2
+#'
+#' Runs Kraken2 on trimmed paired-end FASTQ files to assign read-level taxonomy.
+#' Samples with existing Kraken2 reports are skipped. Optionally loads the
+#' Kraken database into a RAM-disk for faster repeated queries. Summarises the
+#' most abundant taxa per sample and updates the project-wide taxonomy summary
+#' file, respecting the update policy in `config$parameters$update_policy$kraken`.
+#'
+#' @param config Named list of pipeline configuration loaded from the YAML
+#'   files in `inst/dependencies/` (see [load_config()]).
+#'
+#' @return Invisibly returns `NULL`.
+#' @export
 step_read_taxonomy <- function(config) {
   step_name = "Step: Read taxonomy (kraken2)"
   message(step_name)
@@ -76,7 +88,7 @@ step_read_taxonomy <- function(config) {
       config$dirs$this_project$read_taxonomy_dir))
 
   io_write_tsv(kraken_summary,
-               file=file.path(read_taxonomy_dir,
+               filename = file.path(read_taxonomy_dir,
                               config$filenames$kraken_summary$summary_file))
 
   # 11. Updateing the file with kraken results from all sequencing runs

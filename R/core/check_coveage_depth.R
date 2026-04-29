@@ -15,6 +15,7 @@ check_covarege_depth = function(metadata,
                        cover[x], ". This is considered a low coverage and ",
                        "this can destroy comparative analysis.")
   }
+  names(failed) <- names(x) <- metadata$ID
   return(list(good = !x, failed = failed))
 }
 

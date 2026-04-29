@@ -10,9 +10,7 @@ get_seqrun = function(runby ="",
                    ask_user = "ask_user")
   if (runby == "ask_user") {
     question = "Please enter sequencing run name"
-    filerun = ask_user(msg = question,
-                        choices = NULL,
-    )
+    filerun = ask_user(msg = question)
   }
   return(filerun)
 }
@@ -30,8 +28,7 @@ get_seqdate = function(dateby ="",
   if (dateby == "ask_user") {
     question = "Please enter sequencing date"
     filedate = ask_user(msg = question,
-                        choices = NULL,
-                        output_type = "date"
+                        datatype = "date"
     )
   }
   return(filedate)
@@ -52,9 +49,7 @@ get_seqplatform = function(platformby ="") {
                    ask_user = "ask_user")
   if (platformby == "ask_user") {
     question = "Please enter sequencing platform"
-    filerun = ask_user(msg = question,
-                       choices = NULL,
-    )
+    filerun = ask_user(msg = question)
   }
   return(filerun)
 }

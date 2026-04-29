@@ -1,4 +1,15 @@
-# Analysing sequence quantity and quality of each library
+#' Trim reads with Trimmomatic
+#'
+#' Runs Trimmomatic in paired-end mode on all samples in the project, using
+#' the trimming parameters defined in `config$parameters$trim_param`. Samples
+#' that already have trimmed files are skipped. Paths to the trimmed files are
+#' added to the metadata table and written back to `sample_info.tsv`.
+#'
+#' @param config Named list of pipeline configuration loaded from the YAML
+#'   files in `inst/dependencies/` (see [load_config()]).
+#'
+#' @return Invisibly returns the updated sample metadata `data.frame`.
+#' @export
 step_quality_trim <- function(config) {
   step_name = "Step: Trimmomatic quality trimming"
   message(step_name)

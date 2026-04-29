@@ -174,7 +174,7 @@ run_comparative_analysis = function(sample_id,
     })
     # Keeping files in "Groups" directory, as they are not heavy and may be usefull
     # in the future
-    x = x[basename(dir.name(x)) != "Groups"]
+    x = x[basename(dirname(x)) != "Groups"]
     io_file_remove(unlist(x))
   }
 

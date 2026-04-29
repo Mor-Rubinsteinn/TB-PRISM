@@ -1,21 +1,26 @@
-# A function for comparing the newly sequenced samples to 
-# all previously sequenced samples and finding clusters.  
-# Since comparisons take a lot of time, it is done in progressivly 
-# higher and higher resolution.
-# In the first step, a fast comparison is made, based on the 
-# only 62 genomic positions. Clusters found in this step, are then 
-# filtered by comparing based on the next level of draft, containing more 
-# genomic positions and so on. Only clusters remaining in the final step 
-# are compared using the whole genome.
-# Durig the proess, in each draft level, this step keeps a record of all 
-# samples with zero differences between them is made.
-# It also keeps a record of clusters with cutoff number of SNPs between them for 
-# the full genome level. 
-# Finally, the cluters containig samples from the current run are kept in the 
-# current project directory
-
-step_find_clusters = function(config, 
-                              draft_table, 
+#' Find transmission clusters among sequenced samples
+#'
+#' Compares the newly sequenced samples against all previously sequenced
+#' samples to identify potential transmission clusters. Comparisons are
+#' performed in order of increasing resolution: 62 lineage-informative
+#' positions, 4,000 SNPs, 30,956 SNPs, and finally the full genome. At each
+#' level, candidate clusters that do not survive the SNP-distance cutoff are
+#' discarded before advancing to the next level, making the approach
+#' computationally efficient. Clusters containing at least one new sample are
+#' written to the project directory and to the project-wide cluster file.
+#'
+#' @param config Named list of pipeline configuration loaded from the YAML
+#'   files in `inst/dependencies/` (see [load_config()]).
+#' @param draft_table `data.frame` defining the draft levels and their
+#'   parameters (directory, SNP positions file, distance cutoff, expected
+#'   runtime), as read from `draft_table.tsv`.
+#' @param mtbseq_steps `data.frame` describing the ordered MTBseq steps and
+#'   their expected output files, as read from `MTBseq_steps.tsv`.
+#'
+#' @return Invisibly returns `NULL`.
+#' @export
+step_find_clusters = function(config,
+                              draft_table,
                               mtbseq_steps
                               ) {
   

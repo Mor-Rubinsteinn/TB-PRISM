@@ -1,3 +1,19 @@
+#' Identify resistance mutations and predict drug susceptibility
+#'
+#' Runs the Snakemake variant-calling workflow to find mutations in
+#' resistance-relevant genomic regions, annotates novel mutations with SnpEff,
+#' updates the local mutation catalog, and produces a per-sample resistance
+#' report for each drug in `config$drugs`. Predictions follow WHO catalogue
+#' grading rules including epistasis adjustments for BDQ/CFZ (Rv0678/mmpL5)
+#' and AMK/KAN (eis). Previous results are compared and handled according to
+#' `config$parameters$update_policy$resistance`.
+#'
+#' @param config Named list of pipeline configuration loaded from the YAML
+#'   files in `inst/dependencies/` (see [load_config()]).
+#' @param snakemakefile Path to the Snakefile used for variant calling.
+#'
+#' @return Invisibly returns `NULL`.
+#' @export
 #################################################################
 #
 # Finding resistance associated mutations and predicting resistance accordingly:

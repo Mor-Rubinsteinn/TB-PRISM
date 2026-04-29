@@ -64,7 +64,7 @@ get_mutation_signature = function(mut_table) {
 # (Remove identical nucleotides form the ends, except for the first nucleotide in indels).
 simplify_mutation = function(mut_table) {
   mut_table = mut_table_uniform_names(mut_table)
-  if (class(mut_table) != "data.frame" || !all(c("POS", "REF", "ALT") %in% names(mut_table))) stop()
+  if (!inherits(mut_table, "data.frame") || !all(c("POS", "REF", "ALT") %in% names(mut_table))) stop()
   if (nrow(mut_table) > 1) stop()
   if (nrow(mut_table) ==0) return(mut_table)
   alt = mut_table$ALT

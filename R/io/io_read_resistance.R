@@ -25,7 +25,7 @@ io_read_resistance = function(filename, druglist) {
     drugsummary = restext[drugline +1]
     endline = min(blankline[blankline >drugline]-1, length(restext))
     if (endline < drugline + 3) drugmut = NULL else {
-      drugmut = io_read_table(file = filename,
+      drugmut = io_read_table(filename = filename,
                               skip = drugline+1,
                               nrows = endline-drugline-2)
     }

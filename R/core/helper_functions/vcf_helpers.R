@@ -200,7 +200,7 @@ find_start_loss = function(HGVS.c) {
 
 # Adding alternative allele frequencies and position covers
 add_freq_cov = function(vcfinfo) {
-  if (class(vcfinfo$AO)=="character") {
+  if (inherits(vcfinfo$AO, "character")) {
     ao = strsplit(vcfinfo$AO, split = ",")
     ao = lapply(ao, as.numeric)
     vcfinfo$COV = vcfinfo$RO + sapply(ao, sum)

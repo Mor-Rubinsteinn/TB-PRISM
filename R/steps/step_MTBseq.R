@@ -1,7 +1,21 @@
-# Preparing a directory with genomes to run MTBseq.
-# FIltering out samples that either have too little sequence,
-# or are not pure MTBC.
-# Finally, running MTBseq
+#' Map reads and call variants with MTBseq
+#'
+#' Filters samples by FastQC sequence quantity/quality and Kraken2 taxonomy
+#' cutoffs, then runs MTBseq to align reads to the H37Rv reference genome,
+#' call variants, and (optionally) perform comparative analysis. Samples that
+#' fail QC are handled according to `config$parameters$mtb_include_policy`.
+#' Already-completed MTBseq steps are detected and skipped automatically.
+#'
+#' @param config Named list of pipeline configuration loaded from the YAML
+#'   files in `inst/dependencies/` (see [load_config()]).
+#' @param mtbseq_steps `data.frame` describing the ordered MTBseq steps and
+#'   their expected output files, as read from `MTBseq_steps.tsv`.
+#' @param run_ca Logical. If `TRUE` (default), runs MTBseq including the
+#'   comparative analysis steps (`TBjoin`, `TBamend`, `TBgroups`). Set to
+#'   `FALSE` to stop after per-sample steps.
+#'
+#' @return Invisibly returns `NULL`.
+#' @export
 step_MTBseq <- function(config,
                         mtbseq_steps,
                         run_ca = TRUE) {

@@ -1,3 +1,16 @@
+#' Add samples to the comparative analysis pool
+#'
+#' Filters samples by minimum genome coverage depth, then copies (or symlinks)
+#' the per-sample position tables and called-variant files into each draft-level
+#' subdirectory of the project-wide comparative analysis directory. Samples
+#' already present from a previous run are handled according to
+#' `config$parameters$already_in_ca`. Updates the master sample ID list.
+#'
+#' @param config Named list of pipeline configuration loaded from the YAML
+#'   files in `inst/dependencies/` (see [load_config()]).
+#'
+#' @return Invisibly returns `NULL`.
+#' @export
 step_add_2_comparative_analysis = function(config) {
   step_name = "Step: Add samples to comparative analysis"
   message(step_name)
