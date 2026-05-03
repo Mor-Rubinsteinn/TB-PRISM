@@ -1,4 +1,4 @@
-ask_user = function(msg, options = NULL, datatype = "text") {
+ask_user = function(msg, options = NULL, datatype = "text", step = "") {
   if (!is.null(options)) {
     raw = tryCatch(
       svDialogs::dlgList(options, title = msg)$res,
@@ -10,7 +10,8 @@ ask_user = function(msg, options = NULL, datatype = "text") {
         options[idx]
       }
     )
-    if (length(raw) == 0) stop("No option selected.")
+    # if (length(raw) == 0) stop("No option selected.")
+    if (length(raw) == 0) log_user_no_choice(step_name = step)
     return(raw)
   }
   
@@ -25,7 +26,7 @@ ask_user = function(msg, options = NULL, datatype = "text") {
   }
 
   raw = tryCatch(
-    svDialogs::svDialogs::dlgInput(msg)$res,
+    svDialogs::dlgInput(msg)$res,
     error = function(e) readline(paste0(msg, " "))
   )
   if (is.null(raw)) stop("No input provided.")

@@ -14,8 +14,8 @@
 #' @export
 step_new_seqrun <- function(input_files,
                             config) {
-  step_name = "Step: New sequencing run"
-  message(step_name)
+  # step_name = "Step: New sequencing run"
+  # message(step_name)
   
   # 1. Validate inputs
   input_files <- io_list_input_files(input_files, config$filename_patterns$fastq_patterns)
@@ -34,7 +34,8 @@ step_new_seqrun <- function(input_files,
     destination_dir = file.path(config$dirs$this_project$project_dir, 
                                 config$dirs$this_project$fastqfiles_dir),
     destination_filenames = new_filenames,
-    mode = config$parameters$import_mode
+    mode = config$parameters$import_mode, 
+    step_name = step_name
   )
   
   # 5. Write metadata
@@ -43,6 +44,6 @@ step_new_seqrun <- function(input_files,
       file.path(config$dirs$this_project$project_dir, 
                 config$filenames$metadata)
   )
-  cat("\n")
+  logger::log_info("\n")
   invisible(metadata)
 }

@@ -19,8 +19,8 @@
 step_MTBseq <- function(config,
                         mtbseq_steps,
                         run_ca = TRUE) {
-  step_name = "Step: MTBseq"
-  message(step_name)
+  # step_name = "Step: MTBseq"
+  # message(step_name)
 
   # 1. Get metadata
   # metadata <- get_sample_info(input_files, config$filename_patterns$fastq_patterns)
@@ -77,13 +77,13 @@ step_MTBseq <- function(config,
   if (sum(good) >0) {
     c("Samples meeting criteria for MTBseq:", metadata$ID[good]) |>
       paste(collapse = "\n") |>
-      message()
+      logger::log_info()
   }
   if (sum(!good) >0) {
     x = paste(metadata$ID[!good], failed[!good], sep = ": ")
     c("Samples not meeting criteria for MTBseq:", x) |>
       paste(collapse = "\n") |>
-      message()
+      logger::log_info()
   }
 
   # 6. Deciding whether to include samples that were marked not suitable
@@ -115,7 +115,7 @@ step_MTBseq <- function(config,
     mtbseq_steps = mtbseq_steps[mtbseq_steps$TBstep != "TBfull", ])
 
   if (length(TBstep) == 0) {
-    cat("No need to run MTBseq again.\n\n")
+    logger::log_info("No need to run MTBseq again.\n\n")
     return(invisible())
   }
 
@@ -126,7 +126,8 @@ step_MTBseq <- function(config,
     input_files = input_files,
     destination_dir = file.path(config$dirs$this_project$project_dir),
     destination_filenames = new_filenames,
-    mode = config$parameters$import_mode
+    mode = config$parameters$import_mode,
+    step_name = step_name
   )
 
   # 10. Running MTBseq
@@ -136,12 +137,12 @@ step_MTBseq <- function(config,
       TBstep = "TBfull"
     }
   } else {
-    cat("Skippin MTBseq comperative analysis.\n")
+    logger::log_info("Skippin MTBseq comperative analysis.\n")
     i = which(mtbseq_steps$TBstep == TBstep)
     mtbseq_steps = mtbseq_steps[i:nrow(mtbseq_steps), ]
     TBstep = mtbseq_steps$TBstep[mtbseq_steps$comperative_analysis != "output"]
     if (length(TBstep) == 0) {
-      cat("No need to run MTBseq again.\n\n")
+      logger::log_info("No need to run MTBseq again.\n\n")
       return(invisible())
     }
     continue = FALSE
@@ -152,7 +153,7 @@ step_MTBseq <- function(config,
                       n_cores = get_n_cores(config$parameters$nc),
                       continue = continue)
   }
-  cat("\n")
+  logger::log_info("\n")
   return(invisible())
 }
 

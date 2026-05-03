@@ -18,8 +18,8 @@
 step_write_reports = function(config,
                               pipeline_dir) {
 
-  step_name = "Step: Write reports"
-  message(step_name)
+  # step_name = "Step: Write reports"
+  # message(step_name)
 
   # 1. Get pipeline inforamtion
   runinfo = run_info(pipeline_dir)
@@ -163,6 +163,6 @@ step_write_reports = function(config,
   }
 
 
-  cat("\n")
+  logger::log_info("\n")
   invisible(metadata)
 }

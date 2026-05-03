@@ -12,6 +12,6 @@ io_read_distmatrix = function(matfile) {
   rownames(mat) <- colnames(mat) <- gsub("_.*", "", matnames)
   mat[is.na(mat)] <- (t(mat))[is.na(mat)]
   if (sum(is.na(mat)) == sum(is.na(diag(mat))))
-    mat[is.na(mat)] <- 0 else stop()
+    mat[is.na(mat)] <- 0 else log_abort(step_name = "Comparative analysis/Find clusters")
   return(mat)
 }

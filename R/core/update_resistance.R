@@ -2,7 +2,7 @@ update_resistance = function(resistance,
                              msg,
                              update_policy) {
   
-  for (x in msg) cat(x, "\n")
+  for (x in msg) logger::log_info(x, "\n")
   
   if (update_policy == "ask_user")
     update_policy = ui_update_ask_user(msg)

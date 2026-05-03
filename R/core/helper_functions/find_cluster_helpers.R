@@ -66,7 +66,8 @@ pgroup_2_matrices =  function(pgroup,
     setequal(pgroup$id[pgroup$group == g], rownames(matlist[[g]]))))) {
     io_remove_temp_ca_files(draftdir, stamp)
   } else
-    stop(paste("Results files do not match potential groups (pgroup) for", stamp))
+    log_abort(step_name = "Find clusters", 
+              msg = paste("Results files do not match potential groups (pgroup) for", stamp))
   return(matlist)
 
 }
@@ -86,12 +87,15 @@ sampleid_in_draftdir = function(sample_id,
     d  = file.path(draftdir, input_steps$dir[i])
     file_list = io_find_preexist(dir = d,
                                  sampleids = idlib,
-                                 filename_pattern = input_steps$file_pattern[i])
+                                 filename_pattern = input_steps$file_pattern[i], 
+                                 step_name = "Find clusters")
     if (!identical(idlib, names(file_list)))
-      stop(paste("Unexpected value when looking for files in", d))
+      # stop(paste("Unexpected value when looking for files in", d))
+      log_abort(step_name = "Find clusters", 
+                msg = paste("Unexpected value when looking for files in", d))
     if (sum(sapply(file_list, length) ==0) >1) {
       missing = idlib[sapply(file_list, length) ==0]
-      warning(paste(c(
+      logger::log_warn(paste(c(
         paste0("These samples do not have all the needed files in ", d, ":"),
         missing), collapse = "\n"))
     }
@@ -109,7 +113,7 @@ get_dist_matrix = function(sample_id,
                            window=0,
                            output_steps = NULL,
                            n_cores = 1) {
-  cat("\ncompare", nrow(sample_id), "samples\n", "")
+  logger::log_info"\ncompare", nrow(sample_id), "samples\n", "")
 
   old_wd = getwd()
   on.exit(setwd(old_wd))
@@ -133,16 +137,16 @@ get_dist_matrix = function(sample_id,
     distmat = io_read_distmatrix(distmatfile)
     if (setequal(colnames(distmat), sample_id$id))
       return(distmat) else {
-        cat("\nrownames of", distmatfile, "do not match the samples in the potential group\n")
-        cat("\nsaving environment to ", getwd(), "/tmp.RData\n", sep="")
+        logger::log_info"\nrownames of", distmatfile, "do not match the samples in the potential group\n")
+        logger::log_info"\nsaving environment to ", getwd(), "/tmp.RData\n", sep="")
         save(list =ls(), file = "tmp.RData")
         quit("no")
       }
   } else {
-    cat("\nCould not find matrix file by the name ", p, " in ", draftdir, "/Groups .", sep = "" )
-    cat("\nsaving environment to ", getwd(), "/tmp.RData\n", sep="")
+    logger::log_info"\nCould not find matrix file by the name ", p, " in ", draftdir, "/Groups .", sep = "" )
+    logger::log_info"\nsaving environment to ", getwd(), "/tmp.RData\n", sep="")
     save(list =ls(), file = "tmp.RData")
-    quit("no")
+    log_finish_step(step_name = "Find clusters")
   }
 }
 

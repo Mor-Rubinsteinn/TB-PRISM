@@ -60,14 +60,16 @@ io_run_mtbseq = function(TBstep = "TBfull",
 
   if (length(check) >0) args = c(args, "--check", check)
   
-  cat(paste0("\n", paste(c(cmd, args), collapse = " "), "\n"))
+  logger::log_info(paste0("\n", paste(c(cmd, args), collapse = " "), "\n"))
  
   res <- system2(cmd, args, stdout = TRUE)
   
   status <- attr(res, "status")
   if (length(status) == 0) status = 0
   if (status !=0) {
-    stop("\n### Could not run MTBseq. Did you remember to activate the conda environment? ###\n")
+    log_abort(step_name = "MTBseq", 
+              msg = 
+              "\n### Could not run MTBseq. Did you remember to activate the conda environment? ###\n")
   }
   
   return(paste(c(cmd, args)))

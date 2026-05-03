@@ -19,6 +19,8 @@ step_delete_temp_dirs <- function(config,
                                                 "Bam",
                                                 "Trimmed",
                                                 "GATK_Bam")) {
+  step_name = "Delete temprorary dirs"
+  
   
   project_dir = normalizePath(file.path(config$dirs$this_project$project_dir))
   # Find which directories actually exist
@@ -39,13 +41,13 @@ step_delete_temp_dirs <- function(config,
   # Ask for confirmation
   msg = "\nThe following directories will be permanently deleted:\n"
   msg = paste(msg, paste0("  ", found, collapse = "\n"), "\n", sep = "\n")
-  cat(msg)
+  logger::log_info(msg)
 
   answer <- readline(prompt = "Proceed? [y/N]: ")
 
   if (!tolower(answer) %in% c("y", "yes")) {
     logger::log_info("Deletion cancelled by user.")
-    cat("Deletion cancelled.\n")
+    logger::log_info("Deletion cancelled.\n")
     return(invisible(NULL))
   }
   

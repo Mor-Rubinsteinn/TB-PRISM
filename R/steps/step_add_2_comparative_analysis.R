@@ -12,8 +12,8 @@
 #' @return Invisibly returns `NULL`.
 #' @export
 step_add_2_comparative_analysis = function(config) {
-  step_name = "Step: Add samples to comparative analysis"
-  message(step_name)
+  # step_name = "Step: Add samples to comparative analysis"
+  # logger::log_info(step_name)
 
   # 1. Get metadata
   metadatafile = file.path(
@@ -113,6 +113,6 @@ step_add_2_comparative_analysis = function(config) {
                subdirs = c(postab_dir = "Position_Tables",
                            called_dir = "Called"))
 
-  cat("\n")
+  logger::log_info("\n")
   return(invisible())
 }

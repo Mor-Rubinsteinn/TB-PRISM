@@ -12,8 +12,8 @@
 #' @return Invisibly returns `NULL`.
 #' @export
 step_read_taxonomy <- function(config) {
-  step_name = "Step: Read taxonomy (kraken2)"
-  message(step_name)
+  # step_name = "Step: Read taxonomy (kraken2)"
+  # logger::log_info(step_name)
 
   # 1. Get metadata
   # metadata <- get_sample_info(input_files, config$filename_patterns$fastq_patterns)
@@ -35,10 +35,11 @@ step_read_taxonomy <- function(config) {
   report_pattern = config$filename_patterns$kraken_report_pattern
   preexist = io_check_preexist(dir = read_taxonomy_dir,
                                sampleids = metadata$ID,
-                               filename_pattern = report_pattern)
+                               filename_pattern = report_pattern, 
+                               step_name = step_name)
   if (length(preexist) > 0) {
-    cat(paste(paste("Already have kraken2 reports for",preexist), collapse = "\n"))
-    cat("\n")
+    logger::log_info(paste(paste("Already have kraken2 reports for",preexist), collapse = "\n"))
+    logger::log_info("\n")
   }
 
   metadata1 = metadata[!metadata$ID %in% preexist,]
@@ -68,10 +69,12 @@ step_read_taxonomy <- function(config) {
   # 8. Checking that all samples have report files and updating metadata file
   preexist = io_find_preexist(dir = read_taxonomy_dir,
                               sampleids = metadata$ID,
-                              filename_pattern = report_pattern)
+                              filename_pattern = report_pattern, 
+                              step_name = step_name)
   if (!all(sapply(preexist, length) == 1))
-    stop(paste(c("Missing report kraken2 report files for:",
-                 names(which(sapply(preexist, length) ==0))), sep = "\n"))
+    log_abort(step_name = step_name, 
+              msg = paste(c("Missing report kraken2 report files for:",
+                            names(which(sapply(preexist, length) ==0))), sep = "\n"))
   metadata$kraken_report_file = normalizePath(unlist(preexist[metadata$ID]))
   io_write_tsv(metadata,
                file.path(config$dirs$this_project$project_dir,
@@ -121,7 +124,7 @@ step_read_taxonomy <- function(config) {
   # 11 e. updating the file with all kraken results from all runs:
   io_update_table(df = all_kraken,
                   filename = kraken_all_file)
-  cat("\n")
+  logger::log_info("\n")
   return(invisible)
 }
 

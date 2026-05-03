@@ -87,7 +87,7 @@ sort_table = function(ids,
   idcolumn = idcolumn[1]
   if (!all(ids %in% df[[idcolumn]])) {
     missing = setdiff(ids, df[[idcolumn]])
-    warning(paste(
+    logger::log_warn(paste(
       paste(
         dfname, "missing the following results:"),
       paste(missing, collapse = "\n"),

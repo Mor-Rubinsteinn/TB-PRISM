@@ -16,6 +16,9 @@ ask_user_kraken_update = function(all_kraken,
   if (length(kraken_compare)== 0) {
     return(rbind(all_kraken, new_kraken))
   }
+  
+  kraken_step = "Read taxonomy (kraken2)"
+  
   # The number of samples with different results
   ndiff = sapply(lapply(kraken_compare, "[[", "diff_table"), nrow)
   if (sum(ndiff)== 0) {
@@ -45,7 +48,7 @@ ask_user_kraken_update = function(all_kraken,
   if (length(kraken_compare) > 1)
     options = c(options,
                 "Decide separately for each sample")
-  x = ask_user(msg = msg, options = options)
+  x = ask_user(msg = msg, options = options, step = kraken_step)
   if (x == "Decide separately for each sample") {
     # A table with samples which only appear in one table, so they will definitly be
     # in the final table
@@ -65,7 +68,7 @@ ask_user_kraken_update = function(all_kraken,
       nomsg = paste(c("The following samples will NOT be replaced in the table of all kraken2 resulsts:",
                       prev_dir_id,
                       "Confirm?"), collapse = "\n")
-      x = ask_user(msg = nomsg, options =  c("No", "Yes"))
+      x = ask_user(msg = nomsg, options =  c("No", "Yes"), step = kraken_step)
       if (x == "No") {
         kraken = ask_user_kraken_update(all_kraken = all_kraken,
                                         new_kraken = new_kraken,
@@ -79,7 +82,7 @@ ask_user_kraken_update = function(all_kraken,
       yesmsg = paste(c("The following samples WILL be replaced in the table of all kraken2 resulsts:",
                        prev_dir_id,
                        "Confirm?"), collapse = "\n")
-      x = ask_user(msg = yesmsg, options =  c("No", "Yes"))
+      x = ask_user(msg = yesmsg, options =  c("No", "Yes"), step = kraken_step)
       if (x == "No") {
         kraken = ask_user_kraken_update(all_kraken = all_kraken,
                                         new_kraken = new_kraken,

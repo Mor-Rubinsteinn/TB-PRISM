@@ -43,12 +43,12 @@ compare_kraken_results = function(kraken,
     return(list(msg = msg, diff_table = id_diff))
   })
   names(kraken_compare) = kraken$SampleID[id_in_all]
-  message("Kraken results already found for the following samples:")
+  logger::log_info("Kraken results already found for the following samples:")
   for (x in kraken_compare) {
-    message(x$msg)
+    logger::log_info(x$msg)
     if (nrow(x$diff_table) > 0)
-      message(diff_table2msg(x$diff_table))
-    message("\n")
+      logger::log_info(diff_table2msg(x$diff_table))
+    logger::log_info("\n")
   }
 
   return(kraken_compare)

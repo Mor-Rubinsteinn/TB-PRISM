@@ -8,24 +8,27 @@ add_2_drafts = function(draftdirs,
   # local MTBseq directory, to the full genome directory in the comperative analysis
   # directory
   draft = draftdirs[basename(draftdirs) == "full_genome"]
-  cat("Adding files to ", draft, "\n")
+  logger::log_info("Adding files to ", draft, "\n")
   io_import_files(
     input_files = sampleID$postabfile,
     destination_dir = file.path(draft, subdirs["postab_dir"]),
     destination_filenames = basename(sampleID$postabfile),
-    mode = import_mode)
+    mode = import_mode, 
+    step_name = "Comparative analysis")
   
   io_import_files(
     input_files = sampleID$variantfile,
     destination_dir = file.path(draft, subdirs["called_dir"]),
     destination_filenames = basename(sampleID$variantfile),
-    mode = import_mode)
+    mode = import_mode, 
+    step_name = "Comparative analysis")
   
   io_import_files(
     input_files = sampleID$ucfile,
     destination_dir = file.path(draft, subdirs["called_dir"]),
     destination_filenames = basename(sampleID$ucfile),
-    mode = import_mode)
+    mode = import_mode, 
+    step_name = "Comparative analysis")
   
   # For each draft level, writing Postion_Table and Called files with only relevant
   # Positions, in the directories of this draft
@@ -38,7 +41,7 @@ add_2_drafts = function(draftdirs,
   names(snppos) = draftdirs
   
   for (i in seq_len(nrow(sampleID))) {
-    cat("Writing drafts for", sampleID$ID[i], "\n")
+    logger::log_info("Writing drafts for", sampleID$ID[i], "\n")
     postab_data = io_read_table(sampleID$postabfile[i])
     variant_data = io_read_table(sampleID$variantfile[i])
     uc_data = io_read_table(sampleID$ucfile[i])

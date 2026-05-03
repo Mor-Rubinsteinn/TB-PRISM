@@ -11,9 +11,9 @@
 #' @return Invisibly returns the updated sample metadata `data.frame`.
 #' @export
 step_quality_trim <- function(config) {
-  step_name = "Step: Trimmomatic quality trimming"
-  message(step_name)
-  
+  # step_name = "Step: Trimmomatic quality trimming"
+  # message(step_name)
+   
   # 1. Validate inputs
   input_files <- io_list_input_files(
     config$dirs$this_project$fastqfiles_dir, 
@@ -38,8 +38,8 @@ step_quality_trim <- function(config) {
                               filename_pattern = trimmed_pattern, 
                               n = 2)
   if (length(preexist) >0) {
-    cat(paste(paste("Already have trimmed files for",preexist), collapse = "\n"))  
-    cat("\n")
+    logger::log_info(paste(paste("Already have trimmed files for",preexist), collapse = "\n"))  
+    logger::log_info("\n")
   }
   
   metadata1 = metadata[!metadata$ID %in% preexist,]
@@ -56,8 +56,9 @@ step_quality_trim <- function(config) {
                      nc = n_cores)  
   # 7. Adding trimmed files to metadata
   preexist = io_find_preexist(dir = trimmed_dir, 
-                               sampleids = metadata$ID, 
-                               filename_pattern = trimmed_pattern)
+                              sampleids = metadata$ID, 
+                              filename_pattern = trimmed_pattern, 
+                              step_name = step_name)
   metadata = add_trimmed_to_metadata(metadata = metadata, 
                                      preexist = preexist, 
                                     trimmed_pattern = trimmed_pattern)
@@ -69,6 +70,6 @@ step_quality_trim <- function(config) {
               config$filenames$metadata)
   )
   
-  cat("\n")
+  logger::log_info("\n")
   invisible(metadata)
 }

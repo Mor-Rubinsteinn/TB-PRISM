@@ -17,6 +17,8 @@ ask_user_add_to_ca = function(ids,
       names(failed) = ids else
       stop("\'failed\' and \'ids\' have different lengths")
   }
+  
+  ca_step = "Adding new samples to comparative analysis"
 
   samples2take = setdiff(ids, names(failed))
   
@@ -31,7 +33,7 @@ ask_user_add_to_ca = function(ids,
   } else {
     msg  = gsub("them", "it", msg)
   }
-  x = ask_user(msg = msg, options = options)
+  x = ask_user(msg = msg, options = options, step = ca_step)
   if (x == "Decide separately for each sample") {
     for (id in prev_dir_id) {
       samples2take = c(samples2take,
@@ -43,7 +45,7 @@ ask_user_add_to_ca = function(ids,
       nomsg = paste(c("The following samples will NOT be added to comparative analysis:",
                       prev_dir_id,
                       "Confirm?"), collapse = "\n")
-      x = ask_user(msg = nomsg, options =  c("No", "Yes"))
+      x = ask_user(msg = nomsg, options =  c("No", "Yes"), step = ca_step)
       if (x == "No") {
         samples2take = c(samples2take, ask_user_add_to_ca(ids = ids, failed))
       } else {
@@ -54,7 +56,7 @@ ask_user_add_to_ca = function(ids,
       yesmsg = paste(c("The following samples WILL BE ADDED to comparative analysis:",
                        prev_dir_id,
                        "Confirm?"), collapse = "\n")
-      x = ask_user(msg = yesmsg, options =  c("No", "Yes"))
+      x = ask_user(msg = yesmsg, options =  c("No", "Yes"), step = ca_step)
       if (x == "No") {
         samples2take = c(samples2take, ask_user_add_to_ca(ids = ids, failed))
       } else {

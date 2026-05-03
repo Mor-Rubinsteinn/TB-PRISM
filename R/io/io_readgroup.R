@@ -4,8 +4,8 @@ io_readgroup = function(groupfile) {
                         skip = max(grep("#", x))+2)
   if (ncol(group) > 2) group = group[, 1:2]
   if (ncol(group) < 2) {
-    stop(paste("Missing columns in", groupfile))
-    quit()
+    log_abort(step = "Find clusters", 
+              msg = paste("Missing columns in", groupfile))
   }
   colnames(group) = c("id", "group")
   group = group[group$group != "ungrouped", ]

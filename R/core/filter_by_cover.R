@@ -10,7 +10,7 @@ filter_by_cover = function(metadata,
   if (any(!x$good)) {
     failed = x$failed
     msg = paste((failed[!x$good], sep = "\n"))
-    cat(msg)
+    logger::log_info(msg)
     samples2take = switch(include_policy,
                           skip = metadata$ID[x$good],
                           takeall = metadata$ID,

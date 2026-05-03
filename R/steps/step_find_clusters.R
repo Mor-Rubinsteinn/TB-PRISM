@@ -24,8 +24,8 @@ step_find_clusters = function(config,
                               mtbseq_steps
                               ) {
   
-  step_name = "Step: Finding clusters"
-  message(step_name)
+  # step_name = "Step: Finding clusters"
+  # message(step_name)
   
   projectwd = getwd()
   empty_group = data.frame(id=character(), group = character(), stringsAsFactors = F)
@@ -86,7 +86,7 @@ step_find_clusters = function(config,
 
   # 4. Finding potential clusters in each draft level:
   for (i in seq_len(nrow(draft_table))) {
-    cat("\n ###", draft_table$draft_level[i], "###\n")
+    logger::log_info("\n ###", draft_table$draft_level[i], "###\n")
 
     # Checking that all the relevant samples have the position table, variant 
     # and uncovered files in this draft directory  
@@ -141,6 +141,6 @@ step_find_clusters = function(config,
     io_update_cluster(group, cluster_file)
   }
   
-  cat("\n")
+  logger::log_info("\n")
   return(invisible())
 }

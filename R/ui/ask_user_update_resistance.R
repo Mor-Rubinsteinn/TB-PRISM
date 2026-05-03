@@ -11,6 +11,8 @@ ask_user_update_resistance = function(ids,
 
   if (length(unlist(difflist)) == 0)
     return(ids)
+  
+  res_step = "Drug resistance"
 
   difflist_id = names(difflist)
   samples2take = setdiff(ids, difflist_id)
@@ -28,7 +30,7 @@ ask_user_update_resistance = function(ids,
     add2msg = gsub("these", "this", add2msg)
 
   }
-  x = ask_user(msg = msg, options = options)
+  x = ask_user(msg = msg, options = options, step = res_step)
   if (x == "Decide separately for each sample") {
     for (id in difflist_id) {
       samples2take = c(samples2take,
@@ -43,7 +45,7 @@ ask_user_update_resistance = function(ids,
                             "resistance results from all runs"),
                       difflist_id,
                       "Confirm?"), collapse = "\n")
-      x = ask_user(msg = nomsg, options =  c("No", "Yes"))
+      x = ask_user(msg = nomsg, options =  c("No", "Yes"), step = res_step)
       if (x == "No") {
         samples2take = ask_user_update_resistance(ids = ids,
                                                  msg = msg,
@@ -58,7 +60,7 @@ ask_user_update_resistance = function(ids,
                               "resistance results from all runs"),
                        difflist_id,
                        "Confirm?"), collapse = "\n")
-      x = ask_user(msg = yesmsg, options =  c("No", "Yes"))
+      x = ask_user(msg = yesmsg, options =  c("No", "Yes"), step = res_step)
       if (x == "No") {
         samples2take = ask_user_update_resistance(ids = ids,
                                                   msg = msg,

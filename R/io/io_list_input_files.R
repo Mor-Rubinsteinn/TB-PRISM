@@ -2,7 +2,8 @@
 # and a pattern of file name. 
 # Returning a list of valid input files
 io_list_input_files <- function(input_files, 
-                                patterns) {
+                                patterns, 
+                                step_name) {
   
   dirs = input_files[dir.exists(input_files)]
   input_files = input_files[!dir.exists(input_files)]
@@ -26,8 +27,9 @@ io_list_input_files <- function(input_files,
   filenames = basename(input_files)
   if (any(duplicated(filenames))) {
     dupname = unique(filenames[duplicated(filenames)])
-    stop(paste(c("These files appear more than once:",
-                 dupname), collapse = "\n"))
+    log_abort(step_name = step_name, 
+              msg = paste(c("These files appear more than once:",
+                            dupname), collapse = "\n"))
   }
   
   input_files[file.exists(input_files)]

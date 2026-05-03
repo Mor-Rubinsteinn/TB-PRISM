@@ -11,8 +11,8 @@
 #' @return Invisibly returns the path to the FastQC output directory.
 #' @export
 step_fastqc <- function(config) {
-  step_name = "Step: Fastqc quality control"
-  message(step_name)
+  # step_name = "Step: Fastqc quality control"
+  # logger::log_info(step_name)
 
   # 1. Validate inputs
   input_files <- io_list_input_files(
@@ -41,8 +41,8 @@ step_fastqc <- function(config) {
                                    n = 2)
   preexist = intersect(preexist_html, preexist_zip)
   if (length(preexist) > 0) {
-    cat(paste(paste("Already have Fastqc files for",preexist), collapse = "\n"))
-    cat("\n")
+    logger::log_info(paste(paste("Already have Fastqc files for",preexist), collapse = "\n"))
+    logger::log_info("\n")
   }
 
   metadata1 = metadata[!metadata$ID %in% preexist,]
@@ -88,12 +88,13 @@ step_fastqc <- function(config) {
           stringr::str_replace("_data$", "_report.html")
         io_copy(old_multiqc_file, new_multiqc_file)
       }
-      cat("\n")
+      logger::log_info("\n")
       return(invisible())
     }
     statfile = statfile[-1]
   }
   io_run_multiqc(dir = fastqc_dir, env = config$conda_env$multiqc)
-  cat("\n")
+  logger::log_info("\n")
+
   invisible(fastqc_dir)
 }

@@ -15,7 +15,7 @@ get_lineage = function(lineage_file,
   if (length(bovis)>0) {
     x = sapply(bovis, function(i) {
       id = lineage$SampleID[i]
-      cat("Checking if", id, "is BCG\n")
+      logger::log_info("Checking if", id, "is BCG\n")
       return(is_BCG(id, postabfiles, is_BCG_params))
     })
     if (sum(x) > 0)

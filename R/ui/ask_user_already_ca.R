@@ -12,6 +12,8 @@ ask_user_already_ca = function(ids,
   if (sum(dir.exists(unlist(prev_dir))) == 0)
     return(ids)
 
+  ca_step = "Adding new samples to comparative analysis"
+  
   prev_dir_id = names(prev_dir)[sapply(prev_dir, dir.exists)]
   samples2take = setdiff(ids, prev_dir_id)
 
@@ -28,7 +30,7 @@ ask_user_already_ca = function(ids,
     msg  = gsub("samples", "sample", msg)
     msg = gsub("files", "file", msg)
   }
-  x = ask_user(msg = msg, options = options)
+  x = ask_user(msg = msg, options = options, step = ca_step)
   if (x == "Decide separately for each sample") {
     for (id in prev_dir_id) {
       samples2take = c(samples2take,
@@ -40,7 +42,7 @@ ask_user_already_ca = function(ids,
       nomsg = paste(c("The following samples will NOT be replaced in comparative analysis:",
                       prev_dir_id,
                       "Confirm?"), collapse = "\n")
-      x = ask_user(msg = nomsg, options =  c("No", "Yes"))
+      x = ask_user(msg = nomsg, options =  c("No", "Yes"), step = ca_step)
       if (x == "No") {
         samples2take = c(samples2take, ask_user_already_ca(ids = ids, prev_dir))
       } else {
@@ -51,7 +53,7 @@ ask_user_already_ca = function(ids,
       yesmsg = paste(c("The following samples WILL be replaced in comparative analysis:",
                        prev_dir_id,
                        "Confirm?"), collapse = "\n")
-      x = ask_user(msg = yesmsg, options =  c("No", "Yes"))
+      x = ask_user(msg = yesmsg, options =  c("No", "Yes"), step = ca_step)
       if (x == "No") {
         samples2take = c(samples2take, ask_user_already_ca(ids = ids, prev_dir))
       } else {

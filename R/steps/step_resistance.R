@@ -61,8 +61,8 @@
 #################################################################
 
 step_resistance <- function(config, snakemakefile) {
-  step_name = "Step: Drug resistance"
-  message(step_name)
+  # step_name = "Step: Drug resistance"
+  # message(step_name)
 
   # 1. Get metadata
   metadatafile = file.path(config$dirs$this_project$project_dir,
@@ -153,7 +153,7 @@ step_resistance <- function(config, snakemakefile) {
   oldv_table <- vcatalog[0, ] # New mutations with variants already in the catalog of varaiants.
 
   for (f in newvar_files) {
-    cat(basename(f), "\n")
+    logger::log_info(basename(f), "\n")
     vcf = io_read_vcf(f)
     if (is.null(vcf)) next
     new_mutations = find_new_mutations(vcf,
@@ -206,7 +206,7 @@ step_resistance <- function(config, snakemakefile) {
 
   sample_mut = all_sample_mut[0,]
   mutations = lapply(metadata$ID, function(id) {
-    cat(basename(allvar_files[id]), "\n")
+    logger::log_info(basename(allvar_files[id]), "\n")
 
     vcf = io_read_vcf(allvar_files[id], verbose = F)
     vcfinfo = parse_vcfinfo(vcf)
@@ -318,7 +318,7 @@ step_resistance <- function(config, snakemakefile) {
     for (id in names(difflist))
     msg = c(msg, "\n", paste0(id, ":"), difflist[[id]])
     msg = paste(msg, collapse= "\n")
-    cat(msg)
+    logger::log_info(msg)
     ids = update_resistance(ids = metadata$ID,
                             msg = msg,
                             difflist = difflist,

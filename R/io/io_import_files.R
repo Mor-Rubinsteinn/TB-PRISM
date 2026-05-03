@@ -5,7 +5,8 @@ io_import_files = function(
     destination_dir,
     destination_filenames,
     mode, 
-    overwrite = TRUE
+    overwrite = TRUE, 
+    step_name = ""
 ) {
   if (!dir.exists(destination_dir)) dir.create(destination_dir, recursive = T)
   destination_filenames <- file.path(destination_dir, destination_filenames)
@@ -22,7 +23,8 @@ io_import_files = function(
       for (i in seq_len(length(input_files)))
       file.symlink(input_files[i], destination_filenames[i])
     } else 
-      stop(paste("Invalid mode", mode))
+      log_abort(step_name = step_name, 
+                msg = paste("Invalid mode", mode))
   }
   destination_filenames
 }

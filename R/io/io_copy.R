@@ -1,7 +1,7 @@
 # Copying a directory or a file.
 io_copy = function(old_name, new_name) {
   if (!file.exists(old_name)) {
-    warning(paste(old_name, ": no such file or directory")) 
+    logger::log_warn(paste(old_name, ": no such file or directory")) 
     return(invisible())
   }
   if (dir.exists(old_name)) {

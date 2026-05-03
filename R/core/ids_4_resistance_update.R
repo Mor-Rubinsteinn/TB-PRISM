@@ -5,7 +5,7 @@ ids_4_resistance_update = function(ids,
 
   if (length(difflist) ==0) return(ids)
 
-  for (x in msg) cat(x, "\n")
+  for (x in msg) logger::log_info(x, "\n")
 
   ids = switch (update_policy,
           "skip" = setdiff(ids, names(difflist)),

@@ -32,16 +32,17 @@ io_run_kraken2 <- function(output_dir,
       stringr::str_replace("r1", r1) |>
       stringr::str_replace("r2", r2) |>
       stringr::str_replace("report_file", report_file)
-    message(cmdi)
+    logger::log_info(cmdi)
     x = system(cmdi)
     if (x !=0 & memory_map) {
-      message("Turning off memory-mapping")
+      logger::log_info("Turning off memory-mapping")
       memory_map = FALSE
       cmd <- cmd |> stringr::str_replace("--memory-mapping", "")
       cmdi <- cmdi |> stringr::str_replace("--memory-mapping", "")
-      message(cmdi)
+      logger::log_info(cmdi)
       x = system(cmdi)
-      if (x != 0) stop("Kraken2 failed")
+      if (x != 0) 
+        log_abort(step_name = "Read taxonomy", msg = "Kraken2 failed")
     } 
   }
   return(metadata)

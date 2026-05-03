@@ -39,7 +39,8 @@ db2ram = function(kraken_database_path, rampath) {
     }
     return(x == 0)
   } else {
-    cat("\n", nospace_msg, sep="")
+    # cat("\n", nospace_msg, sep="")
+    cat("\n")
     logger::log_info(msg = nospace_msg)
     return(FALSE)
   }

@@ -32,26 +32,23 @@ run_pipeline <- function(input_files,
     input_files = scan(input_files, what = "", quiet = TRUE)
   }
 
-  step_new_seqrun(input_files, config)
-  step_fastqc(config)
-  step_quality_trim(config)
-  step_read_taxonomy(config)
-
   mtbseq_steps = io_read_table(
     file.path(pipeline_dir, "dependencies", "MTBseq_steps.tsv"))
-  step_MTBseq(config, mtbseq_steps = mtbseq_steps, run_ca = run_ca)
-
   snakemakefile = file.path(pipeline_dir, "snakefiles", "Snakefile")
-  step_resistance(config, snakemakefile)
-
   draft_table = io_read_table(
     file.path(pipeline_dir, "dependencies", "draft_table.tsv"))
 
-  step_add_2_comparative_analysis(config)
-  step_find_clusters(config = config,
-                     draft_table = draft_table,
-                     mtbseq_steps = mtbseq_steps)
-  step_write_reports(config, pipeline_dir = pipeline_dir)
+  run_step("New sequencing run",       function() step_new_seqrun(input_files, config))
+  run_step("FastQC",                   function() step_fastqc(config))
+  run_step("Quality trimming",         function() step_quality_trim(config))
+  run_step("Read taxonomy",            function() step_read_taxonomy(config))
+  run_step("MTBseq",                   function() step_MTBseq(config, mtbseq_steps = mtbseq_steps, run_ca = run_ca))
+  run_step("Resistance",               function() step_resistance(config, snakemakefile))
+  run_step("Comparative analysis",     function() step_add_2_comparative_analysis(config))
+  run_step("Cluster detection",        function() step_find_clusters(config = config,
+                                                                     draft_table = draft_table,
+                                                                     mtbseq_steps = mtbseq_steps))
+  run_step("Write reports",            function() step_write_reports(config, pipeline_dir = pipeline_dir))
 
   invisible(NULL)
 }
@@ -84,7 +81,7 @@ NULL
 # functions that are resolved at runtime.
 utils::globalVariables(c(
   "Nreads", "Scientific_Name", "all_kraken", "d", "desc", "drug",
-  "id", "msg", "percentage", "prev_dir_id", "snakemake"
+  "id", "msg", "percentage", "piplinetitle", "prev_dir_id", "snakemake"
 ))
 
 # empty_res_region: default value used in get_drug_conf() default argument

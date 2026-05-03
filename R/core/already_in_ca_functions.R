@@ -14,7 +14,8 @@ check_if_already_in_ca = function(metadata,
   prev_dir = lapply(metadata$ID, function(id) {
     id_pos_tab = io_find_preexist(dir = dirs["Position_Tables"],
                                   sampleids = id,
-                                  filename_pattern = patterns$pos_tab)[[1]]
+                                  filename_pattern = patterns$pos_tab, 
+                                  step_name = "Comparative analysis")[[1]]
     if (length(id_pos_tab) > 0) {
       # Dealing with broken symbolic links leading to non-existing files
       if (sum(!file.exists(id_pos_tab))) {
@@ -28,7 +29,8 @@ check_if_already_in_ca = function(metadata,
     }
     id_variant = io_find_preexist(dir = dirs["Called"],
                                   sampleids = id,
-                                  filename_pattern = patterns$called_varaint)[[1]]
+                                  filename_pattern = patterns$called_varaint, 
+                                  step_name = "Comparative analysis")[[1]]
     if (length(id_variant) > 0) {
       # Dealing with broken symbolic links leading to non-existing files
       if (sum(!file.exists(id_variant))) {
@@ -42,7 +44,8 @@ check_if_already_in_ca = function(metadata,
     }
     id_uncovered = io_find_preexist(dir = dirs["Called"],
                                     sampleids = id,
-                                    filename_pattern = patterns$called_uncovered)[[1]]
+                                    filename_pattern = patterns$called_uncovered, 
+                                    step_name = "Comparative analysis")[[1]]
     if (length(id_uncovered) > 0) {
       # Dealing with broken symbolic links leading to non-existing files
       if (sum(!file.exists(id_uncovered))) {
@@ -62,7 +65,7 @@ check_if_already_in_ca = function(metadata,
   if (length(prev_dir) == 0) return(prev_dir)
 
   msg = announce_prev_results(prev_dir)
-  cat(msg, sep = "\n\n")
+  logger::log_info(msg, sep = "\n\n")
   # Ignoring samples from the current directry that were already added 
   x = names(which(sapply(prev_dir, function(x) x == getwd())))
   sampleID = sampleID[!sampleID$ID %in% x, ]
