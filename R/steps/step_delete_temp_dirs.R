@@ -6,7 +6,12 @@
 #' do not exist are silently skipped.
 #'
 #' @param config Named list of pipeline configuration loaded from the YAML
-#'   files in `inst/dependencies/` (see [load_config()]).
+#'   files in `inst/dependencies/` (see [load_config()]). The confirmation
+#'   prompt below is skipped when `config$parameters$delete_temp_dirs_policy`
+#'   is `"auto_confirm"`, and deletion is skipped entirely when it is
+#'   `"skip"`; any other value (including unset) falls back to the
+#'   interactive prompt, which is why this step is a no-op when run
+#'   unattended unless the policy is set explicitly.
 #' @param temp_dirs Character vector of directory names (relative to the
 #'   project directory) to delete. Defaults to `c("snakemake_logs", "Mpileup",
 #'   "Bam", "Trimmed", "GATK_Bam")`.
@@ -17,7 +22,8 @@ step_delete_temp_dirs <- function(config,
                                   temp_dirs = c("snakemake_logs",
                                                 "Mpileup",
                                                 "Bam",
-                                                "Trimmed"
+                                                "Trimmed",
+                                                "GATK_Bam"
                                                 ),
                                   project_dir) {
 
@@ -89,11 +95,33 @@ step_delete_temp_dirs <- function(config,
   msg = "\nThe following directories will be permanently deleted:\n"
   msg = paste(msg, paste0("  ", dirs_to_delete, collapse = "\n"), "\n", sep = "\n")
   logger::log_info(msg)
-  
-  answer <- readline(prompt = "Proceed? [y/N]: ")
-  
-  if (!tolower(answer) %in% c("y", "yes")) {
-    logger::log_info("Deletion cancelled by user.")
+
+  # Deciding whether to proceed. In a non-interactive session (batch job,
+  # scheduler, HPC queue) readline() returns "" immediately without
+  # blocking, which used to make this step silently no-op on every
+  # unattended run. delete_temp_dirs_policy lets that be an explicit,
+  # configurable choice instead: "auto_confirm" deletes without asking,
+  # "skip" always leaves the directories in place, and "ask_user" (or
+  # anything unset) keeps the original interactive prompt.
+  policy = config$parameters$delete_temp_dirs_policy
+  if (is.null(policy)) policy = "ask_user"
+
+  proceed = switch(policy,
+    auto_confirm = TRUE,
+    skip = FALSE,
+    ask_user = {
+      answer <- readline(prompt = "Proceed? [y/N]: ")
+      tolower(answer) %in% c("y", "yes")
+    },
+    {
+      logger::log_warn(paste("Unknown delete_temp_dirs_policy:", policy,
+                             "- defaulting to ask_user"))
+      answer <- readline(prompt = "Proceed? [y/N]: ")
+      tolower(answer) %in% c("y", "yes")
+    }
+  )
+
+  if (!proceed) {
     logger::log_info("Deletion cancelled.\n")
     return(invisible(NULL))
   }

@@ -9,11 +9,9 @@ io_run_snakemake = function(env = "snakemake", snakefile, nc) {
   if (length(threads) <1 || threads <1)
     threads = 1
 
-  cmd = paste("snakemake --snakefile", shQuote(snakefile), "--cores", 
-              threads, "--printshellcmds --show-failed-logs")
-  if (!is.null(env))
-    x = system(paste0("conda run -n ", shQuote(env), " ", cmd)) else 
-    x = system(cmd)
-  if (x != 0)
-    stop(paste("Snakemake failed with exit code ", x, ". Check logs above."))
+  args = c("--snakefile", shQuote(snakefile), "--cores", threads,
+           "--printshellcmds", "--show-failed-logs")
+  res = io_run_external("snakemake", args, env = env)
+  if (res$status != 0)
+    stop(paste("Snakemake failed with exit code ", res$status, ". Check logs above."))
 }

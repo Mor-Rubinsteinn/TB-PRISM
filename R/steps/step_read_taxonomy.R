@@ -54,6 +54,12 @@ step_read_taxonomy <- function(config,
     memory_map = io_copy_path_to_ram(config$parameters$kraken_db_path)
   } else memory_map = FALSE
 
+  # Ensuring the RAM-copied kraken database is always removed, even if
+  # io_run_kraken2() errors out and aborts the pipeline, so a failed run
+  # doesn't leave a multi-GB database stuck in /dev/shm indefinitely.
+  if (memory_map)
+    on.exit(io_rm_from_ram(config$parameters$kraken_db_path), add = TRUE)
+
   # 6. Run kraken2 on each pair of fastq files
   if (nrow(metadata1) > 0) {
     metadata = io_run_kraken2(metadata = metadata1,
@@ -63,10 +69,6 @@ step_read_taxonomy <- function(config,
                               memory_map = memory_map,
                               nc = config$parameters$nc)
   }
-
-  # 7. If kraken database was copied to memory, deleting it
-  if (memory_map)
-    io_rm_from_ram(config$parameters$kraken_db_path)
 
   # 8. Checking that all samples have report files and updating metadata file
   preexist = io_find_preexist(dir = read_taxonomy_dir,
@@ -96,37 +98,42 @@ step_read_taxonomy <- function(config,
                filename = file.path(read_taxonomy_dir,
                               config$filenames$kraken_summary$summary_file))
 
-  # 11. Updateing the file with kraken results from all sequencing runs
-
-  #   11.a.  Reading the file with kraken results from all sequencing runs
+  # 11. Updateing the file with kraken results from all sequencing runs.
+  # This whole read-modify-write sequence is locked because kraken_all_file
+  # is shared across every project's pipeline run: without the lock, two
+  # runs updating it concurrently could interleave writes and corrupt it.
   kraken_all_file = normalizePath(
     file.path(
       normalizePath(
         file.path(config$dirs$master_dir, config$dirs$all$kraken_summary)),
       config$filenames$kraken_summary$summary_all_file))
-  all_kraken = io_read_table(kraken_all_file)
 
-  #   11.b. Comparing previous results to current ones
-  kraken_compare = compare_kraken_results(kraken = kraken_summary,
-                                          all_kraken = all_kraken,
-                                          kraken_compare_cutoffs = config$parameters$cutoffs$kraken_compare)
+  io_with_lock(kraken_all_file, function() {
+    #   11.a.  Reading the file with kraken results from all sequencing runs
+    all_kraken = io_read_table(kraken_all_file)
 
-  # 11.c Adding the information of the project directory to the new results
-  kraken_summary$dir = normalizePath(read_taxonomy_dir)
+    #   11.b. Comparing previous results to current ones
+    kraken_compare = compare_kraken_results(kraken = kraken_summary,
+                                            all_kraken = all_kraken,
+                                            kraken_compare_cutoffs = config$parameters$cutoffs$kraken_compare)
+
+    # 11.c Adding the information of the project directory to the new results
+    kraken_summary$dir = normalizePath(read_taxonomy_dir)
 
 
-  #   11.d Adding new results to previous ones.
-  #  For samples that already have previous results,
-  #  deciding according to policy.
-  all_kraken = update_all_kraken(new_kraken = kraken_summary,
-                                 all_kraken = all_kraken,
-                                 kraken_compare = kraken_compare,
-                                 update_policy = config$parameters$update_policy$kraken)
+    #   11.d Adding new results to previous ones.
+    #  For samples that already have previous results,
+    #  deciding according to policy.
+    all_kraken = update_all_kraken(new_kraken = kraken_summary,
+                                   all_kraken = all_kraken,
+                                   kraken_compare = kraken_compare,
+                                   update_policy = config$parameters$update_policy$kraken)
 
-  # 11 e. updating the file with all kraken results from all runs:
-  io_update_table(df = all_kraken,
-                  filename = kraken_all_file, 
-                  max_backups = config$parameters$max_backups)
+    # 11 e. updating the file with all kraken results from all runs:
+    io_update_table(df = all_kraken,
+                    filename = kraken_all_file,
+                    max_backups = config$parameters$max_backups)
+  })
   logger::log_info("\n")
   return(invisible(NULL))
 }

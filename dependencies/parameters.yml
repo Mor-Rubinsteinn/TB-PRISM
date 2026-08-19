@@ -72,6 +72,18 @@ already_in_ca: "replace"
 mtb_include_policy: "ask_user"
 comparative_analysis_include_policy: "skip"
 
+ # What to do at the end of the pipeline, when offered to delete large
+ # intermediate directories (Bam, GATK_Bam, Mpileup, Trimmed, snakemake_logs)
+ # that are no longer needed.
+ # Can have the following values:
+ #    ask_user - prompt interactively before deleting (default; note this
+ #               means the step is a no-op when the pipeline is run
+ #               unattended, e.g. from a scheduler or batch job, since there
+ #               is no one to answer the prompt)
+ #    auto_confirm - delete without asking, for unattended/batch runs
+ #    skip - never delete, leave the directories in place
+delete_temp_dirs_policy: "ask_user"
+
 # How to get the sequencing date:
 # Can have the following values:
 #    skip - live blank

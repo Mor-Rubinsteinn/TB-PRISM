@@ -1,1 +1,8 @@
 .Rproj.user
+./.Rbuildignore
+.Rbuildignore
+.RData
+.claude
+tbprism/R/.claude
+allRin1file/
+*.log

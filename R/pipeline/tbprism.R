@@ -87,12 +87,13 @@ run_pipeline <- function(input_files_list = "input_files.txt",
                                                                      pipeline_dir = pipeline_dir,
                                                                      project_dir = project_dir))
   
-  run_step("Deleting unnecessary files", 
-                                       function() step_delete_temp_dirs(config, 
+  run_step("Deleting unnecessary files",
+                                       function() step_delete_temp_dirs(config,
                                                 temp_dirs = c("snakemake_logs",
                                                               "Mpileup",
-                                                              "Bam", 
-                                                              "Trimmed"), 
+                                                              "Bam",
+                                                              "Trimmed",
+                                                              "GATK_Bam"),
                                                 project_dir = project_dir))
   invisible(NULL)
 }
@@ -102,6 +103,13 @@ run_pipeline <- function(input_files_list = "input_files.txt",
 #' Reads all YAML files from the `dependencies/` directory of the pipeline
 #' installation and returns them as a single named list, where each element
 #' corresponds to one YAML file (named without the `.yml` extension).
+#'
+#' Two machine-specific paths tracked in the YAML config can be overridden
+#' with environment variables, so a fresh install doesn't require editing
+#' tracked files: `TB_PRISM_MASTER_DIR` overrides `dirs.yml`'s `master_dir`,
+#' and `TB_PRISM_KRAKEN_DB` overrides `parameters.yml`'s `kraken_db_path`.
+#' This mirrors how [run_pipeline()]'s `pipeline_dir` argument is itself
+#' overridable via `TB_PRISM_DIR`.
 #'
 #' @param pipeline_dir Path to the pipeline root directory. Defaults to the
 #'   installed package location.
@@ -115,6 +123,15 @@ load_config <- function(pipeline_dir = system.file(package = "tbprism")) {
     stop("No YAML config files found in ", configdir)
   config = lapply(configfiles, yaml::read_yaml)
   names(config) = sub("\\.yml$", "", basename(configfiles))
+
+  master_dir_override = Sys.getenv("TB_PRISM_MASTER_DIR", unset = NA)
+  if (!is.na(master_dir_override))
+    config$dirs$master_dir = master_dir_override
+
+  kraken_db_override = Sys.getenv("TB_PRISM_KRAKEN_DB", unset = NA)
+  if (!is.na(kraken_db_override))
+    config$parameters$kraken_db_path = kraken_db_override
+
   config
 }
 

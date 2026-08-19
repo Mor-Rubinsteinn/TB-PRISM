@@ -159,7 +159,9 @@ step_resistance <- function(config,
     catalog_dir,
     config$filenames$resmut_catalg$regions)))
 
-  # Tables with variants and their association with resistance
+  # Tables with variants and their association with resistance (static WHO
+  # reference catalog - never written to by this function, so no lock needed
+  # to read it).
   who_vcatalog = io_read_table(normalizePath(file.path(
     catalog_dir,
     config$filenames$resmut_catalg$whotable)))
@@ -168,10 +170,6 @@ step_resistance <- function(config,
   local_vcatalog_file = normalizePath(file.path(
     catalog_dir,
     config$filenames$resmut_catalg$localtable))
-  local_vcatalog = io_read_table(local_vcatalog_file)
-  local_vcatalog = mut_table_uniform_names(local_vcatalog)
-  vcatalog = rbind(who_vcatalog, local_vcatalog)
-  vcatalog = vcatalog[!duplicated(vcatalog$variant), ]
 
   # vcf files of the mutations in the catalog, and their associated variants.
   # (Seveal mutations can be associated with one variance. For example, several SNPs
@@ -185,73 +183,98 @@ step_resistance <- function(config,
   local_mutfile = normalizePath(file.path(
     catalog_dir,
     config$filenames$resmut_catalg$localvcf))
-  local_vcf = io_read_vcf(local_mutfile)
-  local_mutations = data.frame(vcfR::getFIX(local_vcf, getINFO = TRUE))
-
-  # mutation signature for the mutations in the WHO catalog
-  who_signature = get_mutation_signature(who_mutations)
-  local_signature = get_mutation_signature(local_mutations)
-  old_signature = c(who_signature, local_signature)
 
   # MTBC reference genome
   reffile = normalizePath(
     file.path(config$dirs$master_dir, config$filenames$ref_genome))
   h37rv = Biostrings::readDNAStringSet(reffile)
 
-  # A file listing for all local samples, which mutations each sample has
+  # A file listing for all local samples, which mutations each sample has.
+  # This read is only used for the informational comparison in step 8 below;
+  # if another run adds rows between this read and step 15's append, the
+  # worst case is a same-mutation warning being missed, not data loss - so
+  # it does not need to be inside a lock.
   sample_mut_file = normalizePath(file.path(catalog_dir,
                                   config$filenames$resmut_catalg$mutations2samples))
   all_sample_mut = io_read_table(sample_mut_file)
 
-  # 6. Adding new mutations to the local catalog. The new mutations are
-  # read from annotated vcf files. The annotation was done with SNPeff.
+  # 6. Reading the current local catalogs and adding any new mutations found
+  # in this run's samples (from annotated vcf files; the annotation was done
+  # with SNPeff).
+  #
+  # local_vcatalog_file and local_mutfile are both read here and rewritten a
+  # few lines down, so this whole block is locked: without it, two
+  # concurrent runs could each read the same old catalog, independently
+  # compute their own "new mutations", and whichever writes last would
+  # silently overwrite (lose) the other's additions. That lost-update risk
+  # is specific to this read-modify-write pair - it doesn't apply to
+  # sample_mut_file (append-only, see step 15) or to the per-sample reports
+  # in all_res_dir (each write is this run's own data, never a merge of a
+  # shared read, see step 16), so those are locked separately and more
+  # narrowly rather than folded into this same lock.
+  catalog_update = io_with_lock(file.path(catalog_dir, ".local_catalog"), function() {
 
-  # Vcf files of our samples, with mutation which do not appear in the
-  # catalog of mutation.
+    local_vcatalog = io_read_table(local_vcatalog_file)
+    local_vcatalog = mut_table_uniform_names(local_vcatalog)
+    vcatalog = rbind(who_vcatalog, local_vcatalog)
+    vcatalog = vcatalog[!duplicated(vcatalog$variant), ]
 
-  # Finding new mutations
-  newv_table <- vcatalog[0, ] # New mutations with variants not in the catalog of variants
-  oldv_table <- vcatalog[0, ] # New mutations with variants already in the catalog of varaiants.
+    local_vcf = io_read_vcf(local_mutfile)
+    local_mutations = data.frame(vcfR::getFIX(local_vcf, getINFO = TRUE))
 
-  for (f in newvar_files) {
-    logger::log_info("Reading ", basename(f), "\n")
-    vcf = io_read_vcf(f)
-    if (is.null(vcf)) next
-    new_mutations = find_new_mutations(vcf,
-                                       ignore_signature = old_signature,
-                                       res_region = res_region,
-                                       vcatalog = vcatalog,
-                                       LoF = config$resistance$LoF_grade2,
-                                       drugs = names(druglist),
-                                       h37rv)
+    # mutation signature for the mutations in the WHO catalog
+    who_signature = get_mutation_signature(who_mutations)
+    local_signature = get_mutation_signature(local_mutations)
+    old_signature = c(who_signature, local_signature)
 
-    if (is.null(new_mutations)) next
+    # Finding new mutations
+    newv_table <- vcatalog[0, ] # New mutations with variants not in the catalog of variants
+    oldv_table <- vcatalog[0, ] # New mutations with variants already in the catalog of varaiants.
 
-    newv_table = rbind(newv_table, new_mutations$newv_table)
-    oldv_table = rbind(oldv_table, new_mutations$oldv_table)
-  }
-  oldv_signature = get_mutation_signature(oldv_table)
-  oldv_table = oldv_table[!duplicated(oldv_signature), ]
-  newv_signature = get_mutation_signature(newv_table)
-  newv_table = newv_table[!duplicated(newv_signature), ]
+    for (f in newvar_files) {
+      logger::log_info("Reading ", basename(f), "\n")
+      vcf = io_read_vcf(f)
+      if (is.null(vcf)) next
+      new_mutations = find_new_mutations(vcf,
+                                         ignore_signature = old_signature,
+                                         res_region = res_region,
+                                         vcatalog = vcatalog,
+                                         LoF = config$resistance$LoF_grade2,
+                                         drugs = names(druglist),
+                                         h37rv)
 
-  # Updating the catalog of variants
-  io_write_tsv(df = newv_table, filename = local_vcatalog_file,
-              append = T, col.names = F)
-  vcatalog = rbind(vcatalog, newv_table)
+      if (is.null(new_mutations)) next
 
-  # Updating the catalog of mutations
-  newm_table = rbind(newv_table, oldv_table)
-  if (nrow(newm_table) > 0) {
-    newm_signature = get_mutation_signature(newm_table)
-    newm_table = newm_table[!duplicated(newm_signature), ]
-    mtable = update_mut_table(newm_table = newm_table, oldm_table = local_mutations)
-    io_write_vcf(vcfmeta = local_vcf@meta,
-                 vcffix = mtable,
-                 vcffile = local_mutfile)
-    mcatalog = rbind(who_mutations, mtable)
-  } else
-    mcatalog = rbind(who_mutations, local_mutations)
+      newv_table = rbind(newv_table, new_mutations$newv_table)
+      oldv_table = rbind(oldv_table, new_mutations$oldv_table)
+    }
+    oldv_signature = get_mutation_signature(oldv_table)
+    oldv_table = oldv_table[!duplicated(oldv_signature), ]
+    newv_signature = get_mutation_signature(newv_table)
+    newv_table = newv_table[!duplicated(newv_signature), ]
+
+    # Updating the catalog of variants
+    io_write_tsv(df = newv_table, filename = local_vcatalog_file,
+                append = T, col.names = F)
+    vcatalog = rbind(vcatalog, newv_table)
+
+    # Updating the catalog of mutations
+    newm_table = rbind(newv_table, oldv_table)
+    if (nrow(newm_table) > 0) {
+      newm_signature = get_mutation_signature(newm_table)
+      newm_table = newm_table[!duplicated(newm_signature), ]
+      mtable = update_mut_table(newm_table = newm_table, oldm_table = local_mutations)
+      io_write_vcf(vcfmeta = local_vcf@meta,
+                   vcffix = mtable,
+                   vcffile = local_mutfile)
+      mcatalog = rbind(who_mutations, mtable)
+    } else
+      mcatalog = rbind(who_mutations, local_mutations)
+
+    list(vcatalog = vcatalog, mcatalog = mcatalog)
+  })
+  vcatalog = catalog_update$vcatalog
+  mcatalog = catalog_update$mcatalog
 
 
   # 7. For each sample, identifying the resistance mutations it has
@@ -383,21 +406,36 @@ step_resistance <- function(config,
                         pipeline_dir = pipeline_dir)
   }
 
-  # 15. Updating a table of all mutations in all samples
-  for (id in ids)
-    io_write_tsv(sample_mut_compare[[id]]$new_mut, 
-                 filename = sample_mut_file, col.names = FALSE, append = TRUE)
+  # 15. Updating a table of all mutations in all samples. sample_mut_file is
+  # append-only and shared across every project's run, so this is locked to
+  # stop two processes' appends from interleaving mid-write - it doesn't
+  # need to span back to the step-5 read, since appending never overwrites
+  # rows another process already added.
+  io_with_lock(sample_mut_file, function() {
+    for (id in ids)
+      io_write_tsv(sample_mut_compare[[id]]$new_mut,
+                   filename = sample_mut_file, col.names = FALSE, append = TRUE)
+  })
 
   
-  # 16. Writing the report to a directory with results for all samples so far
+  # 16. Writing the report to a directory with results for all samples so
+  # far. Unlike the catalogs above, each write here is only ever this run's
+  # own freshly-computed result for one sample - it never merges in a
+  # shared read, so there's no lost-update risk. The only remaining race is
+  # the same sample ID being written by two runs at once (already an edge
+  # case the step-2 pre-check mostly avoids); locking per target file
+  # (rather than one lock for the whole all_res_dir) catches that without
+  # serializing writes for different sample IDs against each other.
   for (id in ids) {
     f = file.path(all_res_dir,
                     sub("ID", id, config$filenames$resistance))
+    io_with_lock(f, function()
       io_write_res_report(resistance = resistance[[id]],
                           resistancefile = f,
                           samplename = id,
-                          druglist = druglist, 
+                          druglist = druglist,
                           pipeline_dir = pipeline_dir)
+    )
   }
 
   return(invisible())

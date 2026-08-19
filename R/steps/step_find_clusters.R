@@ -157,25 +157,30 @@ step_find_clusters = function(config,
  
   
   if (nrow(group) > 0 ) {
-    # 6. Updating a file with all clusters
-    x = io_list_input_files(cluster_all_file, 
-                            patterns = basename(cluster_all_file),
-                            step_name = step_name)
-    if (length(x) >0) {
-      cluster_all = io_read_table(cluster_all_file)
-    } else {
-      cluster_all = group[0, ]
-    }
-    cluster_all = merge_groups(list(cluster_all, group))
-    io_update_table(df = cluster_all, 
-                    filename = cluster_all_file, 
-                    max_backups = config$parameters$max_backups)
-      
+    # 6. Updating a file with all clusters. This read-modify-write sequence
+    # is locked because cluster_all_file is shared across every project's
+    # pipeline run: without the lock, two runs updating it concurrently
+    # could interleave writes and corrupt it.
+    io_with_lock(cluster_all_file, function() {
+      x = io_list_input_files(cluster_all_file,
+                              patterns = basename(cluster_all_file),
+                              step_name = step_name)
+      if (length(x) >0) {
+        cluster_all = io_read_table(cluster_all_file)
+      } else {
+        cluster_all = group[0, ]
+      }
+      cluster_all = merge_groups(list(cluster_all, group))
+      io_update_table(df = cluster_all,
+                      filename = cluster_all_file,
+                      max_backups = config$parameters$max_backups)
+    })
+
     # 7. Writing a file with clusters containing new samples in the new run dir
-    io_update_table(df = group, filename = cluster_file, 
+    io_update_table(df = group, filename = cluster_file,
                     max_backups = config$parameters$max_backups)
   } else {
-    io_update_table(df = empty_group, filename = cluster_file, 
+    io_update_table(df = empty_group, filename = cluster_file,
                     max_backups = config$parameters$max_backups)
   }
   
