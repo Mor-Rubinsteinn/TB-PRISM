@@ -30,3 +30,8 @@ check_sample_mut_in_all = function(samplename, mutation_id, all_sample_mut) {
   }
   return(sample_mut)
 }
+
+
+
+
+  

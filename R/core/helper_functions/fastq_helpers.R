@@ -73,7 +73,10 @@ check_pair = function(fq_info) {
 
 fastq_uniformat = function(filenames, 
                            patterns) {
-  fq_info = parse_fastq_filenames(filenames, patterns$fastq_patterns)
+  if ("fastq_patterns" %in% names(patterns))
+    patterns = patterns$fastq_patterns
+  fq_info = parse_fastq_filenames(filenames, patterns)
+  fq_info$LibNumber[fq_info$LibNumber == ""] = "X"
   new_filenames = sapply(seq_len(nrow(fq_info)), function(i) {
     # cat(i, "")
     if (fq_info$Read[i] == 1) {
@@ -84,8 +87,9 @@ fastq_uniformat = function(filenames,
           )
     } else {
       return(
-        patterns$r1_uniform_pattern |>
-          stringr::str_replace("1", "2") |>
+        patterns$r1_uniform_pattern  |>
+          stringr::str_replace("(?<=[_.])1(?=[_.])", "2") |>
+          stringr::str_replace("(?<=[_.])[Rr]1(?=[_.])", "R2") |>
           stringr::str_replace("ID", fq_info$ID[i]) |>
           stringr::str_replace("LibNumber", fq_info$LibNumber[i])
         )
@@ -96,13 +100,13 @@ fastq_uniformat = function(filenames,
 
 get_sample_info = function(filenames, patterns) {
   fq_info = parse_fastq_filenames(filenames, patterns)
+  fq_info$LibNumber[fq_info$LibNumber == ""] = "X"
   sample_info = tidyr::pivot_wider(
     fq_info, 
-    id_cols = "ID", 
+    id_cols = c("ID", "LibNumber"), 
     names_from = "Read",
-    values_from = c("LibNumber", "file_full")
+    values_from = "file_full"
   )
-  sample_info = sample_info[names(sample_info) != "LibNumber_2"]
   names(sample_info) = c("ID", "LibNumber", "R1_original_path", "R2_original_path")
   sample_info
 }

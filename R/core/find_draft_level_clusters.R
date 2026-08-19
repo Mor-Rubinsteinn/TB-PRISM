@@ -46,17 +46,25 @@ find_draft_level_clusters = function(pgroup,
                                      sample_id_new,
                                      mtbseq_steps, 
                                      groupfile_name,
-                                     n_cores = 1) {
+                                     n_cores = 1, 
+                                     ambigous_file,
+                                     project_dir) {
   
-  # 1.  loading clusters with zero SNPs within them from previous runs. It's enough to 
+  # 1. loading clusters with zero SNPs within them from previous runs. It's enough to 
   # compare the new samples to only one representative from those clusters.
+  
+  logger::log_info(paste("Leaving only one representative from each group", 
+                         "of samples, which were found to be identical in", 
+                         "the current draft level in previous runs."))
+  
   clusterdir0 = file.path(draft_table$dir, "Clusters_0SNPs")
   io_create_dirs(clusterdir0)
   prev_group0_file = file.path(clusterdir0, 
                                groupfile_name)
   
   x = io_list_input_files(prev_group0_file, 
-                          patterns = basename(prev_group0_file))
+                          patterns = basename(prev_group0_file), 
+                          step_name = "Find clusters")
   if (length(x) >0) {
     prev_group0 = io_read_table(prev_group0_file)
   } else
@@ -64,9 +72,8 @@ find_draft_level_clusters = function(pgroup,
   
   prev_group0 = prev_group0[!prev_group0$id %in% sample_id_new$id,]
   # Keeping just one representative:
-  ids = remove_redundancy(pgroup$id, group = prev_group0)
-  pgroup0 = pgroup[pgroup$id %in% ids, ]
-  sample_id = sample_id[sample_id$id %in% ids, ]
+  pgroup0 = remove_redundancy(pgroup, group = prev_group0)
+  sample_id = sample_id[sample_id$id %in% pgroup0$id, ]
   
   # 2. For speed purposes large potential clusters are broken into sub-gruops, 
   # and small ones are compared in a batch.
@@ -81,21 +88,34 @@ find_draft_level_clusters = function(pgroup,
                               ref = draft_table$reference_name, 
                               window = draft_table$window, 
                               output_steps = mtbseq_steps[mtbseq_steps$comperative_analysis == "output",], 
-                              n_cores = n_cores)
+                              n_cores = n_cores, 
+                              project_dir)
   
   # 4. Getting from each matrix, getting the clusters of identical samples
   newgroups0 = lapply(matlist, matrix2cluster, cutoff = 0)
   
+  # 5. Further dividing clusters of identical samples, such that in each sub-
+  # cluster all samples have exactly the same ambigous positions and exactly the same
+  # uncovered positions
+  badposfile = file.path(draft_table$dir, ambigous_file)
+  if (file.exists(badposfile)) {
+    badpos = io_read_big_table(filename = badposfile, 
+                               n_cores = n_cores,
+                               colClasses = "character")
+    badpos = badpos[paste(badpos$id, badpos$lib) %in% paste(sample_id$id, sample_id$lib), ]
+    newgroups0 = groups_by_good_loci(newgroups0, badpos = badpos)
+  } else newgroups0 = data.frame(id=character(), group=character(), stringsAsFactors=FALSE)
+  
   # 5. Merging all clusters of 0 distances, including clusters from previous runs
-  group0 = merge_groups(c(list(prev_group0), newgroups0))
+  group0 = merge_groups(list(prev_group0, newgroups0))
 
   # 6. Recording clusters of 0 distances:
-  io_update_cluster(group = group0,
+  io_update_table(df = group0,
                     filename = prev_group0_file)
  
   # 7. Finding clusters with more than 0 SNPs
   newgroups = lapply(matlist, matrix2cluster, cutoff = draft_table$maxdist)
   pgroup = merge_groups(c(list(group0), newgroups))
-  
-  return(pgroup)
+  missing = setdiff(pgroup0$id, unlist(sapply(matlist, function(x) rownames(x))))
+  return(list(pgroup = pgroup, missing = missing))
 }

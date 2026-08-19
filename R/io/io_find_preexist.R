@@ -14,7 +14,7 @@ io_find_preexist <- function(dir, sampleids, filename_pattern, step_name) {
   return(preexist)
 }
 
-io_check_preexist <- function(dir, sampleids, filename_pattern, n=1, , step_name) {
+io_check_preexist <- function(dir, sampleids, filename_pattern, n=1, step_name) {
   preexist = io_find_preexist(dir, sampleids, filename_pattern, step_name)
   return(names(which(sapply(preexist, length) ==n)))
 }

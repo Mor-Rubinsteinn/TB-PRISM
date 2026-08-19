@@ -53,7 +53,7 @@ cutoffs:
  #    ask_user_onebyone - ask user to decide separately for each sample
 update_policy:
   kraken: "skip"
-  resistance: "quit"
+  resistance: "ask_user"
 
  # What to do when a sample was already add to comparative analysis from another run.
  # Can have the following values:
@@ -63,15 +63,13 @@ update_policy:
  #    ask_user - let user decide
 already_in_ca: "replace"
 
-
-
  # What to do when a sample does not meet creteria for including in MTBseq.
  # Can have the following values:
  #    skip - don't include this sample in MTBseq
  #    takeall - include all samples in MTBseq
  #    quit - quit and report error
  #    ask_user - let user decide
-mtb_include_policy: "skip"
+mtb_include_policy: "ask_user"
 comparative_analysis_include_policy: "skip"
 
 # How to get the sequencing date:
@@ -136,3 +134,9 @@ is_BCG:
   max_ET2: 4
   ET1plusET3_over_ET2: 10
 
+max_backups:
+  dir_size: 3000000
+
+# If some samples are NTMs, we may want to keep their trimmed files for downstream
+# analysis. Allowed values: TRUE, FALSE, ask_user
+keep_NTM_trimmed: TRUE

@@ -10,40 +10,38 @@
 #'   files in `inst/dependencies/` (see [load_config()]).
 #' @param mtbseq_steps `data.frame` describing the ordered MTBseq steps and
 #'   their expected output files, as read from `MTBseq_steps.tsv`.
-#' @param run_ca Logical. If `TRUE` (default), runs MTBseq including the
-#'   comparative analysis steps (`TBjoin`, `TBamend`, `TBgroups`). Set to
-#'   `FALSE` to stop after per-sample steps.
 #'
 #' @return Invisibly returns `NULL`.
 #' @export
 step_MTBseq <- function(config,
                         mtbseq_steps,
-                        run_ca = TRUE) {
-  # step_name = "Step: MTBseq"
-  # message(step_name)
+                        project_dir) {
+  step_name = "Step: MTBseq"
 
   # 1. Get metadata
   # metadata <- get_sample_info(input_files, config$filename_patterns$fastq_patterns)
-  metadatafile = file.path(config$dirs$this_project$project_dir,
+  metadatafile = file.path(project_dir,
                            config$filenames$metadata)
   metadata = io_read_table(filename = metadatafile)
 
   # 2. Validate inputs
   input_files <- io_list_input_files(c(metadata$R1_trimmed, metadata$R2_trimmed),
-                                     config$filename_patterns$fastq_patterns)
+                                     config$filename_patterns$fastq_patterns,
+                                     step_name = step_name)
 
   # 3. Create MTBseq directory
-  mtbseq_dir = normalizePath(file.path(config$dirs$this_project$project_dir,
+  mtbseq_dir = normalizePath(file.path(project_dir,
                                        config$dirs$this_project$mtbseq_dir))
   io_create_dirs(mtbseq_dir)
 
   #### Which samples meet the cutoffs and are recommended for taking: ####
 
-  # 4. Marking samples not suitible for MTBseq based on fastqc results
-  fastqc_dir = normalizePath(file.path(config$dirs$this_project$project_dir,
+  # 4. Marking samples not suitable for MTBseq based on fastqc results
+  fastqc_dir = normalizePath(file.path(project_dir,
                                        config$dirs$this_project$fastqc_dir))
   multiqc_dir = io_list_input_files(fastqc_dir,
-                                    patterns = config$dirs$this_project$multiqc_dir)
+                                    patterns = config$dirs$this_project$multiqc_dir,
+                                    step_name = step_name)
   multiqc_statfile = normalizePath(file.path(multiqc_dir,
                                              config$filenames$multiqc_stat))
   if (length(multiqc_statfile) > 1)
@@ -58,9 +56,9 @@ step_MTBseq <- function(config,
   good = x$good  # Good samples
   failed = x$failed # The reason why bad samples failed
 
-  # 5. Marking samples not suitible for MTBseq based on kraken2 results
+  # 5. Marking samples not suitable for MTBseq based on kraken2 results
   kraken_summaryfile = normalizePath(
-    file.path(config$dirs$this_project$project_dir,
+    file.path(project_dir,
               config$dirs$this_project$read_taxonomy_dir,
               config$filenames$kraken_summary$summary_file))
 
@@ -85,6 +83,9 @@ step_MTBseq <- function(config,
       paste(collapse = "\n") |>
       logger::log_info()
   }
+  
+  metadata$Failed_reason = failed
+  io_write_tsv(df = metadata, filename = metadatafile)
 
   # 6. Deciding whether to include samples that were marked not suitable
   if (sum(!good) >0) {
@@ -100,7 +101,7 @@ step_MTBseq <- function(config,
 
   # 7. Creating sampleid file
   metadata = metadata[metadata$ID %in% samples2take, ]
-  sampleidfile = file.path(config$dirs$this_project$project_dir,
+  sampleidfile = file.path(mtbseq_dir,
                            config$filenames$mtbseq_sampleid)
 
   io_write_tsv(df = metadata[, c("ID", "LibNumber")],
@@ -109,22 +110,42 @@ step_MTBseq <- function(config,
 
   # 8. Checking if MTBseq ouptput files already exists. If only some of them do,
   # which TBstep should we need to run. If all of them do, getting NULL
-  TBstep = TBstep_by_mtbseq_preexist(
-    mtbseq_dir,
-    ids = paste(metadata$ID, metadata$LibNumber, sep = "_"),
-    mtbseq_steps = mtbseq_steps[mtbseq_steps$TBstep != "TBfull", ])
-
-  if (length(TBstep) == 0) {
+  # If we already have Position tables and Called file, we don't need the previous
+  
+  i = which(mtbseq_steps$TBstep == "TBlist")
+  if (length(i) >0 ) {
+    x = mtbseq_steps[i:nrow(mtbseq_steps),]
+    TBstep = TBstep_by_mtbseq_preexist(
+      mtbseq_dir,
+      ids = paste(metadata$ID, metadata$LibNumber, sep = "_"),
+      mtbseq_steps = x[x$TBstep != "TBfull", ])
+    if (TBstep == "TBlist") {
+      TBstep = TBstep_by_mtbseq_preexist(
+        mtbseq_dir,
+        ids = paste(metadata$ID, metadata$LibNumber, sep = "_"),
+        mtbseq_steps = mtbseq_steps[mtbseq_steps$TBstep != "TBfull", ])
+      
+    }
+  }  else {
+    TBstep = TBstep_by_mtbseq_preexist(
+      mtbseq_dir,
+      ids = paste(metadata$ID, metadata$LibNumber, sep = "_"),
+      mtbseq_steps = mtbseq_steps[mtbseq_steps$TBstep != "TBfull", ])
+  }
+  
+  if (length(TBstep) == 0 || TBstep %in% c("TBjoin", "TBamend", "TBgroups")) {
     logger::log_info("No need to run MTBseq again.\n\n")
     return(invisible())
   }
+  if (TBstep == mtbseq_steps$TBstep[1]) 
+      TBstep = "TBfull"
 
   # 9. Creating shortcuts for fastq files
   input_files = c(metadata$R1_trimmed, metadata$R2_trimmed)
   new_filenames = fastq_uniformat(input_files, patterns = config$filename_patterns)
   imported_files <- io_import_files(
     input_files = input_files,
-    destination_dir = file.path(config$dirs$this_project$project_dir),
+    destination_dir = file.path(project_dir),
     destination_filenames = new_filenames,
     mode = config$parameters$import_mode,
     step_name = step_name
@@ -132,27 +153,15 @@ step_MTBseq <- function(config,
 
   # 10. Running MTBseq
   continue = TRUE
-  if (run_ca) {
-    if (TBstep == "TBbwa") {
-      TBstep = "TBfull"
-    }
-  } else {
-    logger::log_info("Skippin MTBseq comperative analysis.\n")
-    i = which(mtbseq_steps$TBstep == TBstep)
-    mtbseq_steps = mtbseq_steps[i:nrow(mtbseq_steps), ]
-    TBstep = mtbseq_steps$TBstep[mtbseq_steps$comperative_analysis != "output"]
-    if (length(TBstep) == 0) {
-      logger::log_info("No need to run MTBseq again.\n\n")
-      return(invisible())
-    }
-    continue = FALSE
-  }
-  for (tbstep in TBstep) {
-    x = io_run_mtbseq(TBstep = tbstep,
-                      sampleidfile = sampleidfile,
-                      n_cores = get_n_cores(config$parameters$nc),
-                      continue = continue)
-  }
+  
+  if (TBstep == "TBbwa")
+    TBstep = "TBfull"
+  
+  x = io_run_mtbseq(TBstep = TBstep,
+                    sampleidfile = sampleidfile,
+                    n_cores = get_n_cores(config$parameters$nc),
+                    continue = continue)
+  
   logger::log_info("\n")
   return(invisible())
 }

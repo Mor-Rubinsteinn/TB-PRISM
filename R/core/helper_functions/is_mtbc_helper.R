@@ -2,7 +2,7 @@ id_in_kraken_summary = function(metadata,
                                 kraken_summary) {
   ind = lapply(seq_len(nrow(metadata)), function(i) 
     which(kraken_summary$SampleID == metadata$ID[i]))
-  if (!all(sapply(ind, length)) == 1) {
+  if (!all(sapply(ind, length) == 1)) {
     i = which(sapply(ind, length) ==0)
     if (length(i) >0)
       stop(paste0(metadata$ID[i], 

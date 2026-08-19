@@ -1,8 +1,9 @@
-io_run_multiqc = function(dir, env) {
-  cmd = paste0("multiqc -o ", dir, "/ ", dir, "/")
+io_run_multiqc = function(dir, env = "multiqc") {
+  cmd = paste0("multiqc -o ", shQuote(dir), "/ ", shQuote(dir), "/")
   if (!is.null(env))
-  system(paste("conda activate", env))
-  system(cmd)
-  if (!is.null(env))
-  system("conda deactivate")
+    x = system(paste0("conda run -n ", shQuote(env), " ", cmd)) else 
+    x = system(cmd)
+  if (x != 0) {
+    logger::log_warn("MultQC Failed")
+  }
 }

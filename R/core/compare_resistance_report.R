@@ -14,8 +14,12 @@ compare_resistance_report = function(old_res, new_res) {
     dnew_res = new_res[[drug]]
     dold_res = old_res[[drug]]
     if (equal_values(dnew_res, dold_res)) next
+    drug_difflist = check_NA(drug = drug, 
+                             new_drugmut = dnew_res, 
+                             old_drugmut = dold_res)
     # Comparing drug summary
-    drug_difflist = compare_summary(dnew_res=dnew_res, dold_res=dold_res)
+    drug_difflist = c(drug_difflist,
+                      compare_summary(dnew_res=dnew_res, dold_res=dold_res))
     # Comparing drug mutations
     drug_difflist = c(drug_difflist,
                       compare_mutations(dnew_res=dnew_res, dold_res=dold_res))
@@ -99,7 +103,7 @@ compare_variants = function(new_drugmut, old_drugmut) {
 }
 
 # Checking for cases where one report has NA where the other have something
-check_NA = function(new_drugmut, old_drugmut) {
+check_NA = function(drug, new_drugmut, old_drugmut) {
   difflist = character()
   newna = apply(which(is.na(new_drugmut), arr.ind = T), 1, paste, collapse = " ")
   oldna = apply(which(is.na(old_drugmut), arr.ind = T), 1, paste, collapse = " ")
@@ -128,19 +132,19 @@ check_NA = function(new_drugmut, old_drugmut) {
 
 compare_drug_name = function(new_res, old_res) {
   difflist = character()
-  new_res = check_drug_names(new_res)
-  old_res = check_drug_names(old_res)
+  new_names = check_drug_names(new_res)
+  old_names = check_drug_names(old_res)
 
-  if (!all(names(new_res) %in% names(old_res)))
+  if (!all(new_names %in% old_names))
     difflist = c(difflist,
                  paste(c("The following drugs appear in the new resistace report",
                          "and not in the old resistance report",
-                         setdiff(names(new_res), names(old_res)))))
-  if (!all(names(old_res) %in% names(new_res)))
+                         setdiff(new_names, old_names))))
+  if (!all(old_names %in% new_names))
     difflist = c(difflist,
                  paste(c("The following drugs appear in the new resistace report",
                          "and not in the old resistance report",
-                         setdiff(names(old_res), names(new_res)))))
+                         setdiff(old_names, new_names))))
   return(difflist)
 }
 
@@ -152,6 +156,7 @@ check_drug_names = function(res) {
     m = paste("Drugs", dupname, "appear more than once")
     stop(m)
   }
+  return(resname)
 }
 
 compare_summary = function(dnew_res, dold_res) {
@@ -174,17 +179,4 @@ equal_values = function(object1, object2) {
   }
   return(FALSE)
 }
-
-general_differences = function(new_drugmut, old_drugmut) {
-  difflist = c()
-  diffcase = which(new_drugmut != old_drugmut, arr.ind = T)
-  for (i in seq_len(nrow(diffcase))) {
-      icolname = colnames(new_drugmut)[diffcase[i, 2]]
-      difflist = c(difflist, paste(icolname, ": new results: ",
-                                   new_drugmut[diffcase[i,1],icolname], "; old_results: ",
-                                   old_drugmut[diffcase[i,1], icolname], ".", sep = ""))
-    }
-
-}
-
 

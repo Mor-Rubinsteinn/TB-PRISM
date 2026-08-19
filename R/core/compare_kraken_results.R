@@ -1,5 +1,5 @@
 # Getting the summary of results of kraken2 of a certain run, and all previous
-# kraken2 results. Checking if threre are common samples, and if so, how similar
+# kraken2 results. Checking if there are common samples, and if so, how similar
 # are their results.
 # Returning a named list of the samples that already appear in the table of all
 # previous kraken results. The sample names are the names of the list, and the
@@ -71,6 +71,9 @@ df_numeric = function(df) {
 # Getting a table of all differences between 2 rows of a kraken summary table.
 get_kraken_diff = function(id_kraken,
                            id_kraken_inall) {
+  # Ignoring the directory category when comparing two results
+  id_kraken = id_kraken[grep("^dir", names(id_kraken), ignore.case = T, invert = T)]
+  id_kraken_inall = id_kraken_inall[grep("^dir", names(id_kraken_inall), ignore.case = T, invert = T)]
   x = id_kraken == id_kraken_inall
   differences_table = data.frame(unlist(id_kraken_inall[!x]),
                                  unlist(id_kraken[!x]))
@@ -92,7 +95,7 @@ is_similar = function(diff_table, kraken_compare_cutoffs) {
   # when the percentage of reads for these annotation are
   # bellow cutoff
   if (length(kraken_compare_cutoffs) == 0)
-    return(nrow(diff_table) >0)
+    return(nrow(diff_table) == 0)
 
   # Rows in diff_table referring to percentage difference
   p = !(diff_table$`This run` |>
@@ -100,12 +103,12 @@ is_similar = function(diff_table, kraken_compare_cutoffs) {
           suppressWarnings() |>
           is.na())
   if (sum(p) == 0)
-    return(nrow(diff_table) >0)
+    return(nrow(diff_table) == 0)
 
   # ptable = apply(diff_table[p, ], 2, as.numeric, simplify = F)
   # rownames(ptable) = rownames(diff_table)[p]
   ptable = diff_table[p, ]
-  storage.mode(ptable) <- "numeric"
+  for (i in names(ptable)) ptable[[i]] = as.numeric(ptable[[i]])
 
   # Ignoring annotations with percentage of reads smaller than cutoff
   if ("max_percentge" %in% names(kraken_compare_cutoffs)) {

@@ -23,7 +23,7 @@ id_in_statistics = function(metadata,
                  statistics) {
   ind = lapply(seq_len(nrow(metadata)), function(i)
     which(statistics$SampleID == metadata$ID[i] &
-            statistics$LibraryID == metadata$Lib[i]))
+            statistics$LibraryID == metadata$LibNumber[i]))
   if (!all(sapply(ind, length) == 1)) {
     i = which(sapply(ind, length) ==0)
     if (length(i) >0)

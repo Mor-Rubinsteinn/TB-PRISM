@@ -60,33 +60,99 @@
 
 #################################################################
 
-step_resistance <- function(config, snakemakefile) {
-  # step_name = "Step: Drug resistance"
-  # message(step_name)
+step_resistance <- function(config, 
+                            snakemakefile, 
+                            pipeline_dir,
+                            project_dir) {
+  
+  step_name = "Step: Drug resistance"
 
   # 1. Get metadata
-  metadatafile = file.path(config$dirs$this_project$project_dir,
+  metadatafile = file.path(project_dir,
+                           config$dirs$this_project$mtbseq_dir,
                            config$filenames$mtbseq_sampleid)
   metadata = io_read_table(filename = metadatafile, header = FALSE)
   names(metadata)[1] = "ID"
 
-  # 2. Find variant sites, relative to reference genome, in resistance-associated
-  # regions
-  io_run_snakemake(env = config$conda_env$snakemake,
-                   snakefile = snakemakefile,
-                   nc = config$parameters$nc)
 
-  # 2. Create results directory
+  # 2. Check if we need to run this step, or we already have the result files
+  res_dir = normalizePath(file.path(project_dir,
+                                    config$dirs$this_project$resistance))
+  for (id in metadata$ID) {
+    reportfile = file.path(res_dir,
+                  sub("ID", id, config$filenames$resistance))
+    if (file.exists(reportfile))
+      metadata = metadata[metadata$ID != id, ]
+  }
+  if (nrow(metadata) == 0)
+    return(invisible())
+  
+  # 3. Find variant sites, relative to reference genome, in resistance-associated
+  # regions
+  
+
+  # Checking if variants were already found
+
+  # Vcf files containing only new mutations in resistance relevant regions, annotated.
+  newvar_files = io_list_input_files(
+    file.path(project_dir, 
+              config$dirs$this_project$resvar$new_resvar),
+    patterns = config$filename_patterns$resvar$newvar_pattern,
+    step_name = step_name)
+
+  # Making sure each sample has exactly one file
+  newvar_files = sort_files_by_id(ID = metadata$ID,
+                                  filelist = newvar_files,
+                                  mustall = FALSE)
+
+  # Vcf files containing all mutations in resistance relevant regions
+  allvar_files = io_list_input_files(
+    file.path(project_dir, 
+              config$dirs$this_project$resvar$all_resvar),
+    patterns = config$filename_patterns$resvar$allvar_pattern,
+    step_name = step_name)
+
+  # Making sure each sample has exactly one file
+  allvar_files = sort_files_by_id(ID = metadata$ID,
+                                  filelist = allvar_files,
+                                  mustall = FALSE)
+  
+  
+  if (length(newvar_files) < nrow(metadata) | length(allvar_files) < nrow(metadata)) {
+    io_run_snakemake(env = config$conda_env$snakemake,
+                     snakefile = snakemakefile,
+                     nc = config$parameters$nc)
+    
+    newvar_files = io_list_input_files(
+      file.path(project_dir, 
+                config$dirs$this_project$resvar$new_resvar),
+      patterns = config$filename_patterns$resvar$newvar_pattern,
+      step_name = step_name)
+    newvar_files = sort_files_by_id(ID = metadata$ID,
+                                    filelist = newvar_files,
+                                    mustall = TRUE)
+    
+    allvar_files = io_list_input_files(
+      file.path(project_dir, 
+                config$dirs$this_project$resvar$all_resvar),
+      patterns = config$filename_patterns$resvar$allvar_pattern,
+      step_name = step_name)
+    allvar_files = sort_files_by_id(ID = metadata$ID,
+                                    filelist = allvar_files,
+                                    mustall = TRUE)
+  }
+  
+  # 4. Create results directory
   druglist = c(config$drugs$first_line,
                config$drugs$second_line)
 
-  resistance_dir = file.path(config$dirs$this_project$project_dir,
+  resistance_dir = file.path(project_dir,
                                 config$dirs$this_project$resistance)
   io_create_dirs(resistance_dir)
 
-  # 3. Reading global catalog files
+  # 5. Reading global catalog files
   catalog_dir = normalizePath(
-    file.path(getwd(), "..", "..", config$dirs$all$resmut_dir))
+    file.path(config$dirs$master_dir, config$dirs$all$resmut_dir))
 
   # A file with genomic regions associated with resistance
   res_region = io_read_table(normalizePath(file.path(
@@ -105,6 +171,7 @@ step_resistance <- function(config, snakemakefile) {
   local_vcatalog = io_read_table(local_vcatalog_file)
   local_vcatalog = mut_table_uniform_names(local_vcatalog)
   vcatalog = rbind(who_vcatalog, local_vcatalog)
+  vcatalog = vcatalog[!duplicated(vcatalog$variant), ]
 
   # vcf files of the mutations in the catalog, and their associated variants.
   # (Seveal mutations can be associated with one variance. For example, several SNPs
@@ -128,7 +195,7 @@ step_resistance <- function(config, snakemakefile) {
 
   # MTBC reference genome
   reffile = normalizePath(
-    file.path(getwd(), "..", "..", config$filenames$ref_genome))
+    file.path(config$dirs$master_dir, config$filenames$ref_genome))
   h37rv = Biostrings::readDNAStringSet(reffile)
 
   # A file listing for all local samples, which mutations each sample has
@@ -136,24 +203,18 @@ step_resistance <- function(config, snakemakefile) {
                                   config$filenames$resmut_catalg$mutations2samples))
   all_sample_mut = io_read_table(sample_mut_file)
 
-  # 4. Adding new mutations to the local catalog. The new mutations are
+  # 6. Adding new mutations to the local catalog. The new mutations are
   # read from annotated vcf files. The annotation was done with SNPeff.
 
   # Vcf files of our samples, with mutation which do not appear in the
   # catalog of mutation.
-  newvar_files = io_list_input_files(
-    file.path(config$dirs$this_project$resvar$new_resvar),
-    patterns = config$filename_patterns$resvar$newvar_pattern)
-
-  newvar_files = sort_files_by_id(ID = metadata$ID,
-                                  filelist = newvar_files)
 
   # Finding new mutations
   newv_table <- vcatalog[0, ] # New mutations with variants not in the catalog of variants
   oldv_table <- vcatalog[0, ] # New mutations with variants already in the catalog of varaiants.
 
   for (f in newvar_files) {
-    logger::log_info(basename(f), "\n")
+    logger::log_info("Reading ", basename(f), "\n")
     vcf = io_read_vcf(f)
     if (is.null(vcf)) next
     new_mutations = find_new_mutations(vcf,
@@ -193,20 +254,9 @@ step_resistance <- function(config, snakemakefile) {
     mcatalog = rbind(who_mutations, local_mutations)
 
 
-  # 5. For each sample, identifying the resistance mutations it has
-
-  # Vcf files containing all mutations in resistance relevant regions
-  allvar_files = io_list_input_files(
-    file.path(config$dirs$this_project$resvar$all_resvar),
-    patterns = config$filename_patterns$resvar$allvar_pattern)
-  # Making sure each sample has exactly one file
-  allvar_files = sort_files_by_id(ID = metadata$ID,
-                                  filelist = allvar_files,
-                                  mustall = TRUE)
-
-  sample_mut = all_sample_mut[0,]
-  mutations = lapply(metadata$ID, function(id) {
-    logger::log_info(basename(allvar_files[id]), "\n")
+  # 7. For each sample, identifying the resistance mutations it has
+  mutations = parallel::mclapply(metadata$ID, function(id) {
+    logger::log_info("Reading ", basename(allvar_files[id]), "\n")
 
     vcf = io_read_vcf(allvar_files[id], verbose = F)
     vcfinfo = parse_vcfinfo(vcf)
@@ -216,34 +266,35 @@ step_resistance <- function(config, snakemakefile) {
                     mcatalog = mcatalog,
                     res_region,
                     h37rv)
-
-    # Checking if the sample-mutation combination appear in the table
-    # containing all samples and all mutations found in them so far.
-    # If only some of them do, it will cause an error.
-    # getting a list of new combinations only.
-    new_sample_mut = check_sample_mut_in_all(samplename = id,
-                                             vcfinfo$ID,
-                                             all_sample_mut)
-    sample_mut <<- rbind(sample_mut, new_sample_mut)
     return(vcfinfo)
-  })
+  }, mc.cores = get_n_cores(config$parameters$nc))
   names(mutations) = metadata$ID
+  
+  # 8. Comparing to a table of all mutations previously found in all samples:
+  # Checking if the sample-mutation combination appear in the table
+  # containing all samples and all mutations found in them so far.
+  # If the table already contains this sample, and the set of mutations is 
+  # different, a warning will be displayed and the update policy will determine
+  # what to do.
+  sample_mut_compare = lapply(metadata$ID, function(id)
+    compare_sample_mut_to_all(samplename = id, 
+                            mutation_id = mutations[[id]]$ID,
+                            all_sample_mut)
+  )
+  names(sample_mut_compare) = metadata$ID
 
-  # 6. Updating a table of all mutations in all samples
-  io_write_tsv(sample_mut, filename = sample_mut_file, col.names = FALSE, append = TRUE)
-
-  # 7. Assigning each mutation it's resistance confidence grade with respect to each drug
+  # 9. Assigning each mutation it's resistance confidence grade with respect to each drug
   mutations = lapply(mutations, mutations_2_catalog,
                      mcatalog = mcatalog,
                      vcatalog = vcatalog,
                      res_region = res_region)
 
-  # 8. Finding regions uncovered by the sample:
+  # 10. Finding regions uncovered by the sample:
   # These regions may be deleted in the sample's genome.
 
-  Called_dir = normalizePath(file.path(config$dirs$this_project$project_dir,
-                                             config$dirs$this_project$mtbseq_dir,
-                                             "Called"))
+  Called_dir = normalizePath(file.path(project_dir,
+                                       config$dirs$this_project$mtbseq_dir,
+                                       "Called"))
   uncovered_files = list.files(Called_dir, pattern = "gatk_position_uncovered", full.names = T)
   uncovered_files = sort_files_by_id(ID = metadata$ID, filelist = uncovered_files, mustall = TRUE)
 
@@ -253,9 +304,9 @@ step_resistance <- function(config, snakemakefile) {
                      res_region = res_region,
                       vcatalog = vcatalog)
 
-  # 9. Getting lineage information, to identify M. canettii isolates which are PZA resistant
+  # 11. Getting lineage information, to identify M. canettii isolates which are PZA resistant
   mtbseqdir = normalizePath(file.path(
-    config$dirs$this_project$project_dir,
+    project_dir,
     config$dirs$this_project$mtbseq_dir))
   lineagefile = normalizePath(file.path(
     mtbseqdir,
@@ -263,32 +314,22 @@ step_resistance <- function(config, snakemakefile) {
     config$filenames$lineage))
   lineage = io_read_table(lineagefile)
 
-  # 10. Summarizing resistance to each drug
+  # 12. Summarizing resistance to each drug
   resistance = lapply(metadata$ID, function(id)
                       get_resistance(mutations = mutations[[id]],
                                      deletions = deletions[[id]],
-                                     druglist = names(druglist),
+                                     drugnames = names(druglist),
                                      highlevel_res = config$resistance$highlevel_res,
                                      LoF_grade2 = config$resistance$LoF_grade2,
                                      res_region = res_region,
                                      lineage = lineage[lineage$SampleID == id,]))
   names(resistance) = metadata$ID
 
-  # 11. Writing resistance reports
-  res_dir = config$dirs$this_project$resistance
-  for (id in metadata$ID) {
-    f = file.path(res_dir,
-                  sub("ID", id, config$filenames$resistance))
-    io_write_res_report(resistance = resistance[[id]],
-                        resistancefile = f,
-                        samplename = id,
-                        druglist = druglist)
-  }
 
-  # 12. Compare to previous results, if they exist
-  all_res_dir = normalizePath(file.path("..", "..",
-                                        config$dirs$all$resistance))
-
+  # 13. Compare to previous results, if they exist
+  all_res_dir = normalizePath(file.path(config$dirs$master_dir,
+                                    config$dirs$all$resistance))
+  
   difflist = lapply(metadata$ID, function(id) {
     new_res  = resistance[[id]]
 
@@ -304,12 +345,21 @@ step_resistance <- function(config, snakemakefile) {
       difflist = compare_resistance_report(old_res = old_res, new_res = new_res)
       return(difflist)
     } else return(NULL)
-
   })
   names(difflist) = metadata$ID
   difflist = difflist[sapply(difflist, length) >0]
+  
+  # If there are differences between previous and current resistance results 
+  # of one or more samples, we inform the user, and either replace the 
+  # previous ones or leave them according to policy.
+  ids = metadata$ID
   if (length(difflist) >0) {
+    update_policy = config$parameters$update_policy$resistance
     msg = paste("Resistance results for the following samples are different than previous ones:")
+    
+    # List of IDs for which to write the new results into a directory with all 
+    # results of all samples. According to update policy, this list includes or
+    # exclude the samples for which there are differences.
     ids = ids_4_resistance_update(ids = metadata$ID,
                                   msg = msg,
                                   difflist,
@@ -319,46 +369,35 @@ step_resistance <- function(config, snakemakefile) {
     msg = c(msg, "\n", paste0(id, ":"), difflist[[id]])
     msg = paste(msg, collapse= "\n")
     logger::log_info(msg)
-    ids = update_resistance(ids = metadata$ID,
-                            msg = msg,
-                            difflist = difflist,
-                            update_policy = config$parameters$update_policy$resistance)
+    metadata = metadata[metadata$ID %in% ids,]
+  } 
+
+  # 14. Writing resistance reports
+  for (id in metadata$ID) {
+    f = file.path(res_dir,
+                  sub("ID", id, config$filenames$resistance))
+    io_write_res_report(resistance = resistance[[id]],
+                        resistancefile = f,
+                        samplename = id,
+                        druglist = druglist, 
+                        pipeline_dir = pipeline_dir)
   }
 
+  # 15. Updating a table of all mutations in all samples
+  for (id in ids)
+    io_write_tsv(sample_mut_compare[[id]]$new_mut, 
+                 filename = sample_mut_file, col.names = FALSE, append = TRUE)
 
-  for (id in metadata$ID) {
-    new_res  = resistance[[id]]
-
-    # A file with previous resistance report for this sample
-    f =  config$filenames$resistance
-    f = gsub("ID", id, f)
-    f = suppressWarnings(
-      normalizePath(
-        file.path(all_res_dir, f)))
-    if (file.exists(f)) {
-      old_res = io_read_resistance(f, druglist = druglist)
-      # Getting a list of difference between new and old results
-      difflist = compare_resistance_report(old_res = old_res, new_res = new_res)
-
-      # Deciding what to do in case of previous results that differ from
-      # the current ones
-      if (length(difflist) >0) {
-        msg = paste("Resistance results for", id, "are different than previous ones.")
-        msg = c(msg, difflist)
-        new_res = update_resistance(new_res,
-                                    msg,
-                                    config$parameters$update_policy$resistance)
-      }
-    }
-  }
-  # Writing the report to a directory with results for all samples so far
-  for (id in metadata$ID) {
+  
+  # 16. Writing the report to a directory with results for all samples so far
+  for (id in ids) {
     f = file.path(all_res_dir,
                     sub("ID", id, config$filenames$resistance))
-      io_write_res_report(resistance = new_res,
+      io_write_res_report(resistance = resistance[[id]],
                           resistancefile = f,
                           samplename = id,
-                          druglist = druglist)
+                          druglist = druglist, 
+                          pipeline_dir = pipeline_dir)
   }
 
   return(invisible())

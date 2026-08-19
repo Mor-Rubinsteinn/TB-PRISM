@@ -6,7 +6,7 @@ io_read_resistance = function(filename, druglist) {
   blankline = which(restext == "")
   if (length(blankline) == 0)
     blankline = sapply(names(druglist), function(drug)
-      which(restext==d | restext == druglist[[drug]]))
+      which(restext==drug | restext == druglist[[drug]]))
   resistance = lapply(names(druglist), function(drug) {
     drugline = which(restext == drug | restext == druglist[[drug]])
     if (length(drugline) ==0) {

@@ -21,36 +21,52 @@
 #' @export
 step_find_clusters = function(config,
                               draft_table,
-                              mtbseq_steps
+                              mtbseq_steps, 
+                              project_dir
                               ) {
   
-  # step_name = "Step: Finding clusters"
-  # message(step_name)
+  step_name = "Step: Finding clusters"
+
+  cluster_file = file.path(project_dir,
+                           config$dirs$this_project$Clusters,
+                           config$filenames$cluster_file) 
+  cluster_file = normalizePath(cluster_file)
+  if (file.exists(cluster_file)) {
+    logger::log_info("Clusters were already searched for.\n\n")
+    return(invisible())
+  }
   
-  projectwd = getwd()
   empty_group = data.frame(id=character(), group = character(), stringsAsFactors = F)
   # Adding the full path to the table with parameter for different draft levels
   ca_dir = normalizePath(
-    file.path("..", "..", 
+    file.path(config$dirs$master_dir, 
               config$dirs$all$comperative_analysis$topdir))
   draft_table$dir = normalizePath(
     file.path(ca_dir, 
               draft_table$dir))
   
+  ca_mtbseq_dirs = 
+    mtbseq_steps$dir[nchar(mtbseq_steps$comperative_analysis) >0]
+  for (d in draft_table$dir) {
+    io_create_dirs(mother_dir = d, subdirs =  ca_mtbseq_dirs)
+    }
+  
   # 1. Getting the newly sequenced sample IDs and checking if any of them are 
   # identical
-  sampleidfile = normalizePath(file.path(config$dirs$this_project$project_dir,
-                           config$filenames$mtbseq_sampleid))
+  sampleidfile = normalizePath(file.path(project_dir,
+                                         config$dirs$this_project$mtbseq_dir,
+                                         config$filenames$mtbseq_sampleid))
   sample_id_new <-  io_read_table(filename = sampleidfile, header = F, 
                                   col.names = c("id", "lib"))
-  project_group_dir = normalizePath(file.path(config$dirs$this_project$project_dir,
+  project_group_dir = normalizePath(file.path(project_dir,
                                               config$dirs$this_project$mtbseq_dir, 
                                               "Groups"))
   matrixfile = 
     io_list_input_files(project_group_dir, patterns = 
                           mtbseq_steps$file_pattern[mtbseq_steps$file_type == "matrix"] |>
                           stringr::str_replace("<project>", "") |>
-                          stringr::str_replace("<nsamples>", "[0-9]+"))
+                          stringr::str_replace("<nsamples>", "[0-9]+"),
+                        step_name = step_name)
                    
   if (length(matrixfile) >0) {
     matlist = lapply(matrixfile, function(distmatfile)
@@ -61,9 +77,6 @@ step_find_clusters = function(config,
     group0_new = empty_group 
   }
   
-  # If there are samples with 0 SNPs between them within the new samples, 
-  # keepin just one representative:
-  ids = remove_redundancy(sample_id_new, group = group0_new)
   
   # 2. Getting a list of all samples that are putative cluster members. 
   # Checking that the new samples appear in it
@@ -74,7 +87,9 @@ step_find_clusters = function(config,
   sample_id_new = check_id_in_id_all(sample_id_new, sample_id_all)
   if (nrow(sample_id_new) ==0) return(invisible())
   
-  sample_id <- sample_id_all[!(sample_id_all$id %in% ids), ] 
+  # If there are samples with 0 SNPs between them within the new samples, 
+  # keeping just one representative:
+  sample_id = remove_redundancy(sample_id_all, group = group0_new)
   
   # An initial potential 'cluster' that contains all samples 
   pgroup = data.frame(id =sample_id$id, 
@@ -86,7 +101,7 @@ step_find_clusters = function(config,
 
   # 4. Finding potential clusters in each draft level:
   for (i in seq_len(nrow(draft_table))) {
-    logger::log_info("\n ###", draft_table$draft_level[i], "###\n")
+    logger::log_info("\n ### ", draft_table$draft_level[i], " ###\n")
 
     # Checking that all the relevant samples have the position table, variant 
     # and uncovered files in this draft directory  
@@ -98,47 +113,70 @@ step_find_clusters = function(config,
     pgroup = pgroup[pgroup$id %in% sample_id$id, ]
     
     # Finding groups that cluster in this draft level
-    pgroup = find_draft_level_clusters(pgroup = pgroup, 
-                                       draft_table = draft_table[i, ],
-                                       sample_id = sample_id,
-                                       sample_id_new = sample_id_new,
-                                       mtbseq_steps = mtbseq_steps, 
-                                       groupfile_name = config$filenames$cluster_file,
-                                       n_cores = n_cores
-                                                           )
+    x = find_draft_level_clusters(pgroup = pgroup, 
+                                  draft_table = draft_table[i, ],
+                                  sample_id = sample_id,
+                                  sample_id_new = sample_id_new,
+                                  mtbseq_steps = mtbseq_steps, 
+                                  groupfile_name = config$filenames$cluster_file,
+                                  n_cores = n_cores,
+                                  ambigous_file = config$filenames$ambigous_pos, 
+                                  project_dir = project_dir
+                                    )
+    
+    # If some samples are missing draft files in this level, we pass them to the
+    # next level for comparison with the same new samples to which they were supposed 
+    # to be comprare in the current level.
+    if (i < nrow(draft_table)) {
+      missing = x$missing
+      pgroup = add_missing_ids(missing_ids = missing, 
+                               new_ids = sample_id_new$id, 
+                               old_pgroup = pgroup, 
+                               new_pgroup = x$pgroup) 
+    } else pgroup = x$pgroup
+    
     # Keeping only potential clusters that have at least one new sample
     pgroup = group_only_new(pgroup, sample_id_new)
     if (nrow(pgroup) == 0) break
     sample_id = sample_id_all[sample_id_all$id %in% pgroup$id,]
+    id = remove_redundancy(sample_id$id, group = group0_new)
+    sample_id = sample_id[sample_id$id %in% id,] 
   }
   
   # 5. Merging the final clusters found with the original cluster of 0 distance 
   # new samples
   group = merge_groups(list(pgroup, group0_new))
-  if (nrow(group) ==0) return(invisible())
   
-  # 6. Updating a file with all clusters
-  if (i == nrow(draft_table)) {
-    cluster_all_file = file.path(
-      ca_dir, 
-      "Clusters", 
-      config$filenames$cluster_file)
-    
+  # if (nrow(group) ==0) return(invisible())
+  
+  cluster_all_file = file.path(
+    ca_dir, 
+    config$dirs$all$comperative_analysis$Clusters,
+    config$filenames$cluster_file)
+
+ 
+  
+  if (nrow(group) > 0 ) {
+    # 6. Updating a file with all clusters
     x = io_list_input_files(cluster_all_file, 
-                            patterns = basename(cluster_all_file))
+                            patterns = basename(cluster_all_file),
+                            step_name = step_name)
     if (length(x) >0) {
       cluster_all = io_read_table(cluster_all_file)
     } else {
       cluster_all = group[0, ]
     }
     cluster_all = merge_groups(list(cluster_all, group))
-    io_update_cluster(cluster_all, cluster_all_file)
+    io_update_table(df = cluster_all, 
+                    filename = cluster_all_file, 
+                    max_backups = config$parameters$max_backups)
       
     # 7. Writing a file with clusters containing new samples in the new run dir
-    cluster_file = file.path(projectwd, 
-                             basename(dirname(cluster_all_file)),
-                             basename(cluster_all_file))  
-    io_update_cluster(group, cluster_file)
+    io_update_table(df = group, filename = cluster_file, 
+                    max_backups = config$parameters$max_backups)
+  } else {
+    io_update_table(df = empty_group, filename = cluster_file, 
+                    max_backups = config$parameters$max_backups)
   }
   
   logger::log_info("\n")

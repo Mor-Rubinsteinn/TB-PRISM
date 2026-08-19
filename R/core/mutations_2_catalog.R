@@ -1,6 +1,6 @@
-# Getting a table of mutations found in a certain sample. The function Compares
+# Getting a table of mutations found in a certain sample. The function compares
 # This table to the catalog of mutations and to a data.frame of genomic regions. 
-# Each region correspods to a gene or an upstream region of a gene. It searches
+# Each region corresponds to a gene or an upstream region of a gene. It searches
 # the regions by the gene name.
 # 
 #  The output is a table of mutation with the information from the catalog. 
@@ -14,7 +14,8 @@ mutations_2_catalog = function(mut_table,
       stringr::str_replace("graded_variant=", "") |>
       stringr::str_replace(";ID=.*", "")
   })
-
+  mut_table = mut_table_uniform_names(mut_table)
+    
   ind = sapply(mut_table$variant, function(v) 
     which(vcatalog$variant == v)[1])
   res = vcatalog[ind, ]
@@ -27,7 +28,7 @@ mutations_2_catalog = function(mut_table,
   }
   
   res$gene_pos = sapply(seq_len(nrow(res)), function(i) {
-    region_line = find_in_region(gene = res$gene[i], 
+    region_line = find_in_region(gene = res$Gene[i], 
                                  pos = mut_table$POS[i], 
                                  region = res_region)
     get_gene_pos(mut_table$POS[i], 
@@ -38,6 +39,6 @@ mutations_2_catalog = function(mut_table,
   })
   
   res$codon_number = sapply(seq_len(nrow(res)), function(i)
-    get_codon_number(res$gene_pos[i], res$gene[i]))
+    get_codon_number(res$gene_pos[i], res$Gene[i]))
   return(res)
 }

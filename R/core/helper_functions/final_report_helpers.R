@@ -92,11 +92,11 @@ sort_table = function(ids,
         dfname, "missing the following results:"),
       paste(missing, collapse = "\n"),
       sep = "\n"))
-    x = matrix(data = rep("", length(missing)*(ncol(df)-1)),
+    newdf = matrix(data = rep("", length(missing)*(ncol(df))),
                nrow = length(missing),
-               ncol = ncol(df)-1,
-               dimnames = list(NULL, names(df)[-1]))
-    newdf = data.frame(SampleID = missing, x, check.names = F)
+               ncol = ncol(df),
+               dimnames = list(NULL, names(df)))
+    newdf[,idcolumn] = missing
     df = rbind(df, newdf)
   }
   df = df[order(df[[idcolumn]])[rank(ids)], ]
@@ -126,8 +126,8 @@ get_mapping_info = function(metadata,
                       "% (Any) Total Bases",
                       "% (Unambiguous) Total Bases")]
   # The original MTBseq output file contains fraction instead of percentage
-  mapstat$`% (Any) Total Bases` = paste(100 * mapstat$`% (Any) Total Bases`, "%")
-  mapstat$`% (Unambiguous) Total Bases` = paste(100 * mapstat$`% (Unambiguous) Total Bases`, "%")
+  mapstat$`% (Any) Total Bases` = paste0(100 * as.numeric(mapstat$`% (Any) Total Bases`), "%")
+  mapstat$`% (Unambiguous) Total Bases` = paste0(100 * as.numeric(mapstat$`% (Unambiguous) Total Bases`), "%")
 
   names(mapstat) = c("Median coverage depth",
                      "% of reads mapped",

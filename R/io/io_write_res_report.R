@@ -2,7 +2,7 @@ io_write_res_report = function(resistance,
                                resistancefile, 
                                samplename, 
                                druglist,
-                               pipeline_dir) {
+                               pipeline_dir = "unknown") {
   myfile = file(description = resistancefile, open = "w")
   writeLines(paste("Resistance report for", samplename), con = myfile)
   writeLines(paste("Mutation catalog:\tWHO-UCN-TB-2023.5"), con = myfile)

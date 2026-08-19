@@ -1,3 +1,53 @@
+res_4_report  = function(reslist, report_mode, resmut_names) {
+  # If only the summary is required, getting summary for each drug
+  if (report_mode == "status") {
+    final_df = data.frame(Drug = unlist(names(reslist)), 
+                            'Genomic Resistance' = sapply(reslist, "[[", "summary"), 
+                            check.names = F)
+  } else {
+    # Getting the resistance relevant mutations, according to the level of details 
+    # determined by the parameter report_mode
+    l = lapply(names(reslist), function(drug) {
+      # cat(drug, "")
+      
+      # Get drug summary 
+      df = data.frame(Drug = drug, 
+                      'Genomic Resistance' = reslist[[drug]]$summary,
+                      check.names = F)
+      # Get mutations
+      resmut = reportmut(reslist[[drug]]$mutations, 
+                         what = report_mode)
+      # If the number of mutations >1, add blank lines to the drug name and drug 
+      # summary columns
+      if (is.data.frame(resmut)) {
+        resmut = resmut[names(resmut) %in% resmut_names]
+        if (nrow(resmut) > 0)
+          resmut$Freq = round(as.numeric(resmut$Freq, digits = 2))
+        if (nrow(resmut) > 1)
+          df = rbind(df, 
+                     data.frame(Drug = rep("", nrow(resmut)-1), 
+                                'Genomic Resistance' = rep("", nrow(resmut)-1),
+                                check.names = F))
+        # Make a drug specific data.frame
+        df = cbind(df, resmut)
+      }
+      x = setdiff(resmut_names, names(df))
+      if (length(x) > 0)
+        df = cbind(df, matrix(data = "", nrow = nrow(df), ncol = length(x), 
+                              dimnames = list(NULL, x)))
+      df = df[c("Drug", "Genomic Resistance", resmut_names)]
+      # Add lines at the end of the data.frame
+      
+      df = add_end_line(df)
+    })
+    
+    # Pile all data.frames one on top of the other
+    final_df = do.call("rbind", l)
+  }
+  return(final_df)
+}
+
+
 drug_res_4_report = function(filename, 
                              drugs, 
                              report_res_mutations) {
@@ -5,43 +55,14 @@ drug_res_4_report = function(filename,
   resistance = io_read_resistance(filename, 
                                   druglist = c(drugs$first_line, drugs$second_line))
   
+  resmut_names = c("Genomic Position", "Ref", "Alternative allele", 
+                   "Gene", "Subst", "Effect", "Freq", "Cov", 
+                   "Resistance confidence", "Gene position", 
+                   "Codon number", "Product")
   # 1st line drugs:
-  res_1stline = resistance[names(resistance) %in% drugs$first_line]
-  # If only the summary is required, getting summary for each drug
-  if (report_res_mutations$first_line_mutations == "status") {
-    df_1stline = data.frame(Drug = unlist(names(res_1stline)), 
-                            'Genomic Resistance' = sapply(res_1stline, "[[", "summary"), 
-                            check.names = F)
-  } else {
-    # Getting the resistance relevant mutations, according to the level of details 
-    # determined by the parameter report_res_mutations$first_line_mutations
-    l = lapply(names(res_1stline), function(drug) {
-      # cat(drug, "")
-      
-      # Get drug summary 
-      df = data.frame(Drug = drug, 
-                     'Genomic Resistance' = res_1stline[[drug]]$summary,
-                     check.names = F)
-      # Get mutations
-      resmut = reportmut(res_1stline[[drug]]$mutations, 
-                         what = report_res_mutations$first_line_mutations)
-      # If the number of mutations >1, add blank lines to the drug name and drug 
-      # summary columns
-      if (nrow(resmut) > 1) {
-        df = rbind(df, 
-                   data.frame(Drug = rep("", nrow(resmut)-1), 
-                              'Genomic Resistance' = rep("", nrow(resmut)-1),
-                              check.names = F))
-      }
-      # Make a drug specific data.frame
-      df = cbind(df, resmut)
-      # Add lines at the end of the data.frame
-      df = add_end_line(df)
-      
-    })
-    # Pile all data.frames one on top of the other
-    df_1stline = do.call("rbind", l)
-  }
+  df_1stline = res_4_report(reslist = resistance[names(resistance) %in% names(drugs$first_line)], 
+                            report_mode = report_res_mutations$first_line_mutations, 
+                            resmut_names = resmut_names)
   
   
   # Should 2nd line drug resistance be reported?
@@ -54,44 +75,9 @@ drug_res_4_report = function(filename,
                               df_1stline$`Genomic Resistance`)) >0)
   
   if (report_2ndline) {
-    # 2nd line drugs:
-    res_2ndline = resistance[names(resistance) %in% drugs$second_line]
-    # If only the summary is required, getting summary for each drug
-    if (report_res_mutations$second_line_mutations == "status") {
-      df_2ndline = data.frame(Drug = unlist(names(res_2ndline)), 
-                              'Genomic Resistance' = sapply(res_2ndline, "[[", "summary"), 
-                              check.names = F)
-    } else {
-      # Getting the resistance relevant mutations, according to the level of details 
-      # determined by the parameter report_res_mutations$second_line_mutations
-      l = lapply(names(res_2ndline), function(drug) {
-        # cat(drug, "")
-   
-        # Get drug summary 
-        df = data.frame(Drug = drug, 
-                        'Genomic Resistance' = res_2ndline[[drug]]$summary,
-                        check.names = F)
-        # Get mutations
-        resmut = reportmut(res_2ndline[[drug]]$mutations, 
-                           what = report_res_mutations$second_line_mutations)
-        
-        # If the number of mutations >1, add blank lines to the drug name and drug 
-        # summary columns
-        if (nrow(resmut) > 1) {
-          df = rbind(df, 
-                     data.frame(Drug = rep("", nrow(resmut)-1), 
-                                'Genomic Resistance' = rep("", nrow(resmut)-1),
-                                check.names = F))
-        }
-        # Make a drug specific data.frame
-        df = cbind(df, resmut)
-        # Add lines at the end of the data.frame
-        df = add_end_line(df)
-        
-      })
-      # Pile all data.frames one on top of the other
-      df_2ndline = do.call("rbind", l)
-    }
+    df_2ndline = res_4_report(reslist = resistance[names(resistance) %in% names(drugs$second_line)], 
+                              report_mode = report_res_mutations$second_line_mutations, 
+                              resmut_names = resmut_names)
     return(rbind(df_1stline, df_2ndline))
   } else {
     return(df_1stline)

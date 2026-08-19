@@ -12,24 +12,39 @@
 #' @param pipeline_dir Path to the root of the tbprism installation. Defaults
 #'   to the `TB_PRISM_DIR` environment variable, falling back to
 #'   [system.file()] within the installed package.
-#' @param run_ca Logical passed to [step_MTBseq()]. Set `FALSE` to skip
-#'   MTBseq comparative analysis (useful when adding samples incrementally).
 #'
 #' @return Invisibly returns `NULL`.
 #' @export
-run_pipeline <- function(input_files,
-                         pipeline_dir = Sys.getenv(
+run_pipeline <- function(input_files_list = "input_files.txt",
+                           project_dir,
+                           pipeline_dir = Sys.getenv(
                            "TB_PRISM_DIR",
-                           unset = system.file(package = "tbprism")),
-                         run_ca = FALSE) {
+                           unset = system.file(package = "tbprism"))
+                           ) {
 
   pipeline_dir = normalizePath(pipeline_dir)
 
   config = load_config(pipeline_dir)
-
-  if (length(input_files) == 1 && file.exists(input_files) &&
-      !grepl("\\.(fq|fastq)(\\.gz)?$", input_files)) {
-    input_files = scan(input_files, what = "", quiet = TRUE)
+  
+   if (project_dir == basename(project_dir))
+  # project_dir = normalizePath(file.path(config$dirs$master_dir, 
+  #                         config$dirs$sequencing_runs, 
+  #                         project_dir)) else
+    project_dir = normalizePath(project_dir)
+  config$dirs$this_project$project_dir = project_dir
+  
+  me  = tryCatch(expr = system("whoami", intern = TRUE), error = function(e) NULL)
+  
+  f = io_list_input_files(paste0("TB-PRISM_", me, ".log"), pattern = "")
+  if (length(f) ==1 && file.exists(f))
+    io_write_tsv(df = data.frame(x = rep("", 2)), filename = f, 
+                 col.names = F, append = T)
+  init_logging()
+  log_title()
+  
+  if (length(input_files_list) == 1 && file.exists(input_files_list) &&
+      !grepl("\\.(fq|fastq)(\\.gz)?$", input_files_list)) {
+    input_files = scan(input_files_list, what = "", quiet = TRUE)
   }
 
   mtbseq_steps = io_read_table(
@@ -38,18 +53,47 @@ run_pipeline <- function(input_files,
   draft_table = io_read_table(
     file.path(pipeline_dir, "dependencies", "draft_table.tsv"))
 
-  run_step("New sequencing run",       function() step_new_seqrun(input_files, config))
-  run_step("FastQC",                   function() step_fastqc(config))
-  run_step("Quality trimming",         function() step_quality_trim(config))
-  run_step("Read taxonomy",            function() step_read_taxonomy(config))
-  run_step("MTBseq",                   function() step_MTBseq(config, mtbseq_steps = mtbseq_steps, run_ca = run_ca))
-  run_step("Resistance",               function() step_resistance(config, snakemakefile))
-  run_step("Comparative analysis",     function() step_add_2_comparative_analysis(config))
+  run_step("New sequencing run",       function() step_new_seqrun(input_files, 
+                                                                  config, 
+                                                                  project_dir = project_dir))
+  
+  run_step("FastQC",                   function() step_fastqc(config, 
+                                                              project_dir = project_dir))
+  
+  run_step("Quality trimming",         function() step_quality_trim(config, 
+                                                                    project_dir = project_dir))
+  
+  run_step("Read taxonomy",            function() step_read_taxonomy(config, 
+                                                                     project_dir = project_dir))
+  
+  run_step("MTBseq",                   function() step_MTBseq(config, 
+                                                              mtbseq_steps = mtbseq_steps, 
+                                                              project_dir = project_dir))
+  
+  run_step("Comparative analysis",     function() step_add_2_comparative_analysis(config, 
+                                                                                  project_dir =project_dir))
+  
   run_step("Cluster detection",        function() step_find_clusters(config = config,
                                                                      draft_table = draft_table,
-                                                                     mtbseq_steps = mtbseq_steps))
-  run_step("Write reports",            function() step_write_reports(config, pipeline_dir = pipeline_dir))
+                                                                     mtbseq_steps = mtbseq_steps,
+                                                                     project_dir = project_dir))
 
+  run_step("Resistance",               function() step_resistance(config, 
+                                                                  snakemakefile, 
+                                                                  pipeline_dir, 
+                                                                  project_dir = project_dir))
+  
+  run_step("Write reports",            function() step_write_reports(config, 
+                                                                     pipeline_dir = pipeline_dir,
+                                                                     project_dir = project_dir))
+  
+  run_step("Deleting unnecessary files", 
+                                       function() step_delete_temp_dirs(config, 
+                                                temp_dirs = c("snakemake_logs",
+                                                              "Mpileup",
+                                                              "Bam", 
+                                                              "Trimmed"), 
+                                                project_dir = project_dir))
   invisible(NULL)
 }
 

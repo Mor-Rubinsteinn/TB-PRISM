@@ -1,4 +1,6 @@
 ask_user = function(msg, options = NULL, datatype = "text", step = "") {
+  
+  msg = paste(msg, collapse = "\n")
   if (!is.null(options)) {
     raw = tryCatch(
       svDialogs::dlgList(options, title = msg)$res,

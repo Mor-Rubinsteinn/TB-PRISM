@@ -77,7 +77,8 @@ rule snp_filter:
         'snakemake_logs/snp_filter/{sample}.log'
     shell:
         '''
-        vcftools --vcf {input} --minQ 30 --minDP 3 --recode --recode-INFO-all --stdout > {output} 2> {log}
+        # vcftools --vcf {input} --minQ 20 --minDP 3 --SAF 1 --SAR 1 --recode --recode-INFO-all --stdout > {output} 2> {log}
+        bcftools filter -i 'QUAL>15 && INFO/AO>5 && INFO/SAF>1 && INFO/SAR>1' {input} -o {output} 2> {log}
         rm -rf {input} 2>> {log}
         '''
 

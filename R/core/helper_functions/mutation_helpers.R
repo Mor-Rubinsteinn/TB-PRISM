@@ -18,8 +18,8 @@ mut_table_uniform_names = function(mut_table) {
   }
 
   # Names that are optional, but cannot appear more than once
-  op_uninames = data.frame(uniname = c("FREQ", "COV"),
-                           pattern = c("fre?q", "cov"))
+  op_uninames = data.frame(uniname = c("FREQ", "COV", "Gene"),
+                           pattern = c("fre?q", "cov", "gene"))
   for (i in seq_len(nrow(op_uninames))) {
     mut_table = change_table_name(mut_table,
                              uniname = op_uninames$uniname[i],
@@ -34,23 +34,32 @@ mut_table_uniform_names = function(mut_table) {
 # namepattern - A variable with a string matching the relevant column name.
 # uniname - the name to give the column.
 # must - a boolean. If TRUE a column with this name must appear.
-change_table_name = function(df, uniname, namepattern, must = TRUE) {
-  x = grep(paste0("^ *#*", namepattern) , names(df), ignore.case = T)
+change_table_name = function(mut_table, uniname, namepattern, must = TRUE) {
+  x = grep(paste0("^ *#*", namepattern) , names(mut_table), ignore.case = T)
   if (length(x) > 1) {
-    x1 = grep(paste0("^", namepattern, "$"), names(df), ignore.case = T)
-    if (length(x1) == 1) x = x1
+    x = grep(paste0("^", namepattern, "$"), names(mut_table), ignore.case = T)
   }
-  if (length(x) > 1)
-    stop(paste(c(
-      paste0("Found several column names matching \'", uniname, "\':",
-             names(df)[x]), collapse = "\n")))
+  if (length(x) > 1) {
+    # There maybe several columns with the same name and the same value. In 
+    # such a case we just remove the redudant columns and leave only one. If
+    # several columns have the same name but DIFFERENT VALUES it's an error.
+    for (j in x[-1]) {
+      if (!all(mut_table[[j]] == mut_table[[x[1]]])) {
+        stop(paste(c(
+          paste0("Found several column names matching \'", uniname, "\':"),
+          names(mut_table)[x], 
+          "with differernt values"), collapse = "\n"))
+      }
+    }
+    mut_table = mut_table[-x[-1]]
+  }
 
   if (must & length(x) ==0)
     stop(paste0("Found no column names matching \'", uniname, "\'."))
   if (length(x) == 1) {
-    names(df)[x] <- uniname
+    names(mut_table)[x] <- uniname
   }
-  return(df)
+  return(mut_table)
 }
 
 # Each mutation has a 'signature' made of it's genomic position,

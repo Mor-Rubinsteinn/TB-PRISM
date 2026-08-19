@@ -16,7 +16,7 @@ get_drug_conf = function(mut_table,
     for (i in seq_len(nrow(mut_table))) {
       # Downstream variants do not even appear in the catalog,
       # but since they are recorded, we just don't give them confidence grade with any drug.
-      if (mut_table$Effect[i] %in% ignore)
+      if (mut_table$effect[i] %in% ignore)
         next
       pos = mut_table$POS[i] +
         0:(nchar(mut_table$REF[i])-1)
@@ -24,7 +24,7 @@ get_drug_conf = function(mut_table,
       if (length(res_region_ind) ==0) next
       gene = res_region$GeneName[res_region_ind][1]
       # LoF mutations leading to confidence grade 2:
-      if (mut_table$Effect[i] %in% LoF$effect) {
+      if (mut_table$effect[i] %in% LoF$effect) {
         drug = LoF$gene[[gene]]
         if (any(drug %in% drugs)) {
           drug_conf[i, drug] = "2) Assoc w R - Interim"
@@ -35,7 +35,7 @@ get_drug_conf = function(mut_table,
       if ("FQ" %in% drug)
         drug = setdiff(union(drug, c("LFX", "MXF")), "FQ")
       # Synonymous mutations are assumed to be silent with respect to resistance
-      if (mut_table[i] == "synonymous_variant") {
+      if (mut_table$effect[i] == "synonymous_variant") {
         drug_conf[i, drug] = "4) Not assoc w R - Interim"
         next
       }
@@ -123,7 +123,7 @@ get_drug_mutations_table = function(found_mutations,
   drugmut$Subst = gsub("^(c|p|n)\\.", "", drugmut$mutation)
   drugmut$Subst = gsub("&(c|p|n)\\.", "&", drugmut$Subst)
 
-  mut = drugmut[c("POS", "REF", "ALT", "gene", "Subst", "effect", "FREQ", "COV",
+  mut = drugmut[c("POS", "REF", "ALT", "Gene", "Subst", "effect", "FREQ", "COV",
                   confname, "gene_pos", "codon_number", "Product")]
   names(mut) = c("Genomic Position", "Ref", "Alternative allele", "Gene",
                  "Subst", "Effect", "Freq", "Cov", "Resistance confidence",

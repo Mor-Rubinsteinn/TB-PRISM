@@ -16,6 +16,11 @@ ask_user_update_resistance = function(ids,
 
   difflist_id = names(difflist)
   samples2take = setdiff(ids, difflist_id)
+  
+  difflist_msg = sapply(difflist_id, function(id)
+    gsub("\n", "\n ", paste0(id, ":\n", paste(difflist[[id]], collapse = "\n"))))
+  names(difflist_msg) = difflist_id
+  
 
   add2msg = paste("Would you like to replace resistance results for these",
                   "samples in the directory of all resistance results from all runs?")
@@ -30,13 +35,14 @@ ask_user_update_resistance = function(ids,
     add2msg = gsub("these", "this", add2msg)
 
   }
-  x = ask_user(msg = msg, options = options, step = res_step)
+  
+  x = ask_user(msg = paste(c(msg, difflist_msg, add2msg), collapse = "\n\n"), options = options, step = res_step)
   if (x == "Decide separately for each sample") {
     for (id in difflist_id) {
       samples2take = c(samples2take,
                        ask_user_update_resistance(ids = id,
                                            msg = msg,
-                                           difflist = difflist[names(difflist == id)]))
+                                           difflist = difflist[names(difflist) == id]))
     }
   } else {
     if (x == "No") {

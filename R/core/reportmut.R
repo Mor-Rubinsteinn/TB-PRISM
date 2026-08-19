@@ -19,11 +19,11 @@ reportmut = function(resmut,
     x = resmut[0, ]
     if (fill) {
       l = lapply(x, function(x) "")
-      resmut = rbind(resmut, l)
+      resmut = rbind(x, l)
       names(resmut) = names(x)
       return(resmut)
     }
-    return(resmut)
+    # return(resmut)
   }
   return(resmut[ind,])
 }

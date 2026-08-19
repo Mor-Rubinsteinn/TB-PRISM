@@ -11,22 +11,24 @@
 #'
 #' @return Invisibly returns `NULL`.
 #' @export
-step_read_taxonomy <- function(config) {
-  # step_name = "Step: Read taxonomy (kraken2)"
-  # logger::log_info(step_name)
+step_read_taxonomy <- function(config, 
+                               project_dir) {
+  
+  step_name = "Step: Read taxonomy (kraken2)"
 
   # 1. Get metadata
   # metadata <- get_sample_info(input_files, config$filename_patterns$fastq_patterns)
-  metadatafile = file.path(config$dirs$this_project$project_dir,
+  metadatafile = file.path(project_dir,
                            config$filenames$metadata)
   metadata = io_read_table(filename = metadatafile)
 
   # 2. Validate inputs
   input_files <- io_list_input_files(c(metadata$R1_trimmed, metadata$R2_trimmed),
-                                     config$filename_patterns$fastq_patterns)
+                                     config$filename_patterns$fastq_patterns,
+                                     step_name = step_name)
 
   # 3. Create results directory
-  read_taxonomy_dir = file.path(config$dirs$this_project$project_dir,
+  read_taxonomy_dir = file.path(project_dir,
                                 config$dirs$this_project$read_taxonomy_dir)
   io_create_dirs(read_taxonomy_dir)
 
@@ -77,7 +79,7 @@ step_read_taxonomy <- function(config) {
                             names(which(sapply(preexist, length) ==0))), sep = "\n"))
   metadata$kraken_report_file = normalizePath(unlist(preexist[metadata$ID]))
   io_write_tsv(metadata,
-               file.path(config$dirs$this_project$project_dir,
+               file.path(project_dir,
                          config$filenames$metadata))
 
   # 9. Creating a summary file with top results for each sample
@@ -87,7 +89,7 @@ step_read_taxonomy <- function(config) {
   # 10. Exporting the summary
   read_taxonomy_dir =
     normalizePath(file.path(
-      config$dirs$this_project$project_dir,
+      project_dir,
       config$dirs$this_project$read_taxonomy_dir))
 
   io_write_tsv(kraken_summary,
@@ -100,7 +102,7 @@ step_read_taxonomy <- function(config) {
   kraken_all_file = normalizePath(
     file.path(
       normalizePath(
-        file.path(getwd(), "..", "..", config$dirs$all$kraken_summary)),
+        file.path(config$dirs$master_dir, config$dirs$all$kraken_summary)),
       config$filenames$kraken_summary$summary_all_file))
   all_kraken = io_read_table(kraken_all_file)
 
@@ -123,9 +125,10 @@ step_read_taxonomy <- function(config) {
 
   # 11 e. updating the file with all kraken results from all runs:
   io_update_table(df = all_kraken,
-                  filename = kraken_all_file)
+                  filename = kraken_all_file, 
+                  max_backups = config$parameters$max_backups)
   logger::log_info("\n")
-  return(invisible)
+  return(invisible(NULL))
 }
 
 

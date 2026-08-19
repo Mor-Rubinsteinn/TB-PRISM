@@ -2,29 +2,38 @@
 # runs already contains samples from the current run, with different results.
 # It asks the users what they would like to do - replace the old results with the
 # current ones or keep them and ignore current results.
-# Input: 1. A table with all previous kraken2 reuslts,
-#        2. A table with kraken2 resulst from the current run,
-#        3. A list of comparisons between samples apperaing in both tables, including
+# Input: 1. A table with all previous kraken2 results,
+#        2. A table with kraken2 results from the current run.
+#        3. A list of comparisons between samples appearing in both tables, including
 #        all the difference.
-# Output: The table with kraken2 results from all runs, including the samples from
-#         current run.+
+# Output: The table with kraken2 results from all runs. Sampless from the samples from
+#         current run are included according to user's choice.
 ask_user_kraken_update = function(all_kraken,
                                   new_kraken,
                                   kraken_compare) {
 
-  # If non of the new samples have previous results returning concatenation of both tables
+  # If non of the new samples have previous results, returning concatenation
+  #  of both tables
   if (length(kraken_compare)== 0) {
-    return(rbind(all_kraken, new_kraken))
+    return(rbind(all_kraken, new_kraken[!new_kraken$SampleID %in% all_kraken$SampleID, ]))
   }
   
   kraken_step = "Read taxonomy (kraken2)"
   
-  # The number of samples with different results
+  # The number of different for each sample
   ndiff = sapply(lapply(kraken_compare, "[[", "diff_table"), nrow)
-  if (sum(ndiff)== 0) {
-    return(rbind(all_kraken, new_kraken))
-  }
-  new_kraken = new_kraken[!new_kraken$SampleID %in% names(which(ndiff ==0)), ]
+  
+  new_id = new_kraken$SampleID
+  totaly_new = setdiff(new_id, all_kraken$SampleID)
+  diff_from_old = new_id[new_id %in% all_kraken$SampleID &
+                           new_id %in% names(which(ndiff > 0))]
+  same_as_old = setdiff(new_id, c(totaly_new, diff_from_old))
+  
+  new_kraken = new_kraken[new_kraken$SampleID %in% diff_from_old, ]
+  old_kraken = all_kraken[all_kraken$SampleID %in% diff_from_old, ]
+  all_kraken = rbind(all_kraken[!all_kraken$SampleID %in% diff_from_old, ], 
+                     new_kraken[new_kraken$SampleID %in% totaly_new,])
+
   if (nrow(new_kraken) == 0) return(all_kraken)
   kraken_compare = kraken_compare[ndiff>0]
 
@@ -52,21 +61,22 @@ ask_user_kraken_update = function(all_kraken,
   if (x == "Decide separately for each sample") {
     # A table with samples which only appear in one table, so they will definitly be
     # in the final table
-    kraken = rbind(all_kraken[!all_kraken$SampleID %in% names(kraken_compare), ],
-                   new_kraken[!new_kraken$SampleID %in% names(kraken_compare), ])
-    # For each sample that appear in both tables, adding the results the user chose
-    # for this sample to the table of final resutls
+    kraken = all_kraken
+    # For each sample that appear in both tables, adding the results the user 
+    # chose for this sample to the table of final results
     for (id in names(kraken_compare)) {
-      kraken = rbind(kraken, ask_user_kraken_update(
-        all_kraken = all_kraken[all_kraken$SampleID == id,],
-        new_kraken = new_kraken[new_kraken$SampleID == id,],
-        kraken_compare = kraken_compare[id]
+      if (length(kraken_compare[id]) ==0 || nchar(kraken_compare[id]) == 0)
+        kraken = rbind(kraken, new_kraken[new_kraken$SampleID %in% id, ]) else
+          kraken = rbind(kraken, ask_user_kraken_update(
+            all_kraken = old_kraken[old_kraken$SampleID == id,],
+            new_kraken = new_kraken[new_kraken$SampleID == id,],
+            kraken_compare = kraken_compare[id]
       ))
     }
   } else {
     if (x == "No") {
       nomsg = paste(c("The following samples will NOT be replaced in the table of all kraken2 resulsts:",
-                      prev_dir_id,
+                      diff_from_old,
                       "Confirm?"), collapse = "\n")
       x = ask_user(msg = nomsg, options =  c("No", "Yes"), step = kraken_step)
       if (x == "No") {
@@ -80,7 +90,7 @@ ask_user_kraken_update = function(all_kraken,
     }
     if (x == "Yes") {
       yesmsg = paste(c("The following samples WILL be replaced in the table of all kraken2 resulsts:",
-                       prev_dir_id,
+                       diff_from_old,
                        "Confirm?"), collapse = "\n")
       x = ask_user(msg = yesmsg, options =  c("No", "Yes"), step = kraken_step)
       if (x == "No") {

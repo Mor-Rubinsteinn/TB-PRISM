@@ -9,9 +9,9 @@
 # For each drug, the report includes all mutations in the region associated with
 # resistance to this drug, and a prediction for the susceptibility to this drug.
 
-  get_resistance = function(mutations,
+get_resistance = function(mutations,
                             deletions,
-                            druglist,
+                            drugnames,
                             highlevel_res,
                             LoF_grade2,
                             res_region,
@@ -22,8 +22,8 @@
   }
   res_variants = rbind(mutations, deletions)
 
-  missing_gene = grep("[A-Za-z]", res_variants$gene, invert = T)
-  res_variants$gene[missing_gene] =
+  missing_gene = grep("[A-Za-z]", res_variants$Gene, invert = T)
+  res_variants$Gene[missing_gene] =
     gsub("_.*", "", res_variants$variant[missing_gene])
 
   # Resistance mutations for isoniazid or moxifloxacin confer either high level
@@ -31,22 +31,22 @@
   for (drug in names(highlevel_res))
     res_variants = add_mutation_res_level(res_variants, drug, highlevel_res[[drug]])
 
-  drugmut = lapply(druglist, function(drug)
+  drugmut = lapply(drugnames, function(drug)
     get_drug_mutations_table(found_mutations = res_variants,
                              drug = drug,
                              res_region = res_region))
-  names(drugmut) = druglist
+  names(drugmut) = drugnames
 
   # Summarizing tne resistance to each drug from mutations
-  drugsummary = lapply(druglist, function(drug)
+  drugsummary = lapply(drugnames, function(drug)
     get_drug_summary(drugmut[[drug]], drug, LoF_grade2))
-  names(drugsummary) = druglist
+  names(drugsummary) = drugnames
 
   drugsummary = canetti_PZA_rule(drugsummary = drugsummary, lineage = lineage)
 
 
-  resistance = lapply(druglist, function(drug) list(mutations = drugmut[[drug]],
+  resistance = lapply(drugnames, function(drug) list(mutations = drugmut[[drug]],
                                                     summary = drugsummary[[drug]]))
-  names(resistance) = druglist
+  names(resistance) = drugnames
   return(resistance)
 }

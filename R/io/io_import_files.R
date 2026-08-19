@@ -16,13 +16,22 @@ io_import_files = function(
   }
   
   if (mode == "copy") {
-           for (i in seq_len(length(input_files)))
-             file.copy(input_files[i], destination_filenames[i])
+           for (i in seq_len(length(input_files))) {
+             ok = file.copy(input_files[i], destination_filenames[i])
+             if (!all(ok)) 
+               stop("File copy failed for: ", input_files[i])
+           }
   } else {
     if (mode == "symlink") {
-      for (i in seq_len(length(input_files)))
-      file.symlink(input_files[i], destination_filenames[i])
-    } else 
+      for (i in seq_len(length(input_files))) {
+        if (file.exists(destination_filenames[i]))
+          if (normalizePath(destination_filenames[i]) == 
+              normalizePath(input_files[i])) next
+        ok = file.symlink(input_files[i], destination_filenames[i])
+        if (!all(ok)) 
+          stop("File symbolic link failed for: ", input_files[i])
+      }
+     } else 
       log_abort(step_name = step_name, 
                 msg = paste("Invalid mode", mode))
   }

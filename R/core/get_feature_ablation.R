@@ -57,7 +57,7 @@ get_feature_ablation = function(uncovered,
     b$effect = "feature_ablation"
     b$effect[grep("upstream", b$variant)] = "upstream_deletion"
     b$effect[grep("downstream", b$variant)] = "downstream_deletion"
-    b$gene = variant |>
+    b$Gene = variant |>
       stringr::str_replace("_(up|down)stream", "") |>
       stringr::str_replace("_deletion", "")
     for (i in seq_len(length(variant))) {

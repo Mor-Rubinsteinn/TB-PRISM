@@ -218,8 +218,8 @@ correct_variant_type = function(a,
         pos = a$POS[i] - res_region$To[j] -1
       }
       a$Annotation[i] = "upstream_gene_variant"
-      a$Gene_ID = gsub("_upstream", "", a$Gene_ID)
-      a$Gene_Name = gsub("_upstream", "", a$Gene_Name)
+      a$Gene_ID[i] = gsub("_upstream", "", a$Gene_ID[i])
+      a$Gene_Name[i] = gsub("_upstream", "", a$Gene_Name[i])
     } else {
       geneseq = h37rv[[1]][res_region$From[j]:res_region$To[j]]
       if (res_region$Frame[j] <0) {
@@ -254,11 +254,11 @@ correct_variant_type = function(a,
       } else {
         if (refaa == "*") {
           a$Annotation[i] = "stop_lost"  
-          a$Annotation_Impact = "MODERATE"
+          a$Annotation_Impact[i] = "MODERATE"
         }
         if (altaa == "*") {
           a$Annotation[i] = "stop_gained"  
-          a$Annotation_Impact = "MODIFIER"
+          a$Annotation_Impact[i] = "MODIFIER"
         }
       }
     }

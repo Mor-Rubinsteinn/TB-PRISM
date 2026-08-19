@@ -6,7 +6,7 @@ fastq_patterns:
   # <ID>_<LibNumber>_<L001>_R1_001.<fastq_file_extention>
   long: "^([A-Za-z0-9]+)_([A-Za-z0-9]+).*_(R[12]).*\\.(fq|fastq)(\\.gz)?$"
   
-    # <ID>_R1.<fastq_file_extention>
+  # <ID>_R1.<fastq_file_extention>
   nolibnum: "^([A-Za-z0-9]+)_(R[12])\\.(fq|fastq)(\\.gz)?$"
   
   # <ID>_1.<fastq_file_extention>
@@ -18,12 +18,19 @@ fastq_patterns:
   
   # <ID>_1P.<fastq_file_extention>
   trimmomatic_nolibnum: "^([A-Za-z0-9]+)_([12]P)\\.(fq|fastq)(\\.gz)?$"
+  
+  # <ID>_<combined>_R1.<fastq_file_extention>
+  # Typicaly formed when two libraries were conmbined
+  # to increase reads number.
+  combined: "^([A-Za-z0-9]+)_(combined|combine)_(R[12])\\.(fq|fastq)(\\.gz)?$"
+  
+  # uniform patterns for entering trimming
+  r1_uniform_pattern: "ID_LibNumber_R1.fq.gz"
 
 fastqc:
   html:   "fastqc.html"
   zip:    "fastqc.zip"
   
-r1_uniform_pattern: "ID_LibNumber_R1.fq.gz"
 kraken_report_pattern: "^([A-Za-z0-9]+)_report.tsv$"
 resvar:
   newvar_pattern: "^([A-Za-z0-9]+).*_new_ann_filter.vcf$"

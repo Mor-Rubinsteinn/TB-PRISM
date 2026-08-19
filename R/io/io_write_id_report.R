@@ -79,6 +79,14 @@ io_write_id_report = function(metadata,
            filename)
   write_separator(filename)
   
+  # Writing reasons for which the sample may have been excluded from further analysis:
+  failed = grep("failed", names(metadata), ignore.case = T)
+  if (length(failed) > 0 && nchar(metadata[[failed]]) > 0) {
+    write_section_headline(headline = "Concerns for further analysis", filename)
+    for (i in failed)
+      write_line(line = metadata[[i]], filename)
+  }
+  
   # Writing Mapping formation
   write_section_headline(headline = "Mapping to reference genome", filename)
   mapdata = metadata[grep("mapping", names(metadata))]

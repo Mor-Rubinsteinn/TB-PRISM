@@ -17,12 +17,14 @@ step_delete_temp_dirs <- function(config,
                                   temp_dirs = c("snakemake_logs",
                                                 "Mpileup",
                                                 "Bam",
-                                                "Trimmed",
-                                                "GATK_Bam")) {
-  step_name = "Delete temprorary dirs"
+                                                "Trimmed"
+                                                ),
+                                  project_dir) {
+
+  step_name = "Step: Delete temprorary dirs"
   
   
-  project_dir = normalizePath(file.path(config$dirs$this_project$project_dir))
+  project_dir = normalizePath(file.path(project_dir))
   # Find which directories actually exist
   dirs_to_delete <- file.path(project_dir, temp_dirs)
   exists <- dir.exists(dirs_to_delete)
@@ -31,20 +33,65 @@ step_delete_temp_dirs <- function(config,
     logger::log_info("No temporary directories found. Nothing to delete.")
     return(invisible(NULL))
   }
-
+  dirs_to_delete <- dirs_to_delete[exists]
+   
+  
+  # If we have NTMs, we may want to use their trimmed files later
+  if ("Trimmed" %in% basename(dirs_to_delete)) {
+    kraken_summary_file = file.path(project_dir, 
+                                    config$dirs$this_project$read_taxonomy_dir, 
+                                    config$filenames$kraken_summary$summary_file)
+    kraken_summary = io_read_table(kraken_summary_file)
+    metadatafile = file.path(project_dir,
+                             config$filenames$metadata)
+    metadata = io_read_table(filename = metadatafile)
+    x = is_mtbc(metadata,
+                kraken_summary,
+                config$parameters$cutoffs$mtbseq$kraken)
+    
+    if (sum(!x$good)) {
+      if (config$keep_NTM_trimmed == "ask_user") {
+        msg1 = "The following samples are NTMs."
+        msg2 = "Do you want to keep their trimmed files:"
+        msg3 = paste(metadata$ID[x$good], collapse ="\n")
+        x = ask_user(msg = paste(msg1, msg2, "\n", msg3), 
+                     options = c("Yes", "No", "Quit"))
+        if (x == "Quit") {
+          log_abort(step_name = step_name, 
+                    msg = paste(msg1, msg3, "User chose to quit.", sep = "\n"))
+        } else keep_NTM_trimmed = x == "Yes"
+      } else 
+        keep_NTM_trimmed = config$keep_NTM_trimmed == "TRUE"
+      
+      if (keep_NTM_trimmed) {
+        msg = "The Trimmed files of the following samples will be permanently deleted:"
+        msg = paste(c(msg, metadata$ID[x$good]), collapse ="\n")
+        logger::log_info(msg)
+        
+        for (f in (metadata$R1_trimmed[x$good]))
+          io_file_remove(f)
+        for (f in (metadata$R2_trimmed[x$good]))
+          io_file_remove(f)
+        dirs_to_delete = dirs_to_delete[!basename(dirs_to_delete) == "Trimmed"]
+        logger::log_info("The Trimmed files of samples that are not pure MTBC are NOT deleted.")
+      }
+    }
+  }
+  
+  
+  
   # Report what will be deleted
-  found <- dirs_to_delete[exists]
   logger::log_info("The following temporary directories will be deleted:")
-  for (d in found)
+  for (d in dirs_to_delete)
     logger::log_info("  {d}")
-
+  
   # Ask for confirmation
   msg = "\nThe following directories will be permanently deleted:\n"
-  msg = paste(msg, paste0("  ", found, collapse = "\n"), "\n", sep = "\n")
+  msg = paste(msg, paste0("  ", dirs_to_delete, collapse = "\n"), "\n", sep = "\n")
   logger::log_info(msg)
-
+  
   answer <- readline(prompt = "Proceed? [y/N]: ")
-
+  
   if (!tolower(answer) %in% c("y", "yes")) {
     logger::log_info("Deletion cancelled by user.")
     logger::log_info("Deletion cancelled.\n")
@@ -52,7 +99,7 @@ step_delete_temp_dirs <- function(config,
   }
   
   # Delete confirmed directories
-  for (d in found) {
+  for (d in dirs_to_delete) {
     logger::log_info("Deleting {d}")
     success <- unlink(d, recursive = TRUE)
     if (success == 0)

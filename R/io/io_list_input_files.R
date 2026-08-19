@@ -3,7 +3,7 @@
 # Returning a list of valid input files
 io_list_input_files <- function(input_files, 
                                 patterns, 
-                                step_name) {
+                                step_name  = "Not defined") {
   
   dirs = input_files[dir.exists(input_files)]
   input_files = input_files[!dir.exists(input_files)]

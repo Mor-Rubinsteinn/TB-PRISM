@@ -17,7 +17,7 @@ io_run_kraken2 <- function(output_dir,
     file.path(output_dir,
               stringr::str_replace(report_pattern, pattern="ID", replacement = id)))
   
-  cmd = paste("kraken2 --db", kraken_db_path)
+  cmd = paste("kraken2 --db", shQuote(kraken_db_path))
   if (memory_map)
     cmd = paste(cmd,  "--memory-mapping")
   cmd = paste(cmd, "--paired r1 r2")
@@ -29,9 +29,9 @@ io_run_kraken2 <- function(output_dir,
     r2 = metadata$R2_trimmed[i]
     report_file = metadata$report_file[i]
     cmdi <- cmd |>
-      stringr::str_replace("r1", r1) |>
-      stringr::str_replace("r2", r2) |>
-      stringr::str_replace("report_file", report_file)
+      stringr::str_replace("r1", shQuote(r1)) |>
+      stringr::str_replace("r2", shQuote(r2)) |>
+      stringr::str_replace("report_file", shQuote(report_file))
     logger::log_info(cmdi)
     x = system(cmdi)
     if (x !=0 & memory_map) {
@@ -41,9 +41,12 @@ io_run_kraken2 <- function(output_dir,
       cmdi <- cmdi |> stringr::str_replace("--memory-mapping", "")
       logger::log_info(cmdi)
       x = system(cmdi)
-      if (x != 0) 
-        log_abort(step_name = "Read taxonomy", msg = "Kraken2 failed")
     } 
+    if (x != 0) {
+      io_rm_from_ram(kraken_db_path)
+      log_abort(step_name = "Read taxonomy", msg = paste("Command", cmdi, "failed."))
+      
+    }
   }
   return(metadata)
 }

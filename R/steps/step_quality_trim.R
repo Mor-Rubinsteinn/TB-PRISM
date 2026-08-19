@@ -10,23 +10,26 @@
 #'
 #' @return Invisibly returns the updated sample metadata `data.frame`.
 #' @export
-step_quality_trim <- function(config) {
-  # step_name = "Step: Trimmomatic quality trimming"
-  # message(step_name)
-   
+step_quality_trim <- function(config, 
+                              project_dir) {
+  
+  step_name = "Step: Trimmomatic quality trimming"
+
   # 1. Validate inputs
   input_files <- io_list_input_files(
-    config$dirs$this_project$fastqfiles_dir, 
-    patterns = config$filename_patterns$fastq_patterns
+    file.path(project_dir, 
+              config$dirs$this_project$fastqfiles_dir), 
+    patterns = config$filename_patterns$fastq_patterns,
+    step_name = step_name
       )
   
   # 2. get metadata
   # metadata <-  get_sample_info(input_files, config$filename_patterns$fastq_patterns)
-  metadata = io_read_table(file.path(config$dirs$this_project$project_dir, 
+  metadata = io_read_table(file.path(project_dir, 
                                      config$filenames$metadata))
   
   # 3. Create results directory
-  trimmed_dir = file.path(config$dirs$this_project$project_dir, 
+  trimmed_dir = file.path(project_dir, 
                           config$dirs$this_project$trimmed_dir)
   io_create_dirs(trimmed_dir, NULL)
   
@@ -51,9 +54,10 @@ step_quality_trim <- function(config) {
   if (nrow(metadata1) > 0)
     io_run_trimmomatic(input_files = input_files, 
                      output_dir = trimmed_dir, 
-                     sample_info = metadata, 
+                     sample_info = metadata1, 
                      trim_param = config$parameters$trim_param, 
-                     nc = n_cores)  
+                     n_cores = n_cores, 
+                     step_name = step_name)  
   # 7. Adding trimmed files to metadata
   preexist = io_find_preexist(dir = trimmed_dir, 
                               sampleids = metadata$ID, 
@@ -66,7 +70,7 @@ step_quality_trim <- function(config) {
   # 8. Write metadata
   io_write_tsv(
     metadata,
-    file.path(config$dirs$this_project$project_dir, 
+    file.path(project_dir, 
               config$filenames$metadata)
   )
   

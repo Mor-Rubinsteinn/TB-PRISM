@@ -4,8 +4,12 @@ ids_4_resistance_update = function(ids,
                              update_policy) {
 
   if (length(difflist) ==0) return(ids)
+  
+  difflist_msg = sapply(names(difflist), function(id)
+    gsub("\n", "\n ", paste0(id, ":\n", paste(difflist[[id]], collapse = "\n"))))
 
-  for (x in msg) logger::log_info(x, "\n")
+  logger::log_info(msg, "\n\n")
+  for (x in difflist_msg) logger::log_info(x, "\n")
 
   ids = switch (update_policy,
           "skip" = setdiff(ids, names(difflist)),

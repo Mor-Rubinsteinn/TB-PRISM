@@ -16,10 +16,10 @@
 #'   report fields.
 #' @export
 step_write_reports = function(config,
-                              pipeline_dir) {
+                              pipeline_dir, 
+                              project_dir) {
 
-  # step_name = "Step: Write reports"
-  # message(step_name)
+  step_name = "Step: Write reports"
 
   # 1. Get pipeline inforamtion
   runinfo = run_info(pipeline_dir)
@@ -27,13 +27,13 @@ step_write_reports = function(config,
 
 
   # 2. Get sample names
-  metadatafile = file.path(config$dirs$this_project$project_dir,
+  metadatafile = file.path(project_dir,
                            config$filenames$metadata)
   metadata = io_read_table(filename = metadatafile)
 
 
   # 3. Create results directory
-  report_dir = file.path(config$dirs$this_project$project_dir,
+  report_dir = file.path(project_dir,
                          config$dirs$this_project$report)
   io_create_dirs(report_dir)
   # Pattern for report file name
@@ -54,7 +54,7 @@ step_write_reports = function(config,
   taxonomy = get_taxonomy_info(metadata,
                              kraken2file =
                                normalizePath(
-                                 file.path(config$dirs$this_project$project_dir,
+                                 file.path(project_dir,
                                          config$dirs$this_project$read_taxonomy_dir,
                                          config$filenames$kraken_summary$summary_file)),
                              mix_cutoff = config$parameters$cutoffs$mtbseq$kraken
@@ -67,7 +67,7 @@ step_write_reports = function(config,
   mapping = get_mapping_info(metadata,
                              statfile =
                                normalizePath(
-                                 file.path(config$dirs$this_project$project_dir,
+                                 file.path(project_dir,
                                            config$dirs$this_project$mtbseq_dir,
                                            config$dirs$mtbseq$statistics,
                                            config$filenames$mtbseq_statistics))
@@ -77,15 +77,17 @@ step_write_reports = function(config,
 
 
   # 7. Get resistance information
-  res_dir =  normalizePath(file.path(config$dirs$this_project$project_dir,
+  res_dir =  normalizePath(file.path(project_dir,
                                      config$dirs$this_project$resistance))
 
   resistance = lapply(metadata$ID, function(id) {
+    # cat(id,)
     f =  config$filenames$resistance
     f = gsub("ID", id, f)
     f = suppressWarnings(
       normalizePath(
         file.path(res_dir, f)))
+    if (!file.exists(f)) return(NULL)
     drug_res_4_report(filename = f,
                       drugs = config$drugs,
                       report_res_mutations = config$parameters$report_res_mutations)
@@ -95,7 +97,7 @@ step_write_reports = function(config,
   # 8. Get epidemiology information
   # 8.1 Lineage of each sample
   mtbseqdir = normalizePath(file.path(
-    config$dirs$this_project$project_dir,
+    project_dir,
     config$dirs$this_project$mtbseq_dir))
   lineagefile = normalizePath(file.path(
     mtbseqdir,
@@ -115,7 +117,7 @@ step_write_reports = function(config,
 
   # 8.2 Clusters
   groupfile = normalizePath(file.path(
-    config$dirs$this_project$project_dir,
+    project_dir,
     "Clusters",
     config$filenames$cluster_file
   ))
@@ -129,7 +131,7 @@ step_write_reports = function(config,
   # 9. General inforamtion
   # Reference genome:
   reffile = normalizePath(
-    file.path(getwd(), "..", "..", config$filenames$ref_genome))
+    file.path(config$dirs$master_dir, config$filenames$ref_genome))
   if (file.exists(reffile)) {
     reference = scan(reffile, what = "", n = 1, sep = "\n")
     reference = sub("^>", "", reference)

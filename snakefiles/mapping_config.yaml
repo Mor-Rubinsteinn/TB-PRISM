@@ -1,0 +1,18 @@
+# Config for Snakefile_mapping.smk
+# Copy this file to your sequencing run directory and adjust paths.
+
+# Path to H37Rv reference FASTA (must be BWA-indexed and samtools-faidx indexed)
+reference: "/opt/miniconda3/envs/bioconda/share/mtbseq-1.0.4-2/var/ref/M._tuberculosis_H37Rv_2015-11-13.fasta"
+
+# GATK known sites VCF for base quality recalibration
+gatk_known_sites: "/opt/miniconda3/envs/bioconda/share/mtbseq-1.0.4-2/var/res/MTB_Base_Calibration_List.vcf"
+
+# Number of threads per sample
+threads: 24
+
+# Variant calling filters (must match the values used across all runs for
+# files to be compatible in comparative analysis)
+mincovf:  4    # minimum forward-strand reads supporting alt allele
+mincovr:  4    # minimum reverse-strand reads supporting alt allele
+minfreq:  75   # minimum alt allele frequency (0-100)
+minphred: 4    # minimum base quality counted in position table

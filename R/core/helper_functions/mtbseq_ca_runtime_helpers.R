@@ -12,7 +12,7 @@ groups4fastrun = function(pgroup, draft_table, sample_id_new) {
   
   # Uniting small clusters
   pgroup = unite_small_clusters(pgroup, runtime)
-  pgroup = split_big_gruops(pgroup = pgroup, runtime = runtime, 
+  pgroup = split_big_groups(pgroup = pgroup, runtime = runtime, 
                             sample_id_new = sample_id_new)
   return(pgroup)
 }
@@ -38,23 +38,25 @@ unite_small_clusters = function(pgroup, runtime) {
   return(pgroup)
 }
 
-# Computing total run time for breaking a given gruop to a given number of parts,
+# Computing total run time for breaking a given group to a given number of parts,
 # and comparing each part seperately. All the new samples must appear in each part.
 accumulate_runtime = function(runtime, nparts, n_newsamples, n_oldsamples) {
   if (n_oldsamples <=1) return(runtime(n_newsamples + n_oldsamples))
   nparts = min(nparts, n_oldsamples)
   x = rep(seq_len(nparts), length.out = n_oldsamples)
-  return(sum(runtime(table(x) + n_newsamples)))
+  n = as.integer(table(x)) + n_newsamples
+  return(sum(runtime(n)))
 }
 
 # Splitting large clusters
 # total run time for breaking the run into smaller pieces
-split_big_gruops = function(pgroup, runtime, sample_id_new) {
+split_big_groups = function(pgroup, runtime, sample_id_new) {
   groupname = unique(pgroup$group)
   for (g in groupname) {
     x = pgroup[pgroup$group %in% g,]
     n_newsamples = sum(x$id %in% sample_id_new$id)
     n_oldsamples = sum(!x$id %in% sample_id_new$id)
+    if (n_oldsamples == 0) next
     # How much time, relatively, it will take to compare all the new samples in 
     # the group to all the old samples in the group, for each number sub-groups 
     # possible. 
@@ -66,7 +68,7 @@ split_big_gruops = function(pgroup, runtime, sample_id_new) {
       # the actual split
       xid = tapply(x$id[!x$id %in% sample_id_new$id], parts, function(id)
         c(id, x$id[x$id %in% sample_id_new$id]))
-      # Giving a new gruop name to each sub group
+      # Giving a new group name to each sub group
       maxi = max(as.numeric(gsub("group_", "", pgroup$group)))
       xid = lapply(1:length(xid), function(i) 
         data.frame(id = xid[[i]], group = paste("group", maxi+i, sep = "_")))

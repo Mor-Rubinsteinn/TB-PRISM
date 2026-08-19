@@ -12,52 +12,24 @@ check_if_already_in_ca = function(metadata,
 
   # Getting the directory with previous sequencing of the current samples
   prev_dir = lapply(metadata$ID, function(id) {
-    id_pos_tab = io_find_preexist(dir = dirs["Position_Tables"],
-                                  sampleids = id,
-                                  filename_pattern = patterns$pos_tab, 
-                                  step_name = "Comparative analysis")[[1]]
-    if (length(id_pos_tab) > 0) {
-      # Dealing with broken symbolic links leading to non-existing files
-      if (sum(!file.exists(id_pos_tab))) {
-        io_file_remove(id_pos_tab[!file.exists(id_pos_tab)])
-        id_pos_tab = id_pos_tab[file.exists(id_pos_tab)]
-      }
-      if (length(id_pos_tab) > 0) {
-        id_pos_tab = normalizePath(id_pos_tab)
-        return(dirname(dirname(id_pos_tab)))
-      }
-    }
-    id_variant = io_find_preexist(dir = dirs["Called"],
-                                  sampleids = id,
-                                  filename_pattern = patterns$called_varaint, 
-                                  step_name = "Comparative analysis")[[1]]
-    if (length(id_variant) > 0) {
-      # Dealing with broken symbolic links leading to non-existing files
-      if (sum(!file.exists(id_variant))) {
-        io_file_remove(id_variant[!file.exists(id_variant)])
-        id_variant = id_variant[file.exists(id_variant)]
-      }
-      if (length(id_variant) > 0) {
-        id_variant = normalizePath(id_variant)
-        return(dirname(dirname(id_variant)))
-      }
-    }
-    id_uncovered = io_find_preexist(dir = dirs["Called"],
-                                    sampleids = id,
-                                    filename_pattern = patterns$called_uncovered, 
-                                    step_name = "Comparative analysis")[[1]]
-    if (length(id_uncovered) > 0) {
-      # Dealing with broken symbolic links leading to non-existing files
-      if (sum(!file.exists(id_uncovered))) {
-        io_file_remove(id_uncovered[!file.exists(id_uncovered)])
-        id_uncovered = id_uncovered[file.exists(id_uncovered)]
-      }
-      if (length(id_uncovered) > 0) {
-        id_uncovered = normalizePath(id_uncovered)
-        return(dirname(dirname(id_uncovered)))
-      }
-    }
-
+    pos_tab_dir = already_in_ca_helper(dir = dirs["Position_Tables"],
+                                       id = id,
+                                       filename_pattern = patterns$pos_tab, 
+                                       step_name = "Comparative analysis")
+    if (length(pos_tab_dir) > 0) return(pos_tab_dir)
+    
+    variant_dir = already_in_ca_helper(dir = dirs["Called"],
+                                       id = id,
+                                       filename_pattern = patterns$called_varaint, 
+                                       step_name = "Comparative analysis")
+    if (length(variant_dir) > 0) return(variant_dir)
+    
+    uncovered_dir = io_find_preexist(dir = dirs["Called"],
+                                     sampleids = id,
+                                     filename_pattern = patterns$called_uncovered, 
+                                     step_name = "Comparative analysis")
+    if (length(uncovered_dir) > 0) return(uncovered_dir)
+    
     return(NULL)
   })
   names(prev_dir) = metadata$ID
@@ -66,10 +38,6 @@ check_if_already_in_ca = function(metadata,
 
   msg = announce_prev_results(prev_dir)
   logger::log_info(msg, sep = "\n\n")
-  # Ignoring samples from the current directry that were already added 
-  x = names(which(sapply(prev_dir, function(x) x == getwd())))
-  sampleID = sampleID[!sampleID$ID %in% x, ]
-  prev_dir = prev_dir[!names(prev_dir) %in% x]
   return(prev_dir)
  }
 
@@ -123,7 +91,7 @@ already_in_ca_decide = function(metadata, prev_dir, already_in_ca) {
                      "ask_user" = metadata[metadata$ID %in%
                                              ask_user_already_ca(ids = metadata$ID,
                                                                  prev_dir = prev_dir), ],
-                     "quit" = stop(msg),
+                     "quit" = stop("Aborting: sample already in comparative analysis."),
                      stop("Invalid choice of policy for samples already added to comparative analysis")
   )
   return(metadata)

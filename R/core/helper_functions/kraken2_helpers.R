@@ -1,82 +1,3 @@
-# Checking if we have enough memory to copy the kraken data base to RAM and save time:
-# The '--use_mmap' option allows loading the database 
-# once for all samples. This saves time by not loading the database for each 
-# sample again and again.
-# If we have enough RAM (larger than kraken DB size), we can copy our DB 
-# into rampath and run kraken2 with --memory-mapping
-
-
-# Checking the available RAM size:
-check_avaliable_ram = function() {
-  x = system("free", intern = T)
-  x = strsplit(x, split = " +")
-  ram = x[[2]][x[[1]] == "free"]
-  ram = as.numeric(ram)
-  logger::log_info("Free ram memory: {ram}")
-  return(ram)
-}
-
-enough_memory = function(dir) {
-  x = system(paste("du", shQuote(dir)), intern = TRUE)
-  if (length(grep("^[0-9]+( |\t)", x)) == 0) dbsize = 0 else
-    dbsize = as.numeric(gsub("( |\t).*", "", x))
-  dbsize = sum(dbsize)
-  logger::log_info("Kraken database size: {dbsize}")
-  ram = check_avaliable_ram()
-  ram > dbsize * 1.02
-}
-
-# copying kraken database to RAM
-db2ram = function(kraken_database_path, rampath) {
-  nospace_msg = paste("Not enough space in ram memory for kraken database.",
-  "The databse will be loaded separately for each sample.")
-  if (enough_memory(kraken_database_path)) {
-    msg = "Copying kraken database to ram memory"
-    logger::log_info(msg)
-    x = system(paste("cp -r", kraken_database_path, rampath))
-    if (x != 0) {
-      logger::log_info("Copying failed.")
-    }
-    return(x == 0)
-  } else {
-    # cat("\n", nospace_msg, sep="")
-    cat("\n")
-    logger::log_info(msg = nospace_msg)
-    return(FALSE)
-  }
-}
-
-# Removing kraken database fro RAM
-rmdbfromram = function(kraken_database_path, rampath) {
-  if (dir.exists(file.path(rampath, basename(kraken_database_path))))
-    unlink(file.path(rampath, basename(kraken_database_path)))
-}
-
-# Runnig kraken2 on a sample
-run_kraken = function(id, r1, r2, cmd) {
-  # cmd = gsub("r1", r1, gsub("r2", r2, gsub("id", id, cmd)))
-  cmd <- cmd |> 
-    gsub("id", id) |>
-    gsub("r1", r1) |>
-    gsub("r2", r2)
-  # Run kraken
-  logger::log_info(cmd)
-  x = system(cmd)
-  if (x != 0) {
-    logger::log_error("Kraken2 run failed.")
-    if (length(grep("--memory-mapping", cmd)) >0) {
-      cmd  = sub(" --memory-mapping", "", cmd)
-      logger::log_info("Trying to run without memmory-mapping")
-      logger::log_info(cmd)
-      x = system(cmd)
-      if (x != 0) 
-        logger::log_error("Kraken2 run failed.")
-    }
-  }
-  if (x != 0)
-    stop(paste("command failed", cmd))
-  return(x ==0)
-}
 
 delete_by_read_file = function(myfile){
   if (!file.exists(myfile)) return(NULL)
@@ -87,8 +8,9 @@ delete_by_read_file = function(myfile){
 
 # Getting a one-line inforamtion with most abundant taxons for chosen taxonomic levels
 sample_summary = function(id, id_report, taxonnames, taxonsymbols, n=2) {
-   id_top_taxons = lapply(seq_len(length(taxonnames)), function(i)
-    get_top_taxon(taxonnames[i], taxonsymbols[i], id_report, n=2))
+  id_top_taxons = lapply(seq_len(length(taxonnames)), function(i)
+    get_top_taxon(report = id_report, taxonname = taxonnames[i],
+                  taxonsymbol = taxonsymbols[i], n = 2))
   id_top_taxons = do.call("cbind", id_top_taxons)
   return(id_top_taxons)
 }

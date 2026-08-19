@@ -6,6 +6,10 @@ io_copy = function(old_name, new_name) {
   }
   if (dir.exists(old_name)) {
     io_create_dirs(new_name)
+    for (f in list.files(old_name))
+      io_copy(old_name = file.path(old_name,f), 
+              new_name = file.path(new_name,f))
+    
   }
   x = file.copy(from = old_name, 
             to = new_name, 

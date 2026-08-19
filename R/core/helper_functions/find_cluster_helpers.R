@@ -27,12 +27,15 @@ matrix2cluster = function(mat, cutoff=0) {
 # Getting a list of sample IDs and a data.frame of groups. keeping only one
 # sample from each group .
 remove_redundancy = function(ids, group) {
+  if (class(ids) == "data.frame" & "id" %in% names(ids)) {
+    id = remove_redundancy(ids$id, group = group)
+    return(ids[ids$id %in% id,])  
+  }
   if (sum(ids %in% group$id) <= 1) return(ids)
   group = group[group$id %in% ids,]
   group = group[sample(nrow(group)), ]
-  rem = lapply(unique(group$group), function(groupname)
-    group$id[group$group==groupname][-1])
-  ids = setdiff(ids, unlist(rem))
+  remove_id = tapply(group$id, group$group, function(x) x[-1])
+  ids = setdiff(ids, unlist(remove_id))
   return(ids)
 }
 
@@ -43,7 +46,8 @@ pgroup_2_matrices =  function(pgroup,
                               ref,
                               window = 0,
                               output_steps = NULL,
-                              n_cores = 1) {
+                              n_cores = 1, 
+                              project_dir) {
 
   # Creating a three letter stamp, to distinguish the files created in this
   # specific run
@@ -53,13 +57,16 @@ pgroup_2_matrices =  function(pgroup,
   groupnames = unique(pgroup$group)
   matlist = lapply(groupnames, function(g) {
     id = pgroup$id[pgroup$group == g]
+    logger::log_info("Comparing samples ", paste(id, collapse = ", "))
+    
     get_dist_matrix(sample_id = sample_id[sample_id$id %in% id, ],
                     ref = ref,
                     draftdir = draftdir,
                     project_name = gsub("group", stamp, g),
                     window = window,
                     output_steps = output_steps,
-                    n_cores = n_cores)
+                    n_cores = n_cores, 
+                    project_dir = project_dir)
   })
   names(matlist) = groupnames
   if (all(sapply(groupnames, function(g)
@@ -81,10 +88,10 @@ sampleid_in_draftdir = function(sample_id,
   input_steps$file_pattern <- input_steps$file_pattern |>
     stringr::str_replace("<sampleid>", ".*") |>
     stringr::str_replace("<lib>", ".*")
-  idlib = paste(sample_id$id, sample_id$lib, sep = "_")
 
   for (i in seq_len(nrow(input_steps))) {
     d  = file.path(draftdir, input_steps$dir[i])
+    idlib = paste(sample_id$id, sample_id$lib, sep = "_")
     file_list = io_find_preexist(dir = d,
                                  sampleids = idlib,
                                  filename_pattern = input_steps$file_pattern[i], 
@@ -94,10 +101,10 @@ sampleid_in_draftdir = function(sample_id,
       log_abort(step_name = "Find clusters", 
                 msg = paste("Unexpected value when looking for files in", d))
     if (sum(sapply(file_list, length) ==0) >1) {
-      missing = idlib[sapply(file_list, length) ==0]
+      missing_ids = idlib[sapply(file_list, length) ==0]
       logger::log_warn(paste(c(
         paste0("These samples do not have all the needed files in ", d, ":"),
-        missing), collapse = "\n"))
+        missing_ids), collapse = "\n"))
     }
     sample_id  = sample_id[sapply(file_list, length) == 1, ]
   }
@@ -112,11 +119,11 @@ get_dist_matrix = function(sample_id,
                            project_name="temp",
                            window=0,
                            output_steps = NULL,
-                           n_cores = 1) {
-  logger::log_info"\ncompare", nrow(sample_id), "samples\n", "")
+                           n_cores = 1, 
+                           project_dir) {
+  logger::log_info("\ncompare ", nrow(sample_id), " samples\n", "")
 
-  old_wd = getwd()
-  on.exit(setwd(old_wd))
+  on.exit(setwd(project_dir))
   setwd(draftdir)
 
   # Running comparative analysis
@@ -126,7 +133,8 @@ get_dist_matrix = function(sample_id,
                                         project_name=project_name,
                                         window=window,
                                         output_steps = output_steps,
-                                        n_cores = n_cores
+                                        n_cores = n_cores, 
+                                        project_dir
   )
   # Getting the pairwise distance matrix found from the comparative analysis
   p = paste0(project_name, "_joint_cf4_cr4_fr75_ph4_samples", nrow(sample_id),
@@ -137,16 +145,15 @@ get_dist_matrix = function(sample_id,
     distmat = io_read_distmatrix(distmatfile)
     if (setequal(colnames(distmat), sample_id$id))
       return(distmat) else {
-        logger::log_info"\nrownames of", distmatfile, "do not match the samples in the potential group\n")
-        logger::log_info"\nsaving environment to ", getwd(), "/tmp.RData\n", sep="")
-        save(list =ls(), file = "tmp.RData")
-        quit("no")
+        save(list =ls(), file = file.path(project_dir, "tmp.RData"))
+        stop("\nrownames of ", distmatfile, 
+             " do not match the samples in the potential group.",
+             "\nsaving environment to ", project_dir, "/tmp.RData\n", sep="")
       }
   } else {
-    logger::log_info"\nCould not find matrix file by the name ", p, " in ", draftdir, "/Groups .", sep = "" )
-    logger::log_info"\nsaving environment to ", getwd(), "/tmp.RData\n", sep="")
     save(list =ls(), file = "tmp.RData")
-    log_finish_step(step_name = "Find clusters")
+    stop("\nCould not find matrix file by the name ", p, " in ", draftdir, 
+         "/Groups .\nsaving environment to ",project_dir, "/tmp.RData\n", sep = "" )
   }
 }
 
@@ -157,9 +164,9 @@ run_comparative_analysis = function(sample_id,
                                     window=0,
                                     output_steps = NULL,
                                     maxdist = NULL,
-                                    n_cores = 1) {
-  old_wd = getwd()
-  on.exit(setwd(old_wd))
+                                    n_cores = 1, 
+                                    project_dir) {
+  on.exit(setwd(project_dir))
   setwd(draftdir)
 
   sampleidfile = paste(project_name, "_sampleid", sep="")
@@ -174,12 +181,14 @@ run_comparative_analysis = function(sample_id,
       stringr::str_replace("<nsamples>", as.character(nrow(sample_id)))
     x = lapply(seq_len(nrow(output_steps)), function(i) {
       io_list_input_files(output_steps$dir[i],
-                          patterns = output_steps$file_pattern[i])
+                          patterns = output_steps$file_pattern[i], 
+                          step_name = "Find clusters")
     })
     # Keeping files in "Groups" directory, as they are not heavy and may be usefull
     # in the future
+    x = unlist(x)
     x = x[basename(dirname(x)) != "Groups"]
-    io_file_remove(unlist(x))
+    io_file_remove(x)
   }
 
   # Running MTBseq comparative analysis:
@@ -202,8 +211,9 @@ run_comparative_analysis = function(sample_id,
 # belongs to will be merged to one big cluster.
 merge_groups = function(pgroups = list()) {
   empty_group = data.frame(id=character(), group = character(), stringsAsFactors = F)
+  if (length(pgroups) == 0) return(empty_group)
   pgroups = pgroups[sapply(pgroups, function(x)
-    length(x) >=2 && nrow(x >0))]
+    length(x) >=2 && nrow(x) >0)]
   if (length(pgroups) == 0)
     return(empty_group)
 
@@ -263,3 +273,65 @@ group_only_new = function(group, sample_id_new) {
   group = group[group$group %in% names(which(sample_id_new_group)), ]
   return(group)
 }
+
+
+# Splitting a single group into sub-groups of samples with identical unambigious, covered, 
+# loci which are not indels
+filter_by_good_loci = function(pgroup, badpos) {
+  # Samples are only considered interchangeable if they match on BOTH the
+  # ambiguous-loci set and the uncovered-loci set, since MTBseq treats zero
+  # coverage and low-confidence-but-covered positions differently (zero
+  # coverage always excludes a position from the whole batch's phylo table,
+  # while an ambiguous covered position only dilutes the --unambig percentage).
+  ids_bad_loci = paste(badpos$ambig_pos, badpos$unc_pos, sep = "|")
+  names(ids_bad_loci) = badpos$id
+  
+  # Adding fake bad loci to samples witn no information, such that they won't match any other samples
+  missing_ids = setdiff(pgroup$id, badpos$id)
+  x = lapply(seq_len(length(missing_ids)), function(i) -i)
+  x = as.character(x)
+  names(x) = missing_ids
+  ids_bad_loci = c(ids_bad_loci, x)
+  
+  splitgroups = tapply(pgroup$id, pgroup$group, function(ids){
+    idslist = split_group_by_bad_loci(ids_bad_loci[ids])
+    lapply(idslist, function(x) pgroup[pgroup$id %in% x,])
+  })
+  # splitgroups = unlist(splitgroups, recursive = F)
+  splitgroups[sapply(splitgroups, class) == "list"] = 
+    lapply(splitgroups[sapply(splitgroups, class) == "list"] , merge_groups)
+  splitgroups = merge_groups(splitgroups)
+  return(splitgroups)
+}
+
+# Splitting groups into sub-groups of samples with identical unambigious, covered, 
+# loci which are not indels
+groups_by_good_loci = function(groups, badpos) {
+  groups = groups[sapply(groups, class) == "data.frame"]
+  groups = groups[sapply(groups, nrow) >1]
+  splitgroups = lapply(groups, function(pgroup) {
+    filter_by_good_loci(pgroup, badpos) 
+  })
+  splitgroups = merge_groups(splitgroups)
+  return(splitgroups)
+}
+
+# Getting a list of missing IDs, the list of new IDs to which we want to 
+# find clusters, the old potential groups which contain both groups of IDs, 
+# and the new potential groups where the missing IDs were not compared.
+# Returning a potential groups data.frame based on the new groups, 
+# but with the missing IDs added to the potential groups with the new IDs
+# to which they were supposed to be compared.
+add_missing_ids = function(missing_ids, new_ids, old_pgroup, new_pgroup) {
+  if (length(missing_ids) > 0) {
+    for (g in unique(old_pgroup$group[old_pgroup$id %in% missing_ids])) {
+      a = missing_ids[old_pgroup$group[old_pgroup$id %in% missing_ids] == g]
+      b = old_pgroup$id[old_pgroup$id %in% new_ids & old_pgroup$group == g]
+      new_g = unique(new_pgroup$group[new_pgroup$id %in% b])
+      x = data.frame(id = rep(a, length(new_g)), group = rep(new_g, each = length(a)))
+      new_pgroup = rbind(new_pgroup, x)
+    }
+  }
+  return(new_pgroup)
+}
+

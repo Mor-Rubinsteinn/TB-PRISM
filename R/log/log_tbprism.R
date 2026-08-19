@@ -20,16 +20,6 @@ rotate_log <- function(logfile, max_size_mb = 0.1, backups = 5) {
   }
 }
 
-
-session_info = function() {
-  si = capture.output(sessionInfo())
-  si = gsub("^ +", "", si)
-  si = gsub("^\\[[0-9]+\\]", "", si)
-  si = gsub("^ *", "", si)
-  si = gsub(" +$", "", si)
-  return(si)
-}
-
 log_run_header <- function(title, version = NULL) {
   sep = strrep("=", 70)
   logger::log_info(sep)
@@ -43,7 +33,6 @@ log_run_header <- function(title, version = NULL) {
 init_logging <- function(logfile = NULL, level = "TRACE") {
   
   options(error = function() {
-    logger::log_error("Unhandled error occurred")
     logger::log_error(geterrmessage())
     quit(status = 1)
   })
@@ -58,7 +47,7 @@ init_logging <- function(logfile = NULL, level = "TRACE") {
   logger::log_threshold(level)
   
   # Add timestamp + level + message format
-  logger::log_layout(layout_glue_generator(
+  logger::log_layout(logger::layout_glue_generator(
     format = "[{format(time, '%Y-%m-%d %H:%M:%S')}] {toupper(level)}: {msg}"
   ))
   
@@ -86,16 +75,14 @@ run_step <- function(step_name, expr) {
 }
 
 log_user_no_choice = function(step_name = "") {
-  logger::log_error("User made no valid chioce.")
-  logger::log_info(paste("---- Abort", step_name, "----\n \n "))
   stop("Error: Nothing chosen\n")
 }
 
 log_abort = function(step_name = "", msg="", error = T) {
-  cat("\n\n", msg, "\n\n", sep="")
+  # cat("\n\n", msg, "\n\n", sep="")
   if (error) logger::log_error(msg) else logger::log_info(msg)
   logger::log_info(paste("--Abort", step_name, "---\n \n "))
-  quit("no", runLast = FALSE)
+  stop(msg)
 }
 
 # Adding a title with pipeline name and version:
@@ -105,47 +92,6 @@ log_title = function(logtitle=piplinetitle) {
   logger::log_info(sep)
   logger::log_info(logtitle)
   logger::log_info(sep)
-}
-
-# Check if the log file contains a title for the pipeline. 
-# Adding if not
-check_title = function(logfile, logtitle=piplinetitle) {
-  if (!file.exists(logfile)) {
-    log_title(logtitle)
-    return(NULL)
-  } 
-  x = readLines(logfile)
-  i = grep(logtitle, x)
-  if (length(i) ==0) {
-    log_title(logtitle)
-    return(NULL)
-  }
-  i = i[length(i)]
-  if (i == length(x)) {
-    log_title(logtitle)
-    return(NULL)
-  }
-}
-
-log_start_step = function(step_name, script_name) {
-  logfile = init_logging()
-  # check_title(logfile)
-  log_title(piplinetitle)
-  logger::log_info("\n\n")
-
-  logger::log_info(paste0("-----", step_name, "-----"))
-  logger::log_info(paste("Script name:", script_name))
-  logger::log_info("")
-  
-  # R session info
-  logger::log_info("--- Session Info ---")
-  si = session_info()
-  si[length(si)] = paste0(si[length(si)], "\n")
-  for (x in si) {
-    logger::log_info(x)
-    logger::log_info("----------------")
-    logger::log_info("")
-  }
 }
 
 lower_first_letter = function(mystring) {

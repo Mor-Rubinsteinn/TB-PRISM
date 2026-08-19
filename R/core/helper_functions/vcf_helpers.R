@@ -2,11 +2,6 @@
 # These helper functions are used for parsing the "info" part of a vcf file
 ####################################
 
-empty_region_table = data.frame(GeneID = character(),
-                                GeneName = character(),
-                                From = numeric(),
-                                To = numeric())
-
 # parsing the information part of a vcf.
 # updating a catalog of mutations, we want to ignore mutations that are
 # already in the catalog).
@@ -177,20 +172,6 @@ split_consecutives = function(vcfinfo,
   return(vcfinfo)
 }
 
-# Getting a sequence of a gene, the position in the gene, the reference and the
-# alternative allele, and returning the sequence of the gene with the alternative allele.
-mutate_gene = function(geneseq, pos, ref, alt) {
-  if (pos == 1) seq1 = character() else
-    seq1 = as.character(geneseq[seq_len(pos-1)])
-  x = pos + nchar(ref) -1
-  if (x > length(geneseq))
-    stop("reference allele stretches beyond gene length")
-  if (x == length(geneseq)) seq2 = "" else
-    seq2 = as.character(geneseq[(x+1):length(geneseq)])
-  mutgeneseq = paste(seq1, alt, seq2, sep = "")
-  return(Biostrings::DNAString(mutgeneseq))
-}
-
 find_start_loss = function(HGVS.c) {
   ind = grep("^c.3G>[ACT]$", HGVS.c)
   ind = union(ind, grep("^c.2T>[ACG]$", HGVS.c))
@@ -219,7 +200,7 @@ add_freq_cov = function(vcfinfo) {
 # the frequency and coverage are legit
 check_cov_freq = function(vcfinfo) {
   pos = lapply(seq_len(nrow(vcfinfo)), function(i)
-    vcfinfo$POS[i] + 0:nchar(vcfinfo$REF[i]))
+    vcfinfo$POS[i] + 0:(nchar(vcfinfo$REF[i])-1))
   for (i in seq_len(nrow(vcfinfo))) {
     j = which(sapply(pos, function(x) any(x %in% pos[[i]])))
     if (!all(vcfinfo$COV[i] == vcfinfo$COV[j]))

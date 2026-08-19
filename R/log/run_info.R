@@ -1,6 +1,7 @@
 run_info = function(pipeline_dir, 
                     session = FALSE, 
                     runtime = FALSE) {
+  
   info = paste(basename(pipeline_dir), git_tag(pipeline_dir))
   info = c(info, git_version(pipeline_dir))
   if (runtime) 

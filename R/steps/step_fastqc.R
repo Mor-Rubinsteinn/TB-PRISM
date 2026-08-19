@@ -10,22 +10,24 @@
 #'
 #' @return Invisibly returns the path to the FastQC output directory.
 #' @export
-step_fastqc <- function(config) {
-  # step_name = "Step: Fastqc quality control"
-  # logger::log_info(step_name)
+step_fastqc <- function(config, project_dir) {
+  
+  step_name = "Step: Fastqc quality control"
 
   # 1. Validate inputs
   input_files <- io_list_input_files(
-    config$dirs$this_project$fastqfiles_dir,
-    patterns = config$filename_patterns$fastq_patterns)
+    file.path(project_dir,
+              config$dirs$this_project$fastqfiles_dir),
+    patterns = config$filename_patterns$fastq_patterns, 
+    step_name = step_name)
 
   # 2. Create results directory
-  fastqc_dir = file.path(config$dirs$this_project$project_dir,
+  fastqc_dir = file.path(project_dir,
                          config$dirs$this_project$fastqc_dir)
   io_create_dirs(fastqc_dir, NULL)
 
   # 3. Read metadata
-  metadatafile = file.path(config$dirs$this_project$project_dir,
+  metadatafile = file.path(project_dir,
                            config$filenames$metadata)
   metadata = read.delim(metadatafile, stringsAsFactors = F, check.names = F)
 
@@ -53,18 +55,20 @@ step_fastqc <- function(config) {
 
     # 6. run fastqc on unprocessed samples only
     input_files1 = input_files[grep(paste(metadata1$ID, collapse = "|"), input_files)]
-    io_run_fastqc(input_files1, fastqc_dir, n_cores)
+    io_run_fastqc(input_files1, fastqc_dir, n_cores, step_name=step_name)
 
   }
 
 
-  # 5. run multiqc
+  # 7. run multiqc
 
   # Checking if we already ran multiqc
   multiqc_dir = io_list_input_files(fastqc_dir,
-                                    patterns = config$filename_patterns$multiqc_dir)
+                                    patterns = config$filename_patterns$multiqc_dir,
+                                    step_name = step_name)
   statfile = lapply(multiqc_dir, io_list_input_files,
-                    patterns = config$filenames$multiqc_stat)
+                    patterns = config$filenames$multiqc_stat,
+                    step_name = step_name)
   statfile = unlist(statfile)
   if (length(statfile) > 0)
     statfile = statfile[file.exists(statfile)]
@@ -85,7 +89,8 @@ step_fastqc <- function(config) {
         new_multiqc_file <- new_multiqc_dir |>
           stringr::str_replace("_data$", "_report.html")
         old_multiqc_file <- old_multiqc_dir |>
-          stringr::str_replace("_data$", "_report.html")
+          stringr::str_replace("_data_", "_report_") |>
+          stringr::str_c(".html")
         io_copy(old_multiqc_file, new_multiqc_file)
       }
       logger::log_info("\n")
