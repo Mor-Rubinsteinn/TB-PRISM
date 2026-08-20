@@ -1,5 +1,5 @@
-# Getting a sample information of sample ids,
-# list of directories in comparative analysis, and file patterns.
+# Getting a sample information of sample ids, a list of directories 
+# in comparative analysis directory, and file patterns.
 # for each sample in metadata, check if it already has files matching the file
 # patterns in the given directories. If so, returning the original directory from
 # of this file (Usually the file in the comparative analysis is a symbolic link
@@ -12,32 +12,47 @@ check_if_already_in_ca = function(metadata,
 
   # Getting the directory with previous sequencing of the current samples
   prev_dir = lapply(metadata$ID, function(id) {
-    pos_tab_dir = already_in_ca_helper(dir = dirs["Position_Tables"],
-                                       id = id,
-                                       filename_pattern = patterns$pos_tab, 
-                                       step_name = "Comparative analysis")
-    if (length(pos_tab_dir) > 0) return(pos_tab_dir)
+    pos_tab_preexist = io_find_preexist(dir = dirs["Position_Tables"],
+                                        sampleids = id,
+                                        filename_pattern = patterns$pos_tab, 
+                                        step_name =  "Comparative analysis")[[1]]
+    if (length(pos_tab_preexist) > 0) {
+      pos_tab_preexist = normalizePath(pos_tab_preexist)
+      pos_tab_dir = dirname(dirname(pos_tab_preexist))
+      return(pos_tab_dir)
+    }
+     
+    variant_preexist = io_find_preexist(dir = dirs["Called"],
+                                        sampleids = id,
+                                        filename_pattern = patterns$called_varaint, 
+                                        step_name =  "Comparative analysis")[[1]]
+    if (length(variant_preexist) > 0) {
+      variant_preexist = normalizePath(variant_preexist)
+      variant_dir = dirname(dirname(variant_preexist))
+      return(variant_dir)
+    }
     
-    variant_dir = already_in_ca_helper(dir = dirs["Called"],
-                                       id = id,
-                                       filename_pattern = patterns$called_varaint, 
-                                       step_name = "Comparative analysis")
-    if (length(variant_dir) > 0) return(variant_dir)
-    
-    uncovered_dir = io_find_preexist(dir = dirs["Called"],
-                                     sampleids = id,
-                                     filename_pattern = patterns$called_uncovered, 
-                                     step_name = "Comparative analysis")
-    if (length(uncovered_dir) > 0) return(uncovered_dir)
-    
-    return(NULL)
+    uncovered_preexist = io_find_preexist(dir = dirs["Called"],
+                                        sampleids = id,
+                                        filename_pattern = patterns$called_uncovered,
+                                        step_name =  "Comparative analysis")[[1]]
+    if (length(uncovered_preexist) > 0) {
+      uncovered_preexist = normalizePath(uncovered_preexist)
+      uncovered_dir = dirname(dirname(uncovered_preexist))
+      return(uncovered_dir)
+    }
+
+     return(NULL)
   })
   names(prev_dir) = metadata$ID
   prev_dir = prev_dir[sapply(prev_dir, length)>0]
-  if (length(prev_dir) == 0) return(prev_dir)
 
-  msg = announce_prev_results(prev_dir)
-  logger::log_info(msg, sep = "\n\n")
+  if (length(prev_dir) > 0)  {
+    msg = announce_prev_results(prev_dir)
+    logger::log_info(msg, sep = "\n\n")
+    
+  }
+
   return(prev_dir)
  }
 

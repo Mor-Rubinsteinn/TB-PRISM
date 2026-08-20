@@ -29,7 +29,7 @@ check_percent = function(level, kraken_summary, cutoff) {
   percentage = kraken_summary[paste("1st", level, "percentage of fragments")]
   good = as.vector(percentage >= cutoff[[1]])
   failed = rep("", length(good))
-  failed[!good] = paste(names(cutoff), "<", cutoff[[1]], "percentage.") 
+  failed[!good] = paste(names(cutoff), "lower than", cutoff[[1]], "percentage.") 
   return(list(good = good, failed = failed))
 }
 

@@ -118,7 +118,7 @@ run_pipeline <- function(input_files_list = "input_files.txt",
 #' @export
 load_config <- function(pipeline_dir = system.file(package = "tbprism")) {
   configdir = file.path(pipeline_dir, "dependencies")
-  configfiles = list.files(configdir, pattern = "\\.yml$", full.names = TRUE)
+  configfiles = list.files(configdir, pattern = "\\.ya?ml$", full.names = TRUE)
   if (length(configfiles) == 0)
     stop("No YAML config files found in ", configdir)
   config = lapply(configfiles, yaml::read_yaml)

@@ -6,12 +6,15 @@ io_run_trimmomatic <- function(input_files,
                                n_cores=NULL, 
                                step_name = "Trimmomatic quality trimming") {
   
+  sample_info$R1_raw_file = normalizePath(sample_info$R1_raw_file)
+  sample_info$R2_raw_file = normalizePath(sample_info$R2_raw_file)
+  input_files = normalizePath(input_files)
   sample_info = sample_info[sample_info$R1_raw_file %in% input_files &
                               sample_info$R2_raw_file %in% input_files,]
   input_files = input_files[input_files %in% sample_info$R1_raw_file |
                               input_files %in% sample_info$R2_original_path]
   
-  if (nrow(sample_info) ==0 | length(input_files == 0))
+  if (nrow(sample_info) ==0 | length(input_files) == 0)
     return(invisible(NULL))
   
   # Trimming step parameters, shared across all samples (SLIDINGWINDOW is
