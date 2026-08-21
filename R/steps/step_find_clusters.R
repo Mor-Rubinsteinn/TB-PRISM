@@ -30,7 +30,7 @@ step_find_clusters = function(config,
   cluster_file = file.path(project_dir,
                            config$dirs$this_project$Clusters,
                            config$filenames$cluster_file) 
-  cluster_file = normalizePath(cluster_file)
+  cluster_file = suppressWarnings(normalizePath(cluster_file))
   if (file.exists(cluster_file)) {
     logger::log_info("Clusters were already searched for.\n\n")
     return(invisible())
@@ -49,7 +49,7 @@ step_find_clusters = function(config,
     mtbseq_steps$dir[nchar(mtbseq_steps$comperative_analysis) >0]
   for (d in draft_table$dir) {
     io_create_dirs(mother_dir = d, subdirs =  ca_mtbseq_dirs)
-    }
+  }
   
   # 1. Getting the newly sequenced sample IDs and checking if any of them are 
   # identical

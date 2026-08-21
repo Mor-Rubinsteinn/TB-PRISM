@@ -119,7 +119,7 @@ step_MTBseq <- function(config,
       mtbseq_dir,
       ids = paste(metadata$ID, metadata$LibNumber, sep = "_"),
       mtbseq_steps = x[x$TBstep != "TBfull", ])
-    if (TBstep == "TBlist") {
+    if (length(TBstep) > 0 && TBstep == "TBlist") {
       TBstep = TBstep_by_mtbseq_preexist(
         mtbseq_dir,
         ids = paste(metadata$ID, metadata$LibNumber, sep = "_"),

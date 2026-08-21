@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/core/helper_functions/multiqc_stat_helper.R
+/data/home/mor/TB-PRISM/R/core/mtbseq/multiqc_stat_helper.R

@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/core/helper_functions/resistance_helpers.R
+/data/home/mor/TB-PRISM/R/core/resistance/resistance_helpers.R

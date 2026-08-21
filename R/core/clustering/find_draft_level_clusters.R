@@ -87,6 +87,7 @@ find_draft_level_clusters = function(pgroup,
                               draftdir = draft_table$dir, 
                               ref = draft_table$reference_name, 
                               window = draft_table$window, 
+                              maxdist = draft_table$maxdist,
                               output_steps = mtbseq_steps[mtbseq_steps$comperative_analysis == "output",], 
                               n_cores = n_cores, 
                               project_dir)

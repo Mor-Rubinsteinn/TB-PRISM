@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/core/update_all_kraken.R
+/data/home/mor/TB-PRISM/R/core/read_taxonomy/update_all_kraken.R

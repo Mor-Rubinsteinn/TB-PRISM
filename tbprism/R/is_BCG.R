@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/core/is_BCG.R
+/data/home/mor/TB-PRISM/R/core/reports/is_BCG.R

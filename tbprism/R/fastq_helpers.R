@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/core/helper_functions/fastq_helpers.R
+/data/home/mor/TB-PRISM/R/core/new_fastq_files/fastq_helpers.R

@@ -45,6 +45,7 @@ pgroup_2_matrices =  function(pgroup,
                               draftdir,
                               ref,
                               window = 0,
+                              maxdist = 12,
                               output_steps = NULL,
                               n_cores = 1, 
                               project_dir) {
@@ -64,8 +65,9 @@ pgroup_2_matrices =  function(pgroup,
                     draftdir = draftdir,
                     project_name = gsub("group", stamp, g),
                     window = window,
+                    maxdist = maxdist,
                     output_steps = output_steps,
-                    n_cores = n_cores, 
+                    n_cores = n_cores,
                     project_dir = project_dir)
   })
   names(matlist) = groupnames
@@ -118,6 +120,7 @@ get_dist_matrix = function(sample_id,
                            ref = NULL,
                            project_name="temp",
                            window=0,
+                           maxdist = 12,
                            output_steps = NULL,
                            n_cores = 1, 
                            project_dir) {
@@ -132,6 +135,7 @@ get_dist_matrix = function(sample_id,
                                         ref = ref,
                                         project_name=project_name,
                                         window=window,
+                                        maxdist = maxdist,
                                         output_steps = output_steps,
                                         n_cores = n_cores, 
                                         project_dir
@@ -163,7 +167,7 @@ run_comparative_analysis = function(sample_id,
                                     project_name="temp",
                                     window=0,
                                     output_steps = NULL,
-                                    maxdist = NULL,
+                                    maxdist = 12,
                                     n_cores = 1, 
                                     project_dir) {
   on.exit(setwd(project_dir))

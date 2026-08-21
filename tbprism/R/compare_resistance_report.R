@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/core/compare_resistance_report.R
+/data/home/mor/TB-PRISM/R/core/resistance/compare_resistance_report.R

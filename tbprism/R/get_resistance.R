@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/core/get_resistance.R
+/data/home/mor/TB-PRISM/R/core/resistance/get_resistance.R

@@ -56,7 +56,7 @@ step_delete_temp_dirs <- function(config,
                 config$parameters$cutoffs$mtbseq$kraken)
     
     if (sum(!x$good)) {
-      if (config$keep_NTM_trimmed == "ask_user") {
+      if (config$parameters$keep_NTM_trimmed  == "ask_user") {
         msg1 = "The following samples are NTMs."
         msg2 = "Do you want to keep their trimmed files:"
         msg3 = paste(metadata$ID[x$good], collapse ="\n")
@@ -67,7 +67,7 @@ step_delete_temp_dirs <- function(config,
                     msg = paste(msg1, msg3, "User chose to quit.", sep = "\n"))
         } else keep_NTM_trimmed = x == "Yes"
       } else 
-        keep_NTM_trimmed = config$keep_NTM_trimmed == "TRUE"
+        keep_NTM_trimmed = config$parameters$keep_NTM_trimmed  == "TRUE"
       
       if (keep_NTM_trimmed) {
         msg = "The Trimmed files of the following samples will be permanently deleted:"
