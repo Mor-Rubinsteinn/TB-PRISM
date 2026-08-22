@@ -4,7 +4,7 @@
 \alias{step_write_reports}
 \title{Write per-sample summary reports}
 \usage{
-step_write_reports(config, pipeline_dir)
+step_write_reports(config, pipeline_dir, project_dir)
 }
 \arguments{
 \item{config}{Named list of pipeline configuration loaded from the YAML

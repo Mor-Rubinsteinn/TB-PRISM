@@ -18,6 +18,7 @@ all:
   resmut_dir: "resistance_catalog"
   resistance: "Resistance"
   kraken_summary: "Taxa_summary_all"
+  sample_directory: "Sample_directory"
   comperative_analysis:
     topdir: "Comparative_analysis"
     draftdirs:

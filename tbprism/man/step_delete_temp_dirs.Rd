@@ -6,12 +6,18 @@
 \usage{
 step_delete_temp_dirs(
   config,
-  temp_dirs = c("snakemake_logs", "Mpileup", "Bam", "Trimmed", "GATK_Bam")
+  temp_dirs = c("snakemake_logs", "Mpileup", "Bam", "Trimmed", "GATK_Bam"),
+  project_dir
 )
 }
 \arguments{
 \item{config}{Named list of pipeline configuration loaded from the YAML
-files in \verb{inst/dependencies/} (see \code{\link[=load_config]{load_config()}}).}
+files in \verb{inst/dependencies/} (see \code{\link[=load_config]{load_config()}}). The confirmation
+prompt below is skipped when \code{config$parameters$delete_temp_dirs_policy}
+is \code{"auto_confirm"}, and deletion is skipped entirely when it is
+\code{"skip"}; any other value (including unset) falls back to the
+interactive prompt, which is why this step is a no-op when run
+unattended unless the policy is set explicitly.}
 
 \item{temp_dirs}{Character vector of directory names (relative to the
 project directory) to delete. Defaults to \code{c("snakemake_logs", "Mpileup", "Bam", "Trimmed", "GATK_Bam")}.}

@@ -18,3 +18,11 @@ Reads all YAML files from the \verb{dependencies/} directory of the pipeline
 installation and returns them as a single named list, where each element
 corresponds to one YAML file (named without the \code{.yml} extension).
 }
+\details{
+Two machine-specific paths tracked in the YAML config can be overridden
+with environment variables, so a fresh install doesn't require editing
+tracked files: \code{TB_PRISM_MASTER_DIR} overrides \code{dirs.yml}'s \code{master_dir},
+and \code{TB_PRISM_KRAKEN_DB} overrides \code{parameters.yml}'s \code{kraken_db_path}.
+This mirrors how \code{\link[=run_pipeline]{run_pipeline()}}'s \code{pipeline_dir} argument is itself
+overridable via \code{TB_PRISM_DIR}.
+}

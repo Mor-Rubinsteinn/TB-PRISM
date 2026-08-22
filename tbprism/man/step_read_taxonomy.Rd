@@ -4,7 +4,7 @@
 \alias{step_read_taxonomy}
 \title{Classify reads taxonomically with Kraken2}
 \usage{
-step_read_taxonomy(config)
+step_read_taxonomy(config, project_dir)
 }
 \arguments{
 \item{config}{Named list of pipeline configuration loaded from the YAML

@@ -4,7 +4,7 @@
 \alias{step_new_seqrun}
 \title{Import and register a new sequencing run}
 \usage{
-step_new_seqrun(input_files, config)
+step_new_seqrun(input_files, config, project_dir)
 }
 \arguments{
 \item{input_files}{Character vector of paths to the raw FASTQ files for

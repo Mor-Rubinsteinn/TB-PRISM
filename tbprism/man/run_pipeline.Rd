@@ -2,33 +2,56 @@
 % Please edit documentation in pipeline/tbprism.R
 \name{run_pipeline}
 \alias{run_pipeline}
-\title{Run the full TB-PRISM pipeline}
+\title{Run the TB-PRISM pipeline, or a chosen subset of its steps}
 \usage{
 run_pipeline(
-  input_files,
+  input_files_list = "input_files.txt",
+  project_dir = NULL,
   pipeline_dir = Sys.getenv("TB_PRISM_DIR", unset = system.file(package = "tbprism")),
-  run_ca = FALSE
+  steps = default_steps(),
+  sample_ids_file = NULL,
+  output_dir = NULL,
+  sample_ids = NULL
 )
 }
 \arguments{
-\item{input_files}{Character vector of paths to raw FASTQ files for this
-run. Can also be the path to a text file (one path per line) containing
-the FASTQ paths.}
+\item{project_dir}{Path to this sequencing run's project directory.
+Required if \code{steps} includes any of \code{\link[=default_steps]{default_steps()}}; not used by the
+optional steps in \code{\link[=optional_steps]{optional_steps()}}.}
 
 \item{pipeline_dir}{Path to the root of the tbprism installation. Defaults
 to the \code{TB_PRISM_DIR} environment variable, falling back to
 \code{\link[=system.file]{system.file()}} within the installed package.}
 
-\item{run_ca}{Logical passed to \code{\link[=step_MTBseq]{step_MTBseq()}}. Set \code{FALSE} to skip
-MTBseq comparative analysis (useful when adding samples incrementally).}
+\item{steps}{Character vector of step and/or group names to run.
+Defaults to \code{\link[=default_steps]{default_steps()}} (the standard sequence).}
+
+\item{sample_ids_file, output_dir}{Passed through to the \code{build_mst} step
+(see \code{\link[=step_build_mst]{step_build_mst()}}); required if \code{steps} includes it.}
+
+\item{sample_ids}{Passed through to the \code{remove_sample} step (see
+\code{\link[=step_remove_sample]{step_remove_sample()}}); required if \code{steps} includes it.}
+
+\item{input_files}{Character vector of paths to raw FASTQ files for this
+run. Can also be the path to a text file (one path per line) containing
+the FASTQ paths. Only used by the \code{new_seqrun} step.}
 }
 \value{
 Invisibly returns \code{NULL}.
 }
 \description{
-Executes all pipeline steps in order for a single sequencing run: file
-import, FastQC, quality trimming, Kraken2 taxonomy, MTBseq mapping and
-variant calling, resistance prediction, comparative analysis, cluster
-detection, and report writing. Each step is idempotent — already-completed
-work is detected and skipped.
+By default, executes the standard pipeline steps in order for a single
+sequencing run: file import, FastQC, quality trimming, Kraken2 taxonomy,
+MTBseq mapping and variant calling, resistance prediction, comparative
+analysis, cluster detection, and report writing. Each step is idempotent
+— already-completed work is detected and skipped.
+}
+\details{
+Which steps actually run is controlled by \code{steps}: pass one step name to
+run just that step, several to run exactly those, or a group name from
+\code{\link[=step_groups]{step_groups()}} to run everything in that group - group names and step
+names can be mixed freely. Steps always run in their fixed pipeline
+order regardless of how you list them, since several depend on earlier
+ones having already run. See \code{\link[=default_steps]{default_steps()}} for the standard
+sequence and \code{\link[=optional_steps]{optional_steps()}} for steps not included in it by default.
 }

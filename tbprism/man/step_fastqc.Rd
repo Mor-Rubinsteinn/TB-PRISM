@@ -4,7 +4,7 @@
 \alias{step_fastqc}
 \title{Run FastQC and MultiQC quality control}
 \usage{
-step_fastqc(config)
+step_fastqc(config, project_dir)
 }
 \arguments{
 \item{config}{Named list of pipeline configuration loaded from the YAML

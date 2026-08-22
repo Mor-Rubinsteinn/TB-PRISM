@@ -4,7 +4,7 @@
 \alias{step_quality_trim}
 \title{Trim reads with Trimmomatic}
 \usage{
-step_quality_trim(config)
+step_quality_trim(config, project_dir)
 }
 \arguments{
 \item{config}{Named list of pipeline configuration loaded from the YAML

@@ -2,6 +2,13 @@ import_mode: "symlink"
 
 nc: "available"
 
+ # step_build_mst(): estimated full-genome comparison runtime (in minutes,
+ # from draft_table.tsv's fitted runtime columns) above which the step asks
+ # whether to proceed with the full-genome comparison or fall back to
+ # faster tiered draft-level clustering instead. Set to null to never ask
+ # and always run the full-genome comparison.
+mst_runtime_warning_minutes: 180
+
 trim_param:
   HEADCROP: 17
   SLIDINGWINDOW_Window_length: 4

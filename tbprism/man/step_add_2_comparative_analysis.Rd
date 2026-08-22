@@ -4,7 +4,7 @@
 \alias{step_add_2_comparative_analysis}
 \title{Add samples to the comparative analysis pool}
 \usage{
-step_add_2_comparative_analysis(config)
+step_add_2_comparative_analysis(config, project_dir)
 }
 \arguments{
 \item{config}{Named list of pipeline configuration loaded from the YAML

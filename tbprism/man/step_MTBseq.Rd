@@ -4,7 +4,7 @@
 \alias{step_MTBseq}
 \title{Map reads and call variants with MTBseq}
 \usage{
-step_MTBseq(config, mtbseq_steps, run_ca = TRUE)
+step_MTBseq(config, mtbseq_steps, project_dir)
 }
 \arguments{
 \item{config}{Named list of pipeline configuration loaded from the YAML
@@ -12,10 +12,6 @@ files in \verb{inst/dependencies/} (see \code{\link[=load_config]{load_config()}
 
 \item{mtbseq_steps}{\code{data.frame} describing the ordered MTBseq steps and
 their expected output files, as read from \code{MTBseq_steps.tsv}.}
-
-\item{run_ca}{Logical. If \code{TRUE} (default), runs MTBseq including the
-comparative analysis steps (\code{TBjoin}, \code{TBamend}, \code{TBgroups}). Set to
-\code{FALSE} to stop after per-sample steps.}
 }
 \value{
 Invisibly returns \code{NULL}.

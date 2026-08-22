@@ -4,7 +4,7 @@
 \alias{step_find_clusters}
 \title{Find transmission clusters among sequenced samples}
 \usage{
-step_find_clusters(config, draft_table, mtbseq_steps)
+step_find_clusters(config, draft_table, mtbseq_steps, project_dir)
 }
 \arguments{
 \item{config}{Named list of pipeline configuration loaded from the YAML

@@ -89,7 +89,7 @@ step_new_seqrun <- function(input_files,
   metadata$R2_raw_file = sapply(metadata$R2_original_path, function(f)
     normalizePath(file.path(fastqdir, new_filenames[input_files == f])))
   
-  # 8. Write metadat
+  # 8. Write metadata
   metadatafile = file.path(project_dir, 
                           config$filenames$metadata)
   if (file.exists(metadatafile)) {
@@ -97,9 +97,15 @@ step_new_seqrun <- function(input_files,
     metadata = dplyr::full_join(x = old_metadata, y = metadata)
   }
   io_write_tsv(df = metadata,
-               filename = file.path(project_dir, 
+               filename = file.path(project_dir,
                 config$filenames$metadata)
   )
+
+  # Recording where these samples live in the permanent, cross-run sample
+  # index, so an old sample can always be located later.
+  record_sample_directory(metadata = metadata, project_dir = project_dir, 
+                          config = config)
+
   logger::log_info("\n")
   invisible(metadata)
 }

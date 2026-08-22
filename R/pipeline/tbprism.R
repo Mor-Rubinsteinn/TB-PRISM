@@ -1,47 +1,83 @@
-#' Run the full TB-PRISM pipeline
+#' Run the TB-PRISM pipeline, or a chosen subset of its steps
 #'
-#' Executes all pipeline steps in order for a single sequencing run: file
-#' import, FastQC, quality trimming, Kraken2 taxonomy, MTBseq mapping and
-#' variant calling, resistance prediction, comparative analysis, cluster
-#' detection, and report writing. Each step is idempotent — already-completed
-#' work is detected and skipped.
+#' By default, executes the standard pipeline steps in order for a single
+#' sequencing run: file import, FastQC, quality trimming, Kraken2 taxonomy,
+#' MTBseq mapping and variant calling, resistance prediction, comparative
+#' analysis, cluster detection, and report writing. Each step is idempotent
+#' — already-completed work is detected and skipped.
+#'
+#' Which steps actually run is controlled by `steps`: pass one step name to
+#' run just that step, several to run exactly those, or a group name from
+#' [step_groups()] to run everything in that group - group names and step
+#' names can be mixed freely. Steps always run in their fixed pipeline
+#' order regardless of how you list them, since several depend on earlier
+#' ones having already run. See [default_steps()] for the standard
+#' sequence and [optional_steps()] for steps not included in it by default.
 #'
 #' @param input_files Character vector of paths to raw FASTQ files for this
 #'   run. Can also be the path to a text file (one path per line) containing
-#'   the FASTQ paths.
+#'   the FASTQ paths. Only used by the `new_seqrun` step.
+#' @param project_dir Path to this sequencing run's project directory.
+#'   Required if `steps` includes any of [default_steps()]; not used by the
+#'   optional steps in [optional_steps()].
 #' @param pipeline_dir Path to the root of the tbprism installation. Defaults
 #'   to the `TB_PRISM_DIR` environment variable, falling back to
 #'   [system.file()] within the installed package.
+#' @param steps Character vector of step and/or group names to run.
+#'   Defaults to [default_steps()] (the standard sequence).
+#' @param sample_ids_file,output_dir Passed through to the `build_mst` step
+#'   (see [step_build_mst()]); required if `steps` includes it.
+#' @param sample_ids Passed through to the `remove_sample` step (see
+#'   [step_remove_sample()]); required if `steps` includes it.
 #'
 #' @return Invisibly returns `NULL`.
 #' @export
 run_pipeline <- function(input_files_list = "input_files.txt",
-                           project_dir,
+                           project_dir = NULL,
                            pipeline_dir = Sys.getenv(
                            "TB_PRISM_DIR",
-                           unset = system.file(package = "tbprism"))
+                           unset = system.file(package = "tbprism")),
+                           steps = default_steps(),
+                           sample_ids_file = NULL,
+                           output_dir = NULL,
+                           sample_ids = NULL
                            ) {
 
   pipeline_dir = normalizePath(pipeline_dir)
 
   config = load_config(pipeline_dir)
-  
-   if (project_dir == basename(project_dir))
-  # project_dir = normalizePath(file.path(config$dirs$master_dir, 
-  #                         config$dirs$sequencing_runs, 
-  #                         project_dir)) else
-    project_dir = normalizePath(project_dir)
-  config$dirs$this_project$project_dir = project_dir
-  
+
+  resolved_steps = resolve_steps(steps)
+
+  # Failing fast, before any setup or logging side effects, if a requested
+  # step is missing the arguments it needs.
+  needs_project_dir = any(resolved_steps %in% default_steps())
+  if (needs_project_dir && is.null(project_dir))
+    stop("project_dir is required for step(s): ",
+        paste(intersect(resolved_steps, default_steps()), collapse = ", "))
+  if ("build_mst" %in% resolved_steps && (is.null(sample_ids_file) || is.null(output_dir)))
+    stop("Step 'build_mst' requires both sample_ids_file and output_dir.")
+  if ("remove_sample" %in% resolved_steps && is.null(sample_ids))
+    stop("Step 'remove_sample' requires sample_ids.")
+
+  if (!is.null(project_dir)) {
+     if (project_dir == basename(project_dir))
+    # project_dir = normalizePath(file.path(config$dirs$master_dir,
+    #                         config$dirs$sequencing_runs,
+    #                         project_dir)) else
+      project_dir = normalizePath(project_dir)
+    config$dirs$this_project$project_dir = project_dir
+  }
+
   me  = tryCatch(expr = system("whoami", intern = TRUE), error = function(e) NULL)
-  
+
   f = io_list_input_files(paste0("TB-PRISM_", me, ".log"), pattern = "")
   if (length(f) ==1 && file.exists(f))
-    io_write_tsv(df = data.frame(x = rep("", 2)), filename = f, 
+    io_write_tsv(df = data.frame(x = rep("", 2)), filename = f,
                  col.names = F, append = T)
   init_logging()
   log_title()
-  
+
   if (length(input_files_list) == 1 && file.exists(input_files_list) &&
       !grepl("\\.(fq|fastq)(\\.gz)?$", input_files_list)) {
     input_files = scan(input_files_list, what = "", quiet = TRUE)
@@ -53,48 +89,56 @@ run_pipeline <- function(input_files_list = "input_files.txt",
   draft_table = io_read_table(
     file.path(pipeline_dir, "dependencies", "draft_table.tsv"))
 
-  run_step("New sequencing run",       function() step_new_seqrun(input_files, 
-                                                                  config, 
-                                                                  project_dir = project_dir))
-  
-  run_step("FastQC",                   function() step_fastqc(config, 
-                                                              project_dir = project_dir))
-  
-  run_step("Quality trimming",         function() step_quality_trim(config, 
-                                                                    project_dir = project_dir))
-  
-  run_step("Read taxonomy",            function() step_read_taxonomy(config, 
-                                                                     project_dir = project_dir))
-  
-  run_step("MTBseq",                   function() step_MTBseq(config, 
-                                                              mtbseq_steps = mtbseq_steps, 
-                                                              project_dir = project_dir))
-  
-  run_step("Comparative analysis",     function() step_add_2_comparative_analysis(config, 
-                                                                                  project_dir =project_dir))
-  
-  run_step("Cluster detection",        function() step_find_clusters(config = config,
-                                                                     draft_table = draft_table,
-                                                                     mtbseq_steps = mtbseq_steps,
-                                                                     project_dir = project_dir))
+  # Every step as a no-argument thunk, so run_step() can be called
+  # uniformly below regardless of each step's actual arguments. A thunk
+  # only touches the variables it closes over when it's actually called,
+  # so it's harmless for e.g. input_files to be unset here if "new_seqrun"
+  # was never requested.
+  registry = list(
+    new_seqrun            = function() step_new_seqrun(input_files,
+                                                        config,
+                                                        project_dir = project_dir),
+    fastqc                = function() step_fastqc(config,
+                                                    project_dir = project_dir),
+    quality_trim          = function() step_quality_trim(config,
+                                                          project_dir = project_dir),
+    read_taxonomy         = function() step_read_taxonomy(config,
+                                                           project_dir = project_dir),
+    mtbseq                = function() step_MTBseq(config,
+                                                    mtbseq_steps = mtbseq_steps,
+                                                    project_dir = project_dir),
+    comparative_analysis  = function() step_add_2_comparative_analysis(config,
+                                                                        project_dir = project_dir),
+    cluster_detection     = function() step_find_clusters(config = config,
+                                                           draft_table = draft_table,
+                                                           mtbseq_steps = mtbseq_steps,
+                                                           project_dir = project_dir),
+    resistance            = function() step_resistance(config,
+                                                        snakemakefile,
+                                                        pipeline_dir,
+                                                        project_dir = project_dir),
+    write_reports         = function() step_write_reports(config,
+                                                           pipeline_dir = pipeline_dir,
+                                                           project_dir = project_dir),
+    delete_temp_dirs      = function() step_delete_temp_dirs(config,
+                                             temp_dirs = c("snakemake_logs",
+                                                           "Mpileup",
+                                                           "Bam",
+                                                           "Trimmed",
+                                                           "GATK_Bam"),
+                                             project_dir = project_dir),
+    build_mst             = function() step_build_mst(config,
+                                                       sample_ids_file = sample_ids_file,
+                                                       output_dir = output_dir,
+                                                       pipeline_dir = pipeline_dir),
+    remove_sample         = function() step_remove_sample(config,
+                                                           sample_ids = sample_ids)
+  )
 
-  run_step("Resistance",               function() step_resistance(config, 
-                                                                  snakemakefile, 
-                                                                  pipeline_dir, 
-                                                                  project_dir = project_dir))
-  
-  run_step("Write reports",            function() step_write_reports(config, 
-                                                                     pipeline_dir = pipeline_dir,
-                                                                     project_dir = project_dir))
-  
-  run_step("Deleting unnecessary files",
-                                       function() step_delete_temp_dirs(config,
-                                                temp_dirs = c("snakemake_logs",
-                                                              "Mpileup",
-                                                              "Bam",
-                                                              "Trimmed",
-                                                              "GATK_Bam"),
-                                                project_dir = project_dir))
+  display_names = step_display_names()
+  for (s in resolved_steps)
+    run_step(display_names[[s]], registry[[s]])
+
   invisible(NULL)
 }
 
