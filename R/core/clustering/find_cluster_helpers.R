@@ -3,6 +3,7 @@
 #  Returning a data.frame of sample id and cluster it belongs to.
 matrix2cluster = function(mat, cutoff=0) {
   groups = data.frame(id = character(), group=character())
+  if (length(mat) ==0) return(groups)
   i = 0
   wh =  which(mat <= cutoff, arr.ind = T)
   wh = wh[wh[, 1] < wh[, 2], , drop = F]
@@ -58,7 +59,7 @@ pgroup_2_matrices =  function(pgroup,
   groupnames = unique(pgroup$group)
   matlist = lapply(groupnames, function(g) {
     id = pgroup$id[pgroup$group == g]
-    logger::log_info("Comparing samples ", paste(id, collapse = ", "))
+    logger::log_info("Comparing ", length(id), " samples: ", paste(id, collapse = ", "))
     
     get_dist_matrix(sample_id = sample_id[sample_id$id %in% id, ],
                     ref = ref,
@@ -124,7 +125,7 @@ get_dist_matrix = function(sample_id,
                            output_steps = NULL,
                            n_cores = 1, 
                            project_dir) {
-  logger::log_info("\ncompare ", nrow(sample_id), " samples\n", "")
+  # logger::log_info("\ncompare ", nrow(sample_id), " samples\n", "")
 
   on.exit(setwd(project_dir))
   setwd(draftdir)

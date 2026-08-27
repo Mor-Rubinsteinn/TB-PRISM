@@ -60,6 +60,7 @@ step_write_reports = function(config,
                              mix_cutoff = config$parameters$cutoffs$mtbseq$kraken
   )
   names(taxonomy) = paste("taxonomy", names(taxonomy), sep = "_")
+  taxonomy$`taxonomy_sub-species`[taxonomy$taxonomy_species == "Mycobacterium tuberculosis"] = ""
   metadata = cbind(metadata, taxonomy)
 
 
@@ -92,8 +93,8 @@ step_write_reports = function(config,
                       drugs = config$drugs,
                       report_res_mutations = config$parameters$report_res_mutations)
   })
-
-
+  names(resistance) = metadata$ID
+  
   # 8. Get epidemiology information
   # 8.1 Lineage of each sample
   mtbseqdir = normalizePath(file.path(
@@ -121,12 +122,16 @@ step_write_reports = function(config,
     "Clusters",
     config$filenames$cluster_file
   ))
-  groups = io_read_table(groupfile)
-  clusters = lapply(metadata$ID, function(id) {
-    groups$id[groups$group %in% groups$group[groups$id == id]]
-  })
-  names(clusters) = metadata$ID
-
+  clustering = file.exists(groupfile)
+  if (clustering) {
+    groups = io_read_table(groupfile)
+    clusters = lapply(metadata$ID, function(id) {
+      groups$id[groups$group %in% groups$group[groups$id == id]]
+    })
+    names(clusters) = metadata$ID
+  } else {
+    clusters = lapply(metadata$ID, function(id) NA)
+  }
 
   # 9. General inforamtion
   # Reference genome:
@@ -141,6 +146,8 @@ step_write_reports = function(config,
                       runinfo = runinfo,
                       res_catalog = res_catalog,
                       reference = reference)
+  
+  
 
 
   # 10. Write a report for each sample

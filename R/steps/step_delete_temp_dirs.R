@@ -51,15 +51,15 @@ step_delete_temp_dirs <- function(config,
     metadatafile = file.path(project_dir,
                              config$filenames$metadata)
     metadata = io_read_table(filename = metadatafile)
-    x = is_mtbc(metadata,
+    mtbc = is_mtbc(metadata,
                 kraken_summary,
                 config$parameters$cutoffs$mtbseq$kraken)
     
-    if (sum(!x$good)) {
+    if (any(!mtbc$good)) {
       if (config$parameters$keep_NTM_trimmed  == "ask_user") {
-        msg1 = "The following samples are NTMs."
+        msg1 = "The following samples are suspected NTMs."
         msg2 = "Do you want to keep their trimmed files:"
-        msg3 = paste(metadata$ID[x$good], collapse ="\n")
+        msg3 = paste(metadata$ID[!mtbc$good], collapse ="\n")
         x = ask_user(msg = paste(msg1, msg2, "\n", msg3), 
                      options = c("Yes", "No", "Quit"))
         if (x == "Quit") {
@@ -71,12 +71,12 @@ step_delete_temp_dirs <- function(config,
       
       if (keep_NTM_trimmed) {
         msg = "The Trimmed files of the following samples will be permanently deleted:"
-        msg = paste(c(msg, metadata$ID[x$good]), collapse ="\n")
+        msg = paste(c(msg, metadata$ID[mtbc$good]), collapse ="\n")
         logger::log_info(msg)
         
-        for (f in (metadata$R1_trimmed[x$good]))
+        for (f in (metadata$R1_trimmed[mtbc$good]))
           io_file_remove(f)
-        for (f in (metadata$R2_trimmed[x$good]))
+        for (f in (metadata$R2_trimmed[mtbc$good]))
           io_file_remove(f)
         dirs_to_delete = dirs_to_delete[!basename(dirs_to_delete) == "Trimmed"]
         logger::log_info("The Trimmed files of samples that are not pure MTBC are NOT deleted.")
@@ -85,11 +85,6 @@ step_delete_temp_dirs <- function(config,
   }
   
   
-  
-  # Report what will be deleted
-  logger::log_info("The following temporary directories will be deleted:")
-  for (d in dirs_to_delete)
-    logger::log_info("  {d}")
   
   # Ask for confirmation
   msg = "\nThe following directories will be permanently deleted:\n"

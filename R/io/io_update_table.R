@@ -17,10 +17,20 @@ io_update_table = function(df, filename,
     newfilename = sub(curr_date, curr_time, newfilename)
   }
   io_write_tsv(df, filename = newfilename, ...)
-  
-  # If the directory already has too many backups, removing the old ones
+
+  # If this table's own backups have piled up, removing the old ones.
+  # dirname(filename) can be a directory shared with other tracked tables
+  # (or unrelated files) - only files matching THIS table's backup-naming
+  # pattern (stem_<timestamp>.ext) are eligible for pruning, so an
+  # unrelated file sitting in the same directory is never touched.
   if (!is.null(max_backups)) {
+    stem = tools::file_path_sans_ext(basename(filename))
+    ext = tools::file_ext(filename)
     dirinfo = fs::dir_info(dirname(filename))
+    backup_names = basename(dirinfo$path)
+    is_backup = startsWith(backup_names, paste0(stem, "_")) &
+      endsWith(backup_names, paste0(".", ext))
+    dirinfo = dirinfo[is_backup, ]
     dirinfo = dirinfo[order(dirinfo$change_time, decreasing = T), ]
     if ("dir_size" %in% names(max_backups)) {
       dirsize = sum(dirinfo$size)

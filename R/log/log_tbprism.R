@@ -67,8 +67,12 @@ run_step <- function(step_name, expr) {
       return(result)
     },
     error = function(e) {
-      logger::log_error(paste("Error in", step_name, ":", e$message))
-      logger::log_error("Aborting pipeline.")
+       if (length(grep("log_abort", as.character(e$call))) == 0) {
+         logger::log_error(paste("Error in", step_name, ":", e$message))
+         logger::log_info("Aborting pipeline.")
+         stop(e)
+       }
+      logger::log_info("Aborting pipeline.")
       stop(e)
     }
   )
@@ -79,10 +83,9 @@ log_user_no_choice = function(step_name = "") {
 }
 
 log_abort = function(step_name = "", msg="", error = T) {
-  # cat("\n\n", msg, "\n\n", sep="")
   if (error) logger::log_error(msg) else logger::log_info(msg)
   logger::log_info(paste("--Abort", step_name, "---\n \n "))
-  stop(msg)
+  stop("")
 }
 
 # Adding a title with pipeline name and version:

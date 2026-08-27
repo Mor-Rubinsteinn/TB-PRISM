@@ -22,7 +22,7 @@ res_4_report  = function(reslist, report_mode, resmut_names) {
       if (is.data.frame(resmut)) {
         resmut = resmut[names(resmut) %in% resmut_names]
         if (nrow(resmut) > 0)
-          resmut$Freq = round(as.numeric(resmut$Freq, digits = 2))
+          resmut$Freq = round(as.numeric(resmut$Freq), digits = 2)
         if (nrow(resmut) > 1)
           df = rbind(df, 
                      data.frame(Drug = rep("", nrow(resmut)-1), 

@@ -101,6 +101,7 @@ step_find_clusters = function(config,
 
   # 4. Finding potential clusters in each draft level:
   for (i in seq_len(nrow(draft_table))) {
+    logger::log_info("")
     logger::log_info("\n ### ", draft_table$draft_level[i], " ###\n")
 
     # Checking that all the relevant samples have the position table, variant 
@@ -109,10 +110,10 @@ step_find_clusters = function(config,
                                      draft_table$dir[i],
                                      mtbseq_steps[mtbseq_steps$comperative_analysis == "input",])
     
-    if (nrow(sample_id) ==0) break
     pgroup = pgroup[pgroup$id %in% sample_id$id, ]
     
     # Finding groups that cluster in this draft level
+    if (nrow(sample_id) <= 1) next
     x = find_draft_level_clusters(pgroup = pgroup, 
                                   draft_table = draft_table[i, ],
                                   sample_id = sample_id,
@@ -137,15 +138,16 @@ step_find_clusters = function(config,
     
     # Keeping only potential clusters that have at least one new sample
     pgroup = group_only_new(pgroup, sample_id_new)
-    if (nrow(pgroup) == 0) break
     sample_id = sample_id_all[sample_id_all$id %in% pgroup$id,]
     id = remove_redundancy(sample_id$id, group = group0_new)
     sample_id = sample_id[sample_id$id %in% id,] 
+    if (nrow(sample_id) <= 1) break
   }
   
   # 5. Merging the final clusters found with the original cluster of 0 distance 
   # new samples
   group = merge_groups(list(pgroup, group0_new))
+  if (nrow(group) <= 1) group = empty_group
   
   # if (nrow(group) ==0) return(invisible())
   

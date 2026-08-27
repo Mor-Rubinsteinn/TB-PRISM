@@ -69,14 +69,15 @@
 step_resistance <- function(config,
                             snakemakefile,
                             pipeline_dir,
-                            project_dir) {
+                            project_dir, 
+                            mtbseq_steps) {
 
   step_name = "Step: Drug resistance"
 
   # 1-2. Get metadata, and skip samples that already have a resistance report
-  res_dir = normalizePath(file.path(project_dir,
-                                    config$dirs$this_project$resistance))
-  metadata = get_pending_resistance_samples(project_dir, config, res_dir)
+  res_dir = suppressWarnings(normalizePath(file.path(
+    project_dir, config$dirs$this_project$resistance)))
+  metadata = get_pending_resistance_samples(project_dir, config, res_dir, step_name)
   if (nrow(metadata) == 0)
     return(invisible())
 
@@ -85,7 +86,8 @@ step_resistance <- function(config,
   # 
   # Checking if variants were already found
   var_files = get_resistance_variant_files(project_dir, config, metadata,
-                                            snakemakefile, step_name)
+                                            snakemakefile, step_name, 
+                                           mtbseq_steps[mtbseq_steps$TBstep == "TBrefine",])
   newvar_files = var_files$newvar_files
   allvar_files = var_files$allvar_files
 

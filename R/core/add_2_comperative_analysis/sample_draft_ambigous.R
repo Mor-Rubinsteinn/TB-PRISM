@@ -29,7 +29,7 @@ sample_draft_ambigous = function(sampleID,
       if (x != 0)
         stop(paste("command failed:\n", cmd1))
       if (i < nrow(prev_bad_pos)) {
-        cmd2 = paste0("tail -", nrow(prev_bad_pos)-i-1, 
+        cmd2 = paste0("tail -", nrow(prev_bad_pos)-i,
                       " ", shQuote(draft_ambigous_file), " >> ", shQuote(tmpfile))
         x = tryCatch(system(cmd2))
         if (x != 0)

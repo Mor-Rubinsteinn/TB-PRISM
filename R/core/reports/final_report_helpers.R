@@ -78,7 +78,8 @@ is_mixture = function(kraken,
 # missing samples
 sort_table = function(ids,
                       df,
-                      dfname = "Table") {
+                      dfname = "Table", 
+                      warn = TRUE) {
   idcolumn = grep("SampleID", ignore.case = T, names(df))
   if (length(idcolumn) ==0)
     idcolumn = grep("ID", ignore.case = T, names(df))
@@ -87,11 +88,12 @@ sort_table = function(ids,
   idcolumn = idcolumn[1]
   if (!all(ids %in% df[[idcolumn]])) {
     missing = setdiff(ids, df[[idcolumn]])
-    logger::log_warn(paste(
-      paste(
-        dfname, "missing the following results:"),
-      paste(missing, collapse = "\n"),
-      sep = "\n"))
+    if (warn)
+      logger::log_warn(paste(
+        paste(
+          dfname, "missing the following results:"),
+        paste(missing, collapse = "\n"),
+        sep = "\n"))
     newdf = matrix(data = rep("", length(missing)*(ncol(df))),
                nrow = length(missing),
                ncol = ncol(df),
@@ -120,14 +122,19 @@ get_taxonomy_info = function(metadata,
 get_mapping_info = function(metadata,
                             statfile) {
   mapstat = io_read_table(statfile)
-  mapstat = sort_table(ids = metadata$ID, df = mapstat, dfname = statfile)
+  missing = setdiff(metadata$ID, mapstat$SampleID)
+  mapstat = sort_table(ids = metadata$ID, df = mapstat, dfname = statfile, warn = FALSE)
   mapstat = mapstat[c("(Any) Coverage median",
                       "% Mapped Reads",
                       "% (Any) Total Bases",
                       "% (Unambiguous) Total Bases")]
+  
   # The original MTBseq output file contains fraction instead of percentage
-  mapstat$`% (Any) Total Bases` = paste0(100 * as.numeric(mapstat$`% (Any) Total Bases`), "%")
-  mapstat$`% (Unambiguous) Total Bases` = paste0(100 * as.numeric(mapstat$`% (Unambiguous) Total Bases`), "%")
+  x = !metadata$ID %in% missing
+  mapstat$`% (Any) Total Bases`[x] = 
+    paste0(100 * as.numeric(mapstat$`% (Any) Total Bases`[x]), "%")
+  mapstat$`% (Unambiguous) Total Bases`[x] = 
+    paste0(100 * as.numeric(mapstat$`% (Unambiguous) Total Bases`[x]), "%")
 
   names(mapstat) = c("Median coverage depth",
                      "% of reads mapped",

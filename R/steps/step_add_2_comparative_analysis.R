@@ -90,7 +90,7 @@ step_add_2_comparative_analysis = function(config, project_dir) {
                                     patterns = config$filename_patterns)
   if (length(prev_dir) >0) {
     # Ignoring samples from the current directory that were already added
-    x = names(which(sapply(prev_dir, function(x) x == projectwd)))
+    x = names(which(sapply(prev_dir, function(x) all(x == projectwd))))
     metadata = metadata[!metadata$ID %in% x, ]
     prev_dir = prev_dir[!names(prev_dir) %in% x]
     

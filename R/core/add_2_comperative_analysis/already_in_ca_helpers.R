@@ -49,7 +49,8 @@ check_if_already_in_ca = function(metadata,
 
   if (length(prev_dir) > 0)  {
     msg = announce_prev_results(prev_dir)
-    logger::log_info(msg, sep = "\n\n")
+    for (m in msg)
+      logger::log_info(m, sep = "\n\n")
     
   }
 

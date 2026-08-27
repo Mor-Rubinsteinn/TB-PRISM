@@ -49,9 +49,9 @@ step_new_seqrun <- function(input_files,
   if (any(is_gzip)) {
     logger::log_info("Creating symbolic links for gzipped input files")
     imported_files <- io_import_files(
-      input_files = missing_files[is_gzip],
+        input_files = missing_files[is_gzip],
       destination_dir = fastqdir,
-      destination_filenames = new_filenames[is_gzip],
+      destination_filenames = new_filenames[input_files %in% missing_files[is_gzip]],
       mode = config$parameters$import_mode, 
       step_name = step_name
     )
@@ -59,7 +59,7 @@ step_new_seqrun <- function(input_files,
   
   # 7. Import files that are not gzipped
   if (any(!is_gzip)) {
-    logger::log_info("Creating symbolic links for input files that are not gzipped")
+    logger::log_info("Copying input files that are not gzipped")
     unzipped_files <- io_import_files(
       input_files = missing_files[!is_gzip],
       destination_dir = fastqdir,
@@ -75,13 +75,10 @@ step_new_seqrun <- function(input_files,
       zipped = c(zipped, io_gzip_file(f))
     
     # changing to final names
-    imported_files <- io_import_files(
-      input_files = zipped,
-      destination_dir = fastqdir,
-      destination_filenames = new_filenames[!is_gzip],
-      mode = config$parameters$import_mode, 
-      step_name = step_name
-    )
+    io_rename(old_names = zipped, 
+              new_names = file.path(fastqdir, 
+                                    new_filenames[input_files %in% missing_files[!is_gzip]]))
+    
   }
   # 9. Add new names to metadata
   metadata$R1_raw_file = sapply(metadata$R1_original_path, function(f)
@@ -94,7 +91,17 @@ step_new_seqrun <- function(input_files,
                           config$filenames$metadata)
   if (file.exists(metadatafile)) {
     old_metadata = io_read_table(metadatafile)
-    metadata = dplyr::full_join(x = old_metadata, y = metadata)
+    # rows_upsert(), not full_join(): full_join() matches rows on every
+    # column they have in common, so if even one derived column (e.g. a
+    # raw-file path with a slightly different extension) differs between an
+    # existing registration and a fresh one for the same sample, it fails
+    # to recognize them as the same row and creates a duplicate instead of
+    # updating it. Keying on ID+LibNumber (the sample's actual identity
+    # everywhere else in the pipeline) avoids that: an existing sample's
+    # row gets updated in place, a genuinely new sample gets inserted, and
+    # columns old_metadata has that this run's metadata doesn't (e.g.
+    # Failed_reason, added by a later step) are preserved untouched.
+    metadata = dplyr::rows_upsert(old_metadata, metadata, by = c("ID", "LibNumber"))
   }
   io_write_tsv(df = metadata,
                filename = file.path(project_dir,

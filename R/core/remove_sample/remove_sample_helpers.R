@@ -97,9 +97,9 @@ find_sample_removal_targets = function(sample_ids, config) {
         subdir = if (subdir_key == "pos_tab") "Position_Tables" else "Called"
         d = file.path(dlevel_dir, subdir)
         if (!dir.exists(d)) next
-        found = io_find_preexist(dir = d, sampleids = idlibs,
+        found = io_find_preexist(dir = d, sampleids = idlibs, 
                                  filename_pattern = config$filename_patterns[[subdir_key]],
-                                 step_name = "Remove sample")
+                                 check_exist = FALSE, true_path = FALSE, step_name = "Remove sample")
         files_to_delete = c(files_to_delete, unlist(found))
       }
     }

@@ -14,7 +14,15 @@
 io_run_external = function(cmd, args = character(), env = NULL,
                            stdout = TRUE, stderr = TRUE) {
   if (!is.null(env)) {
-    full_cmd = "conda"
+    # Bare "conda" relies on it being on PATH, which system2() does not
+    # necessarily inherit the same way an interactive shell does (notably:
+    # RStudio Server sessions often don't source the shell startup files
+    # that "conda init" adds PATH to). TB_PRISM_CONDA_BIN lets that be
+    # overridden with an absolute path, mirroring TB_PRISM_MASTER_DIR/
+    # TB_PRISM_KRAKEN_DB in load_config(); every conda invocation in the
+    # pipeline funnels through here, so fixing it in this one place covers
+    # all of them.
+    full_cmd = Sys.getenv("TB_PRISM_CONDA_BIN", unset = "conda")
     full_args = c("run", "-n", shQuote(env), cmd, args)
   } else {
     full_cmd = cmd

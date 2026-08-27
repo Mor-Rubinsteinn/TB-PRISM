@@ -14,9 +14,9 @@
 #' ones having already run. See [default_steps()] for the standard
 #' sequence and [optional_steps()] for steps not included in it by default.
 #'
-#' @param input_files Character vector of paths to raw FASTQ files for this
-#'   run. Can also be the path to a text file (one path per line) containing
-#'   the FASTQ paths. Only used by the `new_seqrun` step.
+#' @param input_files_list Character vector of paths to raw FASTQ files for
+#'   this run. Can also be the path to a text file (one path per line)
+#'   containing the FASTQ paths. Only used by the `new_seqrun` step.
 #' @param project_dir Path to this sequencing run's project directory.
 #'   Required if `steps` includes any of [default_steps()]; not used by the
 #'   optional steps in [optional_steps()].
@@ -62,10 +62,7 @@ run_pipeline <- function(input_files_list = "input_files.txt",
 
   if (!is.null(project_dir)) {
      if (project_dir == basename(project_dir))
-    # project_dir = normalizePath(file.path(config$dirs$master_dir,
-    #                         config$dirs$sequencing_runs,
-    #                         project_dir)) else
-      project_dir = normalizePath(project_dir)
+       project_dir = normalizePath(project_dir)
     config$dirs$this_project$project_dir = project_dir
   }
 
@@ -81,6 +78,8 @@ run_pipeline <- function(input_files_list = "input_files.txt",
   if (length(input_files_list) == 1 && file.exists(input_files_list) &&
       !grepl("\\.(fq|fastq)(\\.gz)?$", input_files_list)) {
     input_files = scan(input_files_list, what = "", quiet = TRUE)
+  } else {
+    input_files = input_files_list
   }
 
   mtbseq_steps = io_read_table(
@@ -116,7 +115,8 @@ run_pipeline <- function(input_files_list = "input_files.txt",
     resistance            = function() step_resistance(config,
                                                         snakemakefile,
                                                         pipeline_dir,
-                                                        project_dir = project_dir),
+                                                        project_dir = project_dir, 
+                                                       mtbseq_steps),
     write_reports         = function() step_write_reports(config,
                                                            pipeline_dir = pipeline_dir,
                                                            project_dir = project_dir),

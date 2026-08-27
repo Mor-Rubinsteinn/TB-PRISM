@@ -14,13 +14,16 @@ compare_resistance_report = function(old_res, new_res) {
     dnew_res = new_res[[drug]]
     dold_res = old_res[[drug]]
     if (equal_values(dnew_res, dold_res)) next
-    drug_difflist = check_NA(drug = drug, 
-                             new_drugmut = dnew_res, 
-                             old_drugmut = dold_res)
+
     # Comparing drug summary
-    drug_difflist = c(drug_difflist,
-                      compare_summary(dnew_res=dnew_res, dold_res=dold_res))
+    drug_difflist = compare_summary(dnew_res=dnew_res, dold_res=dold_res)
+    
     # Comparing drug mutations
+    drug_difflist = c(drug_difflist,
+                      check_NA(drug = drug, 
+                               new_drugmut = dnew_res$mutations, 
+                               old_drugmut = dold_res$mutations))
+    
     drug_difflist = c(drug_difflist,
                       compare_mutations(dnew_res=dnew_res, dold_res=dold_res))
     if (length(drug_difflist) > 0) {
@@ -104,6 +107,13 @@ compare_variants = function(new_drugmut, old_drugmut) {
 
 # Checking for cases where one report has NA where the other have something
 check_NA = function(drug, new_drugmut, old_drugmut) {
+  # Nothing to compare cell-by-cell when either side has no mutations at
+  # all (the common case) - compare_mutations()'s own check_empty() already
+  # reports the "one side has mutations, the other doesn't" difference.
+  if (is.null(new_drugmut) || is.null(old_drugmut) ||
+      nrow(new_drugmut) == 0 || nrow(old_drugmut) == 0)
+    return(character())
+
   difflist = character()
   newna = apply(which(is.na(new_drugmut), arr.ind = T), 1, paste, collapse = " ")
   oldna = apply(which(is.na(old_drugmut), arr.ind = T), 1, paste, collapse = " ")
@@ -162,6 +172,15 @@ check_drug_names = function(res) {
 compare_summary = function(dnew_res, dold_res) {
   new_summmary = dnew_res$summary
   old_summmary = dold_res$summary
+  if (is.na(new_summmary) && is.na(old_summmary)) return(NULL)
+  if (xor(is.na(new_summmary), is.na(old_summmary))) {
+    if (is.na(new_summmary))
+      return(paste0("New results: NA; old results: ", old_summmary))
+    else
+      return(paste0("New results: ", new_summmary, "; old results: NA"))
+    
+  }
+    
   old_summmary = gsub("Mutation/s", "Mutation", old_summmary)
   old_summmary = gsub("confering", "conferring", old_summmary)
   if (new_summmary != old_summmary) {

@@ -43,7 +43,7 @@ step_fastqc <- function(config, project_dir) {
                                    n = 2)
   preexist = intersect(preexist_html, preexist_zip)
   if (length(preexist) > 0) {
-    logger::log_info(paste(paste("Already have Fastqc files for",preexist), collapse = "\n"))
+    logger::log_info(paste("", paste("Already have Fastqc files for",preexist), collapse = "\n"))
     logger::log_info("\n")
   }
 
@@ -53,8 +53,12 @@ step_fastqc <- function(config, project_dir) {
     # 5. number of cores to use
     n_cores = get_n_cores(config$parameters$nc)
 
-    # 6. run fastqc on unprocessed samples only
-    input_files1 = input_files[grep(paste(metadata1$ID, collapse = "|"), input_files)]
+    # 6. run fastqc on unprocessed samples only. Every fastq filename
+    # pattern starts with "<ID>_" (see filename_patterns.yml), so anchoring
+    # each ID to the start of the basename plus a trailing "_" is what
+    # stops e.g. sample "S1" from also matching sample "S10"'s files.
+    id_pattern = paste0("^(", paste(metadata1$ID, collapse = "|"), ")_")
+    input_files1 = input_files[grepl(id_pattern, basename(input_files))]
     io_run_fastqc(input_files1, fastqc_dir, n_cores, step_name=step_name)
 
   }
@@ -75,9 +79,13 @@ step_fastqc <- function(config, project_dir) {
   while (length(statfile) >0) {
     f = statfile[1]
     qc_stat = io_read_table(f)
-    # Making sure all samples appear in the statistics file
+    # Making sure all samples appear in the statistics file. qc_stat$Sample
+    # is the full filename stem (e.g. "22TBS0511_S9_R1") without its
+    # extension, so anchoring the match to the start of the basename plus
+    # the extension's leading "." stops e.g. stem "S1_L1_R1" from also
+    # matching a different file "S1_L1_R10.fq.gz".
     ind = lapply(qc_stat$Sample, function(x)
-      grep(x, basename(input_files)))
+      grep(paste0("^", x, "\\."), basename(input_files)))
     ind = unlist(ind)
     if (all(sort(ind) == seq_len(length(input_files)))) {
       old_multiqc_dir = dirname(f)

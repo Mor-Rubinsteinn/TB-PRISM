@@ -9,12 +9,19 @@
 # 1-2. Reads the MTBseq sample list for this project and drops any sample
 # that already has a resistance report in res_dir, so step_resistance()
 # only does work for samples that still need it.
-get_pending_resistance_samples = function(project_dir, config, res_dir) {
+get_pending_resistance_samples = function(project_dir, config, res_dir, 
+                                          step_name = "Step: Drug resistance") {
   metadatafile = file.path(project_dir,
                            config$dirs$this_project$mtbseq_dir,
                            config$filenames$mtbseq_sampleid)
+  if (!file.exists(metadatafile)) {
+    msg = paste("You must run MTBseq step before Resistance step.", 
+                "Could not find MTBseq step sampleid file.")
+    log_abort(step_name = step_name, msg = msg)
+  }
+  
   metadata = io_read_table(filename = metadatafile, header = FALSE)
-  names(metadata)[1] = "ID"
+  names(metadata) = c("ID", "Lib")
 
   for (id in metadata$ID) {
     reportfile = file.path(res_dir,
@@ -29,7 +36,8 @@ get_pending_resistance_samples = function(project_dir, config, res_dir) {
 # (new-mutations-only, and all-mutations), running the Snakemake
 # variant-calling workflow first if any are still missing.
 get_resistance_variant_files = function(project_dir, config, metadata,
-                                         snakemakefile, step_name) {
+                                         snakemakefile, step_name, 
+                                        mtbseq_steps) {
   # Vcf files containing only new mutations in resistance relevant regions, annotated.
   newvar_files = io_list_input_files(
     file.path(project_dir,
@@ -55,6 +63,28 @@ get_resistance_variant_files = function(project_dir, config, metadata,
                                   mustall = FALSE)
 
   if (length(newvar_files) < nrow(metadata) | length(allvar_files) < nrow(metadata)) {
+    gatkbam_dir = file.path(project_dir, 
+                            config$dirs$this_project$mtbseq_dir, 
+                            mtbseq_steps$dir)
+     if (!dir.exists(gatkbam_dir)) {
+      msg = paste("You must run MTBseq step before Resistance step.", 
+                  "Could not find MTBseq step", mtbseq_steps$dir, "directory")
+      log_abort(step_name = step_name, msg = msg)
+    }
+
+    gatkbam_files = lapply(seq_len(nrow(metadata)), function(i) {
+      io_list_input_files(gatkbam_dir, 
+                          patterns = mtbseq_steps$file_pattern |>
+                            stringr::str_replace("<sampleid>", metadata$ID[i]) |>
+                            stringr::str_replace("<lib>", metadata$Lib[i]), 
+                          step_name = step_name)})
+    missing = metadata$ID[sapply(gatkbam_files, length) ==0]
+    if (length(missing) > 0) {
+      msg = paste("You must run MTBseq step before Resistance step.", 
+                  "Could not find MTBseq GATK files for\n", paste(missing, collapse = "\n "))
+      log_abort(step_name = step_name, msg = msg)
+      
+    }
     io_run_snakemake(env = config$conda_env$snakemake,
                      snakefile = snakemakefile,
                      nc = config$parameters$nc)
@@ -308,7 +338,11 @@ summarize_sample_resistance = function(metadata, mutations, project_dir,
 # which sample IDs should have their results written into the shared
 # archive. Returns the possibly-narrowed metadata and the list of IDs to
 # use for the two write steps that follow (steps 15-16).
-resolve_resistance_updates = function(metadata, resistance, all_res_dir, config, druglist) {
+resolve_resistance_updates = function(metadata, 
+                                      resistance, 
+                                      all_res_dir, 
+                                      config, 
+                                      druglist) {
   difflist = lapply(metadata$ID, function(id) {
     new_res  = resistance[[id]]
 
@@ -321,7 +355,8 @@ resolve_resistance_updates = function(metadata, resistance, all_res_dir, config,
     if (file.exists(f)) {
       old_res = io_read_resistance(f, druglist = druglist)
       # Getting a list of difference between new and old results
-      difflist = compare_resistance_report(old_res = old_res, new_res = new_res)
+      difflist = compare_resistance_report(old_res = old_res, 
+                                           new_res = new_res)
       return(difflist)
     } else return(NULL)
   })

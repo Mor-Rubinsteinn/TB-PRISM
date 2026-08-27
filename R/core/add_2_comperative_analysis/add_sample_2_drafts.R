@@ -9,7 +9,7 @@ add_sample_2_drafts = function(draftdirs,
                                uc_colClasses, 
                                n_cores = 1) {
   
-  logger::log_info("Adding ", sampleID$ID, "to comparative analysis\n")
+  logger::log_info("Adding ", sampleID$ID, " to comparative analysis\n")
   
   # Reading position_table and called files in the full genome level
   postab_data = io_read_big_table(sampleID$postabfile, 
@@ -67,8 +67,6 @@ add_sample_2_drafts = function(draftdirs,
     io_write_tsv(df = draft_v, 
                  filename = file.path(draft, subdirs["called_dir"], variantfile))
     
-    
-    
     # Updating the file of ambiguous sites for this sample
     draft_ambigous_file = file.path(draft, basename(ambigous_file_full))
     draft_ambigous = sample_draft_ambigous(sampleID = sampleID, 
@@ -76,6 +74,5 @@ add_sample_2_drafts = function(draftdirs,
                                            draft_ambigous_file = draft_ambigous_file, 
                                            full_bad_loci = bad_loci,
                                            n_cores = n_cores)
-    logger::log_info("\n")
   }
 }

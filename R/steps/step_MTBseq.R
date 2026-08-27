@@ -108,39 +108,48 @@ step_MTBseq <- function(config,
                filename = sampleidfile,
                col.names = FALSE)
 
-  # 8. Checking if MTBseq ouptput files already exists. If only some of them do,
+  # 8. Checking if MTBseq output files already exists. If only some of them do,
   # which TBstep should we need to run. If all of them do, getting NULL
   # If we already have Position tables and Called file, we don't need the previous
   
-  i = which(mtbseq_steps$TBstep == "TBlist")
-  if (length(i) >0 ) {
-    x = mtbseq_steps[i:nrow(mtbseq_steps),]
-    TBstep = TBstep_by_mtbseq_preexist(
-      mtbseq_dir,
-      ids = paste(metadata$ID, metadata$LibNumber, sep = "_"),
-      mtbseq_steps = x[x$TBstep != "TBfull", ])
-    if (length(TBstep) > 0 && TBstep == "TBlist") {
-      TBstep = TBstep_by_mtbseq_preexist(
-        mtbseq_dir,
-        ids = paste(metadata$ID, metadata$LibNumber, sep = "_"),
-        mtbseq_steps = mtbseq_steps[mtbseq_steps$TBstep != "TBfull", ])
-      
-    }
-  }  else {
-    TBstep = TBstep_by_mtbseq_preexist(
-      mtbseq_dir,
-      ids = paste(metadata$ID, metadata$LibNumber, sep = "_"),
-      mtbseq_steps = mtbseq_steps[mtbseq_steps$TBstep != "TBfull", ])
-  }
-  
+  x = sample_tbstep(metadata = metadata, mtbseq_steps = mtbseq_steps, 
+                    mtbseq_dir = mtbseq_dir)
+  TBstep = x$TBstep
+  TBcomplete = x$TBcomplete
   if (length(TBstep) == 0 || TBstep %in% c("TBjoin", "TBamend", "TBgroups")) {
     logger::log_info("No need to run MTBseq again.\n\n")
     return(invisible())
   }
-  if (TBstep == mtbseq_steps$TBstep[1]) 
-      TBstep = "TBfull"
+ 
+  
+  if (TBstep == "TBbwa")
+    TBstep = "TBfull"
+  
 
-  # 9. Creating shortcuts for fastq files
+  # 9. Removing existing shortcuts for any sample that isn't part of this
+  # run's remaining-to-do batch: either it's not in the current metadata at
+  # all (excluded by mtb_include_policy this time, or dropped since a
+  # previous run), or its MTBseq steps are already complete. MTBseq is not
+  # given an explicit --samples list; rather, it discovers samples from
+  # which shortcuts are physically present, so any leftover shortcut here
+  # would get picked up and (re)processed even though it shouldn't be.
+
+  # Samples which we still need to run
+  metadata = metadata[!TBcomplete, ]
+  ID_Lib = paste(metadata$ID, metadata$LibNumber, sep = "_")
+  existing_shortcuts = io_list_input_files(project_dir,
+                                           config$filename_patterns$fastq_patterns,
+                                           step_name = step_name)
+  if (length(existing_shortcuts) > 0) {
+    fq_info = parse_fastq_filenames(existing_shortcuts, config$filename_patterns$fastq_patterns)
+    fq_info$LibNumber[fq_info$LibNumber == ""] = "X"
+    existing_ID_Lib = paste(fq_info$ID, fq_info$LibNumber, sep = "_")
+    orphaned = existing_shortcuts[!existing_ID_Lib %in% ID_Lib]
+    if (length(orphaned) > 0)
+      io_remove_symlinks(orphaned, step_name = step_name)
+  }
+
+  # 10. Creating shortcuts for fastq files
   input_files = c(metadata$R1_trimmed, metadata$R2_trimmed)
   new_filenames = fastq_uniformat(input_files, patterns = config$filename_patterns)
   imported_files <- io_import_files(
@@ -151,14 +160,10 @@ step_MTBseq <- function(config,
     step_name = step_name
   )
 
-  # 10. Running MTBseq
+  # 11. Running MTBseq
   continue = TRUE
   
-  if (TBstep == "TBbwa")
-    TBstep = "TBfull"
-  
   x = io_run_mtbseq(TBstep = TBstep,
-                    sampleidfile = sampleidfile,
                     n_cores = get_n_cores(config$parameters$nc),
                     continue = continue)
   

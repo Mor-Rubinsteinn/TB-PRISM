@@ -55,13 +55,26 @@ find_new_mutations = function(vcf,
   ## New variants
   if (any(!oldv)) {
     vcfinfo = vcfinfo[!oldv,]
-    newv_table = 
-      data.frame(variant = vcfinfo$variant, chromosome="NC_000962.3", 
-                 POS = vcfinfo$POS, 
-                 REF  = vcfinfo$REF, 
-                 ALT = vcfinfo$ALT, 
-                 gene = gsub("_.*", "", vcfinfo$variant), 
-                 mutation = sapply(seq_len(nrow(vcfinfo)), function(i) 
+    newv_table =
+      data.frame(variant = vcfinfo$variant, chromosome="NC_000962.3",
+                 POS = vcfinfo$POS,
+                 REF  = vcfinfo$REF,
+                 ALT = vcfinfo$ALT,
+                 # "Gene" (capitalized), not "gene": vcatalog is always run
+                 # through mut_table_uniform_names() right after loading,
+                 # which renames its "gene" column to "Gene" - matching that
+                 # here matters because update_local_mutation_catalogs()
+                 # accumulates newv_table via rbind() starting from an empty
+                 # vcatalog[0, ] (which already has "Gene"). rbind() doesn't
+                 # validate column names against a zero-row first argument,
+                 # so a mismatched "gene" here would silently corrupt the
+                 # accumulator's casing without erroring immediately - then
+                 # fail later, confusingly, at `vcatalog = rbind(vcatalog,
+                 # newv_table)` once vcatalog is no longer empty. Column
+                 # order (not name) is what matters for the later headerless
+                 # append to local_vcatalog_file, so this rename is safe.
+                 Gene = gsub("_.*", "", vcfinfo$variant),
+                 mutation = sapply(seq_len(nrow(vcfinfo)), function(i)
                    gsub(paste(vcfinfo$Gene_Name[i], "_", sep = ""), "", vcfinfo$variant[i])),
                  effect = vcfinfo$Annotation, 'CHANGES.vs.ver1' = NA, check.names = F)
     ## Adding resistance confidence grade to each drug for each new variant found
