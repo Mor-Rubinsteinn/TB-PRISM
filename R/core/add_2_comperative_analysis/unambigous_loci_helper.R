@@ -6,11 +6,22 @@
 # or ignored as an artifact. This way all position in the positiontable have 
 # exactly the one row.
 add_ins = function(pt) {
+  # numeric(nrow(pt)), not a bare 0: assigning a length-1 value to a new
+  # column of a 0-row data.frame errors ("replacement has 1 row, data has
+  # 0"); numeric(nrow(pt)) is length-0 (all-zero) there and length-nrow(pt)
+  # (all-zero) otherwise, matching the original intent either way.
+  pt$INS = numeric(nrow(pt))
+  pt$ins = numeric(nrow(pt))
+  pt$INSqual_20 = numeric(nrow(pt))
+
+  # A genuinely poor-quality sample can have every position filtered out
+  # upstream (sample_bad_loci() removes all-uncovered ones), leaving a
+  # 0-row pt here. 1:(nrow(pt)-1) below would become 1:-1 = c(1, 0, -1),
+  # mixing a positive and negative subscript, which errors - nothing to
+  # integrate insertions into in that case anyway.
+  if (nrow(pt) == 0) return(pt[pt$Insindex == 0, ])
+
   ind = which(pt$Insindex[1:(nrow(pt)-1)] == 0 & pt$Insindex[-1] == 1)
-  
-  pt$INS = 0
-  pt$ins = 0 
-  pt$INSqual_20 = 0
 
   fwd  = pt[, c("As", "Cs", "Gs", "Ts", "Ns", "GAPs")]   #  forward
   rev  = pt[, c("as", "cs", "gs", "ts", "ns", "gaps")] # reverse

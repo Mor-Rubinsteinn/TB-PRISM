@@ -28,13 +28,17 @@ matrix2cluster = function(mat, cutoff=0) {
 # Getting a list of sample IDs and a data.frame of groups. keeping only one
 # sample from each group .
 remove_redundancy = function(ids, group) {
-  if (class(ids) == "data.frame" & "id" %in% names(ids)) {
+  if (inherits(ids, "data.frame") & "id" %in% names(ids)) {
     id = remove_redundancy(ids$id, group = group)
     return(ids[ids$id %in% id,])  
   }
   if (sum(ids %in% group$id) <= 1) return(ids)
   group = group[group$id %in% ids,]
-  group = group[sample(nrow(group)), ]
+  # Sorted by id, not shuffled - which sample "stands in" as the
+  # representative for a 0-SNP-identical cluster no longer varies from one
+  # run to the next (any choice is equally valid; a deterministic one is
+  # reproducible and easier to debug).
+  group = group[order(group$id), ]
   remove_id = tapply(group$id, group$group, function(x) x[-1])
   ids = setdiff(ids, unlist(remove_id))
   return(ids)
@@ -103,13 +107,24 @@ sampleid_in_draftdir = function(sample_id,
       # stop(paste("Unexpected value when looking for files in", d))
       log_abort(step_name = "Find clusters", 
                 msg = paste("Unexpected value when looking for files in", d))
-    if (sum(sapply(file_list, length) ==0) >1) {
-      missing_ids = idlib[sapply(file_list, length) ==0]
+    n_files = sapply(file_list, length)
+    # Both a missing sample (0 files) and an ambiguously-matched one (>1
+    # files) get silently dropped below - warn about both, for any count
+    # (not just 2+), so even a single missing/ambiguous sample isn't
+    # dropped with zero indication anything happened.
+    if (any(n_files == 0)) {
+      missing_ids = idlib[n_files == 0]
       logger::log_warn(paste(c(
         paste0("These samples do not have all the needed files in ", d, ":"),
         missing_ids), collapse = "\n"))
     }
-    sample_id  = sample_id[sapply(file_list, length) == 1, ]
+    if (any(n_files > 1)) {
+      ambiguous_ids = idlib[n_files > 1]
+      logger::log_warn(paste(c(
+        paste0("These samples matched more than one file in ", d, ":"),
+        ambiguous_ids), collapse = "\n"))
+    }
+    sample_id  = sample_id[n_files == 1, ]
   }
   return(sample_id)
 }

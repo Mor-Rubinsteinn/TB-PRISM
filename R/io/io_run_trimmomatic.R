@@ -12,7 +12,7 @@ io_run_trimmomatic <- function(input_files,
   sample_info = sample_info[sample_info$R1_raw_file %in% input_files &
                               sample_info$R2_raw_file %in% input_files,]
   input_files = input_files[input_files %in% sample_info$R1_raw_file |
-                              input_files %in% sample_info$R2_original_path]
+                              input_files %in% sample_info$R2_raw_file]
   
   if (nrow(sample_info) ==0 | length(input_files) == 0)
     return(invisible(NULL))

@@ -1,1 +1,0 @@
-/data/home/mor/TB-PRISM/R/core/resistance/check_sample_mut_in_all.R

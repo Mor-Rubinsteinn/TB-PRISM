@@ -101,6 +101,18 @@ announce_prev_results = function(prev_dir) {
 
 already_in_ca_decide = function(metadata, prev_dir, already_in_ca) {
 
+  # A human isn't there to answer in a non-interactive (batch/HPC) session,
+  # so falling back to "replace" - the current run's freshly-computed
+  # results overwrite whatever an earlier run added - rather than aborting
+  # over a sample that's simply been re-analyzed.
+  if (already_in_ca == "ask_user" && !interactive()) {
+    logger::log_warn(paste(c(
+      "already_in_ca is 'ask_user' but this session is not interactive;",
+      "replacing the previous comparative-analysis results instead of",
+      "asking, for:", names(prev_dir)), collapse = "\n"))
+    already_in_ca = "replace"
+  }
+
   metadata = switch (already_in_ca,
                      "skip" = metadata[!metadata$ID %in% names(prev_dir), ],
                      "replace" = metadata,

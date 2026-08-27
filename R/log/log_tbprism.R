@@ -1,7 +1,11 @@
 # Functions for writing log files.
 
-# Preventing log files to take too much disk space
-rotate_log <- function(logfile, max_size_mb = 0.1, backups = 5) {
+# Preventing log files to take too much disk space. The default init_logging()
+# runs this at TRACE level, the most verbose setting, over what's meant to be
+# an hours-long unattended pipeline run - 20MB is enough headroom for a full
+# run's worth of TRACE output without rotating away useful history every time
+# (0.1MB, the previous default, is exceeded within minutes of any real run).
+rotate_log <- function(logfile, max_size_mb = 20, backups = 5) {
   if (!file.exists(logfile)) return()
   
   size_mb <- file.info(logfile)$size / (1024^2)
@@ -31,9 +35,17 @@ log_run_header <- function(title, version = NULL) {
 }
 
 init_logging <- function(logfile = NULL, level = "TRACE") {
-  
+
+  # run_step() below already logs every error it catches (with dedup logic
+  # of its own) before re-throwing it, so this top-level handler - which
+  # every re-thrown error eventually reaches - would otherwise log the
+  # same failure a second time, noisier, via geterrmessage(). It skips its
+  # own logging when run_step() already set this flag, but still logs (as
+  # a safety net) any error that occurs outside of run_step() entirely.
+  options(tbprism_error_logged = FALSE)
   options(error = function() {
-    logger::log_error(geterrmessage())
+    if (!isTRUE(getOption("tbprism_error_logged")))
+      logger::log_error(geterrmessage())
     quit(status = 1)
   })
 
@@ -67,12 +79,10 @@ run_step <- function(step_name, expr) {
       return(result)
     },
     error = function(e) {
-       if (length(grep("log_abort", as.character(e$call))) == 0) {
+       if (length(grep("log_abort", as.character(e$call))) == 0)
          logger::log_error(paste("Error in", step_name, ":", e$message))
-         logger::log_info("Aborting pipeline.")
-         stop(e)
-       }
       logger::log_info("Aborting pipeline.")
+      options(tbprism_error_logged = TRUE)
       stop(e)
     }
   )

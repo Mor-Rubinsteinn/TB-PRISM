@@ -36,9 +36,17 @@ rows_to_keep = function(file, ids, id_column = NULL) {
 }
 
 count_rows_to_remove = function(file, ids, id_column = NULL) {
-  x = rows_to_keep(file, ids, id_column)
-  if (is.null(x)) return(0L)
-  sum(!x$keep)
+  if (!file.exists(file)) return(0L)
+  # Locked for the same reason remove_sample_rows() below is: without it,
+  # the preview count shown for confirmation could be stale relative to
+  # what actually gets removed if another process modifies this shared
+  # table in between. The removal itself re-derives fresh state under its
+  # own lock regardless, so this only affects what the preview displays.
+  io_with_lock(file, function() {
+    x = rows_to_keep(file, ids, id_column)
+    if (is.null(x)) return(0L)
+    sum(!x$keep)
+  })
 }
 
 # Removing every row in a shared table whose id_column matches one of the

@@ -4,6 +4,14 @@ get_uncovered_gene_pos = function(a,
     position = strsplit(a$POS[i], split = " *to *")[[1]]
     position = as.numeric(position)
     j = which(res_region$From <= min(position) & res_region$To >= max(position))[1]
+    # which(...)[1] is NA if the uncovered stretch doesn't fall entirely
+    # within a single resistance region (e.g. it spans more than one
+    # gene's region) - failing loudly here, naming the position range, is
+    # far more useful than the opaque "missing value where TRUE/FALSE
+    # needed" error res_region$Frame[j] would throw a line down.
+    if (is.na(j))
+      stop("Uncovered position(s) ", paste(position, collapse = " to "),
+          " do not fall entirely within a single resistance region.")
     if (res_region$Frame[j] > 0) {
       if (length(grep("upstream", res_region$GeneName[j])) > 0) {
         position = position - res_region$To[j] - 1

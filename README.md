@@ -115,7 +115,7 @@ list by `load_config()`:
   will hang if the pipeline is invoked from an unattended batch job/scheduler
   — set those to a non-interactive value for production/automated use.
 
-Three environment variables let a fresh clone be pointed at your own
+Four environment variables let a fresh clone be pointed at your own
 machine-specific paths without editing the tracked YAML files:
 
 | Variable | Overrides | Falls back to |
@@ -123,6 +123,14 @@ machine-specific paths without editing the tracked YAML files:
 | `TB_PRISM_DIR` | the pipeline installation location (`pipeline_dir`) | the installed package location |
 | `TB_PRISM_MASTER_DIR` | `dirs.yml`'s `master_dir` | the value in `dirs.yml` |
 | `TB_PRISM_KRAKEN_DB` | `parameters.yml`'s `kraken_db_path` | the value in `parameters.yml` |
+| `TB_PRISM_CONDA_BIN` | the `conda` executable used to run MTBseq/kraken2/snakemake | `conda` on `PATH` |
+
+`TB_PRISM_CONDA_BIN` is worth setting if you run into `conda` commands
+failing under RStudio Server: it often doesn't source the shell startup
+files that `conda init` adds `PATH` to, so a bare `conda` on `PATH` isn't
+found even though it works fine from a terminal. Point this at the full
+path to your `conda` binary (e.g. `~/miniconda3/bin/conda`) to work around
+that.
 
 MTBseq's own quality-filter parameters (`cf4_cr4_fr75_ph4` etc., visible in
 `dependencies/MTBseq_steps.tsv` / `filename_patterns.yml`) are baked into

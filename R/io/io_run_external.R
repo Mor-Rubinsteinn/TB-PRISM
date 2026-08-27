@@ -12,7 +12,7 @@
 # to the shell, so an unquoted value containing a space would be silently
 # split into two arguments.
 io_run_external = function(cmd, args = character(), env = NULL,
-                           stdout = TRUE, stderr = TRUE) {
+                           stdout = TRUE, stderr = TRUE, timeout = 0) {
   if (!is.null(env)) {
     # Bare "conda" relies on it being on PATH, which system2() does not
     # necessarily inherit the same way an interactive shell does (notably:
@@ -29,7 +29,14 @@ io_run_external = function(cmd, args = character(), env = NULL,
     full_args = args
   }
   logger::log_info(paste(c(full_cmd, full_args), collapse = " "))
-  out = system2(full_cmd, full_args, stdout = stdout, stderr = stderr)
+  # timeout defaults to 0 (no timeout, R's own default) since a universally
+  # correct value doesn't exist across the very different tools this
+  # funnels through (fastqc/multiqc run in seconds, MTBseq/kraken2 can
+  # legitimately run for hours) - callers that want a watchdog for a
+  # specific command can pass one explicitly. On timeout, system2() kills
+  # the process and sets a non-zero status (124), so it's picked up below
+  # exactly like any other command failure.
+  out = system2(full_cmd, full_args, stdout = stdout, stderr = stderr, timeout = timeout)
   status = attr(out, "status")
   if (is.null(status)) status = 0
   list(status = status, output = out, cmd_str = paste(c(cmd, args), collapse = " "))

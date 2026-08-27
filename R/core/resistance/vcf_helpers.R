@@ -106,7 +106,6 @@ split_consecutives = function(vcfinfo,
 
 
   for (i in rev(ind)) {
-    # cat("\n", i , "\n")
     pos = vcfinfo$POS[i]
     ref = vcfinfo$REF[i]
     alt = vcfinfo$ALT[i]

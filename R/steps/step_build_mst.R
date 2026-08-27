@@ -23,10 +23,18 @@
 #' @param output_dir Directory to write the resulting matrix/tree file(s)
 #'   into. Created if it doesn't exist.
 #' @param pipeline_dir Path to the root of the tbprism installation.
+#' @param project_dir Working directory to return to after this step's
+#'   temporary directory changes (it briefly `setwd()`s elsewhere while
+#'   running MTBseq's comparative-analysis commands). Defaults to the
+#'   current working directory. Not the sequencing-run project directory
+#'   used by the standard pipeline steps - this step compares a
+#'   user-chosen sample group against the shared comparative-analysis
+#'   directory, not any single run.
 #'
 #' @return Invisibly returns `NULL`.
 #' @export
-step_build_mst = function(config, sample_ids_file, output_dir, pipeline_dir) {
+step_build_mst = function(config, sample_ids_file, output_dir, pipeline_dir,
+                          project_dir = getwd()) {
 
   step_name = "Step: Build minimum spanning tree"
 
@@ -63,8 +71,6 @@ step_build_mst = function(config, sample_ids_file, output_dir, pipeline_dir) {
                       step = step_name)
     use_drafts = answer == "Draft-level clustering (faster)"
   }
-
-  project_dir = getwd()
 
   if (!use_drafts) {
     write_mst_outputs(sample_id = sample_id, draft_row = fg_row,

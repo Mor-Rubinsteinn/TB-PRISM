@@ -16,8 +16,18 @@ mutations_2_catalog = function(mut_table,
   })
   mut_table = mut_table_uniform_names(mut_table)
     
-  ind = sapply(mut_table$variant, function(v) 
+  ind = sapply(mut_table$variant, function(v)
     which(vcatalog$variant == v)[1])
+  # which(...)[1] is NA when a variant isn't in the catalog at all, and
+  # indexing a data.frame with a NA row index silently produces an all-NA
+  # row rather than an error - failing loudly here, naming the variant(s)
+  # involved, is far more useful than corrupting a sample's resistance
+  # grading with unexplained NAs.
+  if (any(is.na(ind)))
+    stop("The following variant(s) were not found in the mutation catalog: ",
+        paste(unique(mut_table$variant[is.na(ind)]), collapse = ", "),
+        ". This usually means the mutation catalog is out of date with the ",
+        "variant-calling results.")
   res = vcatalog[ind, ]
   for (n in c("COV", "FREQ", "POS", "REF", "ALT")) {
     x  = mut_table[[n]]

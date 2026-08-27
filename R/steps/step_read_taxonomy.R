@@ -17,7 +17,6 @@ step_read_taxonomy <- function(config,
   step_name = "Step: Read taxonomy (kraken2)"
 
   # 1. Get metadata
-  # metadata <- get_sample_info(input_files, config$filename_patterns$fastq_patterns)
   metadatafile = file.path(project_dir,
                            config$filenames$metadata)
   metadata = io_read_table(filename = metadatafile)

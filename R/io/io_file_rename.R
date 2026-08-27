@@ -23,8 +23,19 @@ io_rename = function(old_names, new_names, step_name) {
   for (d in dirname(new_names))
     io_create_dirs(d)
   
-  for (i in seq_len(length(old_names)))
-    file.rename(old_names[i], new_names[i])
-  
+  for (i in seq_len(length(old_names))) {
+    ok = file.rename(old_names[i], new_names[i])
+    # file.rename() returns FALSE (not an error) on failure - most commonly
+    # "Invalid cross-device link" when source and destination are on
+    # different filesystems/mounts, which is common on HPC setups that mix
+    # scratch/home/master_dir mounts. Left unchecked, the pipeline would
+    # proceed as though the rename succeeded.
+    if (!ok)
+      log_abort(step_name = step_name,
+                msg = paste0("Failed to rename ", old_names[i], " to ",
+                            new_names[i], ". This can happen when the source ",
+                            "and destination are on different filesystems."))
+  }
+
   return(invisible(NULL))
 }

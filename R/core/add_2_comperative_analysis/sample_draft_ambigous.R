@@ -25,13 +25,13 @@ sample_draft_ambigous = function(sampleID,
       # fails with "Invalid cross-device link" if they're on different filesystems.
       tmpfile = file.path(dirname(draft_ambigous_file), "tmpfile.txt")
       cmd1 = paste0("head -", i, " ", shQuote(draft_ambigous_file), " > ", shQuote(tmpfile))
-      x = tryCatch(system(cmd1))
+      x = system(cmd1)
       if (x != 0)
         stop(paste("command failed:\n", cmd1))
       if (i < nrow(prev_bad_pos)) {
         cmd2 = paste0("tail -", nrow(prev_bad_pos)-i,
                       " ", shQuote(draft_ambigous_file), " >> ", shQuote(tmpfile))
-        x = tryCatch(system(cmd2))
+        x = system(cmd2)
         if (x != 0)
           stop(paste("command failed:\n", cmd2))
       }

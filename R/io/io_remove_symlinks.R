@@ -10,14 +10,18 @@ io_remove_symlinks = function(files, step_name = "") {
   is_link = !is_missing & nzchar(target)
   not_link = !is_missing & !is_link
 
-  if (any(not_link)) {
-    logger::log_error(paste(
-      c(paste("Step:", step_name, "- refusing to delete the following files:",
-             "they are not symbolic links, so deleting them could destroy",
-             "real data. Please check them manually:"),
-        files[not_link]),
-      collapse = "\n"))
-  }
+  # Finding a real file where only a symlink should exist means something
+  # is wrong in a way this function can't safely reason past - aborting
+  # rather than continuing with an unexpected file still in place (which
+  # could, for example, still get picked up as a stray sample by whatever
+  # this cleanup was meant to prevent).
+  if (any(not_link))
+    log_abort(step_name = step_name,
+              msg = paste(
+                c("Refusing to delete the following files: they are not",
+                  "symbolic links, so deleting them could destroy real data.",
+                  "Please check them manually:",
+                  files[not_link]), collapse = "\n"))
 
   if (any(is_link))
     io_file_remove(files[is_link])

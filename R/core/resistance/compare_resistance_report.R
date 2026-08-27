@@ -56,8 +56,7 @@ compare_mutations = function(dnew_res, dold_res) {
     return(difflist)
 
   # Checking for variants that appear only in the new or only in the old results
-  x = compare_variants(new_drugmut = new_drugmut, old_drugmut = old_drugmut)
-  difflist = c(difflist, x$difflis)
+  difflist = c(difflist, compare_variants(new_drugmut = new_drugmut, old_drugmut = old_drugmut))
   return(difflist)
 }
 
@@ -95,14 +94,7 @@ compare_variants = function(new_drugmut, old_drugmut) {
   if (length(old_only) > 0)
     difflist = c(difflist,  paste("Mutations:", paste(old_only, collapse = ","),
                                   "appear in the previous results, but not in the new results."))
-  new_drugmut = new_drugmut[new_var %in% old_var, ]
-  old_drugmut = old_drugmut[old_var %in% new_var, ]
-
-  new_var = intersect(new_var, old_var)
-  old_var = intersect(old_var, new_var)
-  old_drugmut = old_drugmut[order(old_var)[rank(new_var)], ]
-  return(list(difflis = difflist, new_drugmut= new_drugmut, old_drugmut=old_drugmut))
-
+  return(difflist)
 }
 
 # Checking for cases where one report has NA where the other have something

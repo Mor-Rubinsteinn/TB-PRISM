@@ -10,7 +10,6 @@ io_read_resistance = function(filename, druglist) {
   resistance = lapply(names(druglist), function(drug) {
     drugline = which(restext == drug | restext == druglist[[drug]])
     if (length(drugline) ==0) {
-      # cat(drug, "")
       a = lapply(restext, function(x)
         c(
           grep(x, drug, ignore.case = T),

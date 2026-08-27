@@ -19,7 +19,6 @@ step_MTBseq <- function(config,
   step_name = "Step: MTBseq"
 
   # 1. Get metadata
-  # metadata <- get_sample_info(input_files, config$filename_patterns$fastq_patterns)
   metadatafile = file.path(project_dir,
                            config$filenames$metadata)
   metadata = io_read_table(filename = metadatafile)
@@ -89,13 +88,26 @@ step_MTBseq <- function(config,
 
   # 6. Deciding whether to include samples that were marked not suitable
   if (sum(!good) >0) {
-    samples2take = switch(config$parameters$mtb_include_policy,
+    mtb_include_policy = config$parameters$mtb_include_policy
+    # A human isn't there to answer in a non-interactive (batch/HPC)
+    # session, so falling back to "skip" - the same as if that had been
+    # configured - rather than aborting the whole run over samples that
+    # only failed a QC cutoff.
+    if (mtb_include_policy == "ask_user" && !interactive()) {
+      logger::log_warn(paste(c(
+        "mtb_include_policy is 'ask_user' but this session is not",
+        "interactive; skipping the samples that failed QC instead of asking:",
+        metadata$ID[!good]), collapse = "\n"))
+      mtb_include_policy = "skip"
+    }
+    samples2take = switch(mtb_include_policy,
                           skip = metadata$ID[good],
                           takeall = metadata$ID,
                           quit = quit(),
                           ask_user = ask_user_mtbseq_samples(id = metadata$ID,
                                                              good = good,
-                                                             failed_msg = failed)
+                                                             failed_msg = failed),
+                          stop("Invalid mtb_include_policy: ", mtb_include_policy)
     )
   } else samples2take = metadata$ID
 

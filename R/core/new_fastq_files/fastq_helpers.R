@@ -15,14 +15,18 @@ parse_fastq_filenames <- function(filenames,
         
         # Extract ID and Read safely depending on pattern
         id <- res[2]
-        
-        l = gregexec("\\(\\[A-Za-z0-9\\]\\+\\)", pattern)[[1]]
-        lib = if (length(l)>1) {
-          res[3]
-        } else {
-          ""
-        }
-        
+
+        # Capture group 2 (res[3]) is a library number only if it isn't
+        # itself the read marker - patterns without a separate lib field
+        # (nolibnum, sra) have the read marker directly in group 2, while
+        # patterns with a lib field (short, long, trimmomatic) have the
+        # read marker one group later, in group 3. Checking what group 2
+        # actually matched (rather than comparing the ID and lib capture
+        # groups' regex text for equality) doesn't depend on those two
+        # groups happening to be spelled identically in filename_patterns.yml.
+        is_read_marker = function(x) grepl("^(R?[12]|[12]P)$", x)
+        lib = if (length(res) > 2 && !is_read_marker(res[3])) res[3] else ""
+
         read_val <- if (grepl("R[12]", myfile)) {
           sub("R", "", res[grep("^R?[12]$", res)])
         } else if (grepl("[12]P", myfile)) {
@@ -78,7 +82,6 @@ fastq_uniformat = function(filenames,
   fq_info = parse_fastq_filenames(filenames, patterns)
   fq_info$LibNumber[fq_info$LibNumber == ""] = "X"
   new_filenames = sapply(seq_len(nrow(fq_info)), function(i) {
-    # cat(i, "")
     if (fq_info$Read[i] == 1) {
       return(
         patterns$r1_uniform_pattern |>

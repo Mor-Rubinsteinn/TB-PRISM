@@ -82,7 +82,6 @@ step_write_reports = function(config,
                                      config$dirs$this_project$resistance))
 
   resistance = lapply(metadata$ID, function(id) {
-    # cat(id,)
     f =  config$filenames$resistance
     f = gsub("ID", id, f)
     f = suppressWarnings(

@@ -8,9 +8,7 @@ res_4_report  = function(reslist, report_mode, resmut_names) {
     # Getting the resistance relevant mutations, according to the level of details 
     # determined by the parameter report_mode
     l = lapply(names(reslist), function(drug) {
-      # cat(drug, "")
-      
-      # Get drug summary 
+      # Get drug summary
       df = data.frame(Drug = drug, 
                       'Genomic Resistance' = reslist[[drug]]$summary,
                       check.names = F)
@@ -66,13 +64,14 @@ drug_res_4_report = function(filename,
   
   
   # Should 2nd line drug resistance be reported?
-  report_2ndline = switch(report_res_mutations$report_2line, 
+  report_2ndline = switch(report_res_mutations$report_2line,
                           yes = TRUE,
-                          no = FALSE, 
+                          no = FALSE,
                           high_1line = length(
                             grep(
-                              "(high probability|conferring)", 
-                              df_1stline$`Genomic Resistance`)) >0)
+                              "(high probability|conferring)",
+                              df_1stline$`Genomic Resistance`)) >0,
+                          stop("Invalid report_2line value: ", report_res_mutations$report_2line))
   
   if (report_2ndline) {
     df_2ndline = res_4_report(reslist = resistance[names(resistance) %in% names(drugs$second_line)], 

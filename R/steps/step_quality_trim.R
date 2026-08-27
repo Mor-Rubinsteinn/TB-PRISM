@@ -24,8 +24,7 @@ step_quality_trim <- function(config,
       )
   
   # 2. get metadata
-  # metadata <-  get_sample_info(input_files, config$filename_patterns$fastq_patterns)
-  metadata = io_read_table(file.path(project_dir, 
+  metadata = io_read_table(file.path(project_dir,
                                      config$filenames$metadata))
   
   # 3. Create results directory

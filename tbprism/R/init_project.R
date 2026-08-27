@@ -1,1 +1,0 @@
-/data/home/mor/TB-PRISM/R/pipeline/init_project.R

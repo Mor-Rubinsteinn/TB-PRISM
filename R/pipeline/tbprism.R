@@ -61,12 +61,24 @@ run_pipeline <- function(input_files_list = "input_files.txt",
     stop("Step 'remove_sample' requires sample_ids.")
 
   if (!is.null(project_dir)) {
-     if (project_dir == basename(project_dir))
-       project_dir = normalizePath(project_dir)
+    # Always resolving to an absolute path, not just when project_dir is a
+    # bare name - a relative path containing a slash (e.g. "out/myproj")
+    # used to stay relative, which later steps that setwd() elsewhere
+    # (cluster detection) would then resolve against the wrong directory.
+    # project_dir commonly doesn't exist yet (new_seqrun is about to
+    # create it), and normalizePath() can't resolve a non-existent path to
+    # absolute at all (it just returns it unchanged, with a warning) -
+    # fs::path_abs() does this correctly regardless of existence.
+    project_dir = as.character(fs::path_abs(project_dir))
     config$dirs$this_project$project_dir = project_dir
   }
 
-  me  = tryCatch(expr = system("whoami", intern = TRUE), error = function(e) NULL)
+  # Sys.info()[["user"]], not system("whoami"): this needs to name the
+  # exact same log file init_logging() below opens (which uses
+  # Sys.info()[["user"]] itself) - two different detection methods here
+  # risked disagreeing and silently targeting different files, besides the
+  # unnecessary subprocess spawn on every run_pipeline() call.
+  me = tryCatch(expr = Sys.info()[["user"]], error = function(e) NULL)
 
   f = io_list_input_files(paste0("TB-PRISM_", me, ".log"), pattern = "")
   if (length(f) ==1 && file.exists(f))
@@ -115,8 +127,8 @@ run_pipeline <- function(input_files_list = "input_files.txt",
     resistance            = function() step_resistance(config,
                                                         snakemakefile,
                                                         pipeline_dir,
-                                                        project_dir = project_dir, 
-                                                       mtbseq_steps),
+                                                        mtbseq_steps,
+                                                        project_dir = project_dir),
     write_reports         = function() step_write_reports(config,
                                                            pipeline_dir = pipeline_dir,
                                                            project_dir = project_dir),

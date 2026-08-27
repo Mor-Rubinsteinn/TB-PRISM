@@ -219,8 +219,13 @@ update_local_mutation_catalogs = function(local_vcatalog_file,
 
     if (is.null(new_mutations)) next
 
-    newv_table = rbind(newv_table, new_mutations$newv_table)
-    oldv_table = rbind(oldv_table, new_mutations$oldv_table)
+    # bind_rows(), not rbind(): even when column names match, rbind() with
+    # a zero-row first argument doesn't reorder to match its column order
+    # if the second argument's columns come in a different order - it
+    # silently takes the second argument's order instead. bind_rows()
+    # aligns by name regardless of order.
+    newv_table = dplyr::bind_rows(newv_table, new_mutations$newv_table)
+    oldv_table = dplyr::bind_rows(oldv_table, new_mutations$oldv_table)
   }
   oldv_signature = get_mutation_signature(oldv_table)
   oldv_table = oldv_table[!duplicated(oldv_signature), ]
@@ -400,6 +405,7 @@ write_project_resistance_reports = function(metadata, resistance, res_dir,
                         resistancefile = f,
                         samplename = id,
                         druglist = druglist,
+                        res_catalog = config$resistance$res_catalog,
                         pipeline_dir = pipeline_dir)
   }
 }
@@ -435,6 +441,7 @@ write_master_resistance_reports = function(ids, resistance, all_res_dir,
                           resistancefile = f,
                           samplename = id,
                           druglist = druglist,
+                          res_catalog = config$resistance$res_catalog,
                           pipeline_dir = pipeline_dir)
     )
   }
