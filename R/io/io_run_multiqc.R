@@ -3,22 +3,26 @@
 #' Runs `multiqc -o <dir>/ <dir>/` via [io_run_external()], aggregating
 #' whatever per-tool QC reports (e.g. FastQC output) already sit in `dir`
 #' into a single MultiQC report written back into the same directory.
-#' Unlike most other `io_run_*()` wrappers, a failure here only logs a
-#' warning rather than aborting the pipeline - MultiQC is a convenience
-#' summary, not a required input to later steps.
+#' Aborts (via [log_abort()]) if MultiQC exits with a non-zero status -
+#' MultiQC's summary stats file is a required input to
+#' `step_MTBseq.R`'s QC-cutoff sample filtering, not just a convenience
+#' report, so a silent failure here would surface later as a confusing
+#' "file not found" several steps downstream instead of pointing at the
+#' actual cause.
 #'
 #' @param dir Directory containing the QC reports to summarize; also where
 #'   MultiQC's output is written.
 #' @param env Name of the conda environment MultiQC is installed in
 #'   (default `"multiqc"`), passed to [io_run_external()].
+#' @param step_name Name of the calling pipeline step, used to label any
+#'   abort message (default `"Fastqc quality control"`).
 #' @return `NULL`, invisibly. Called for its side effect of running
 #'   MultiQC.
 #' @noRd
-io_run_multiqc = function(dir, env = "multiqc") {
+io_run_multiqc = function(dir, env = "multiqc", step_name = "Fastqc quality control") {
   outdir = paste0(dir, "/")
   args = c("-o", shQuote(outdir), shQuote(outdir))
   res = io_run_external("multiqc", args, env = env)
-  if (res$status != 0) {
-    logger::log_warn("MultQC Failed")
-  }
+  if (res$status != 0)
+    log_abort(step_name = step_name, msg = paste("command failed:\n", res$cmd_str))
 }

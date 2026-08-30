@@ -116,7 +116,7 @@ step_fastqc <- function(config, project_dir) {
     statfile = statfile[-1]
   }
   
-  io_run_multiqc(dir = fastqc_dir, env = config$conda_env$multiqc)
+  io_run_multiqc(dir = fastqc_dir, env = config$conda_env$multiqc, step_name = step_name)
   logger::log_info("\n")
 
   invisible(fastqc_dir)

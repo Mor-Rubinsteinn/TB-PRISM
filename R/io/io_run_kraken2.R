@@ -1,4 +1,3 @@
-# Running Trimmomatic quality trimming
 #' Run Kraken2 taxonomic classification for each sample in `metadata`, with a memory-mapping fallback
 #'
 #' Derives each sample's report file path from `report_pattern` (a filename
