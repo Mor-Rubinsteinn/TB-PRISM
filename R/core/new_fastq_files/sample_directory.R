@@ -1,12 +1,28 @@
-# Records where each newly-registered sample's data lives, in a permanent,
-# cross-run index (master_dir/Sample_directory/sample_directory.tsv): ID,
-# LibNumber, the project directory it was registered under, the date it was
-# added, and a "removed" column (see mark_sample_removed() below). Rows are
-# never deleted from this table by anything in the pipeline, including the
-# sample-removal step - it always answers "which project was this sample
-# part of, and is it still active", regardless of what has since happened
-# to the sample's data anywhere else. Locked because it is shared across
-# every project's run, like the other cross-run tables in master_dir.
+#' Append newly-registered samples to the permanent sample location index
+#'
+#' Records where each newly-registered sample's data lives, in a permanent,
+#' cross-run index (`master_dir/Sample_directory/sample_directory.tsv`):
+#' `ID`, `LibNumber`, the project directory it was registered under, the
+#' date it was added, and a `"removed"` column (see [mark_sample_removed()]
+#' below). Rows are never deleted from this table by anything in the
+#' pipeline, including the sample-removal step - it always answers "which
+#' project was this sample part of, and is it still active", regardless of
+#' what has since happened to the sample's data anywhere else. Locked
+#' because it is shared across every project's run, like the other
+#' cross-run tables in `master_dir`. Re-running this for the same project
+#' doesn't create duplicate rows: only `(ID, project_dir)` combinations not
+#' already present are appended.
+#'
+#' @param metadata A data.frame with columns `ID` and `LibNumber`, the
+#'   samples to register.
+#' @param project_dir Path to the project directory these samples were
+#'   registered under.
+#' @param config Named list of pipeline configuration (see
+#'   [load_config()]).
+#' @return `NULL`, invisibly (via the implicit result of [io_with_lock()]);
+#'   called for its side effect of writing/appending to the sample-location
+#'   index file.
+#' @noRd
 record_sample_directory = function(metadata, project_dir, config) {
   index_dir = file.path(config$dirs$master_dir, config$dirs$all$sample_directory)
   io_create_dirs(index_dir)
@@ -39,11 +55,26 @@ record_sample_directory = function(metadata, project_dir, config) {
   })
 }
 
-# Marks existing rows for the given sample IDs as "removed" in the
-# permanent sample index - the row itself is never deleted (see
-# record_sample_directory() above), only this column is updated, so the
-# index always shows both that a sample once existed and that it was later
-# removed from the shared/global records.
+#' Mark given sample IDs as removed in the permanent sample location index
+#'
+#' Marks existing rows for the given sample IDs as `"removed"` in the
+#' permanent sample index - the row itself is never deleted (see
+#' [record_sample_directory()] above), only this column is updated, so the
+#' index always shows both that a sample once existed and that it was later
+#' removed from the shared/global records. Also normalizes any blank
+#' `"removed"` value back to `""` before writing: an empty value round-trips
+#' through [io_write_tsv()]/[io_read_table()] as `NA` (`write.table()`
+#' writes an empty string as a blank field, and `read.table()` then reads a
+#' blank field back as `NA`), so without this normalization a "not yet
+#' removed" row would turn into the literal text `"NA"` the next time this
+#' file is written.
+#'
+#' @param sample_ids Character vector of sample IDs to mark as removed.
+#' @param config Named list of pipeline configuration (see
+#'   [load_config()]).
+#' @return `NULL`, invisibly. Does nothing (also invisibly `NULL`) if the
+#'   index file doesn't exist yet.
+#' @noRd
 mark_sample_removed = function(sample_ids, config) {
   index_dir = file.path(config$dirs$master_dir, config$dirs$all$sample_directory)
   index_file = file.path(index_dir, config$filenames$sample_directory)

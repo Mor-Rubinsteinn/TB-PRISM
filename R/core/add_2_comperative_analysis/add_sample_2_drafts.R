@@ -1,6 +1,39 @@
-# Making drafts for a single sample genome, 
-# and recording its ambiguous sites in each draft level.
-add_sample_2_drafts = function(draftdirs, 
+#' Write one sample's draft-level files and record its ambiguous sites at each level
+#'
+#' Reads the sample's full-genome position table, called-variant, and
+#' uncovered-position files, computes its "bad loci" (uncovered, ambiguous,
+#' or non-SNP-variant positions - see [sample_bad_loci()]), records that in
+#' the full-genome ambiguous-sites file (see [sample_draft_ambigous()]),
+#' then for each draft level: subsets the position/variant/uncovered tables
+#' down to that level's genomic positions, renumbers `#Pos` to the draft
+#' level's local (1-based, contiguous) coordinate system, writes the
+#' resulting draft-level files, and updates that level's ambiguous-sites
+#' record for this sample.
+#'
+#' @param draftdirs Character vector of paths to every non-full-genome
+#'   draft-level directory to write files into.
+#' @param sampleID A one-row data.frame/list with elements `ID`,
+#'   `LibNumber`, `postabfile`, `variantfile`, and `ucfile` (paths to the
+#'   sample's full-genome files).
+#' @param subdirs Named character vector giving the position-table and
+#'   called-files subdirectory names, with elements `postab_dir` and
+#'   `called_dir`.
+#' @param snppos A named list, one element per draft directory in
+#'   `draftdirs`, each a vector of the genomic positions included at that
+#'   draft level.
+#' @param ambigous_file_full Path to the full-genome level's ambiguous-sites
+#'   file.
+#' @param postab_colClasses Named `colClasses` vector used when reading the
+#'   position table, for [io_read_big_table()].
+#' @param uc_colClasses Named `colClasses` vector used when reading the
+#'   uncovered-position table, for [io_read_big_table()].
+#' @param n_cores Number of cores to use when reading large per-sample
+#'   tables.
+#' @return `NULL`, invisibly (via the implicit result of the final loop);
+#'   called for its side effect of writing files under `draftdirs` and
+#'   `ambigous_file_full`.
+#' @noRd
+add_sample_2_drafts = function(draftdirs,
                                sampleID, 
                                subdirs,
                                snppos,

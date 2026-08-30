@@ -1,3 +1,32 @@
+#' Write a single sample's human-readable identification report
+#'
+#' Writes a plain-text, section-by-section per-sample report: sample
+#' information, sequencing information, analysis/pipeline-version
+#' information, taxonomy, any flagged "concerns for further analysis"
+#' (columns matching `/failed/i` in `metadata` that are non-empty), mapping
+#' to the reference genome, drug resistance, and epidemiology/clustering -
+#' each section falling back to `"Not done"`/`"Not found"` text where the
+#' corresponding data is missing or empty. Written via
+#' [io_write_with_backup()] (writing to a temp file first and keeping a
+#' dated backup copy - see that function for why), so `filename` always ends
+#' up holding the most recently generated report.
+#'
+#' @param metadata A single-row data frame of the sample's metadata (e.g.
+#'   `metadata[i, ]` from the full pipeline metadata table); its `taxonomy_*`,
+#'   `mapping_*`, `lineage*`, `seq_*`, and `*failed*` columns drive the
+#'   corresponding report sections.
+#' @param filename Path to write the report to.
+#' @param general_info List with `pipeline_version`, `res_catalog`, and
+#'   `reference` used in the Analysis Information and reference-genome
+#'   sections.
+#' @param resistance This sample's resistance result (the per-drug list
+#'   produced by `get_resistance()`/[io_read_resistance()]), or an
+#'   empty/zero-length value if resistance analysis wasn't run.
+#' @param clusters Character vector of sample IDs in this sample's cluster
+#'   (including itself), `NA` if clustering wasn't run, or empty if the
+#'   sample wasn't assigned to any cluster.
+#' @return The path of the file written (see [io_write_with_backup()]).
+#' @noRd
 io_write_id_report = function(metadata,
                               filename,
                               general_info,

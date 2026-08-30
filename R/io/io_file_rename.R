@@ -1,4 +1,22 @@
 # renaming  directories and files.
+#' Rename/move a batch of files or directories, creating destination parents as needed
+#'
+#' Pairs `old_names[i]` with `new_names[i]` and renames each in turn.
+#' Missing source paths are dropped (with a warning) rather than aborting
+#' the whole batch. Destination parent directories are created up front via
+#' [io_create_dirs()]. Aborts (via [log_abort()]) if `old_names` and
+#' `new_names` differ in length, or if any individual [file.rename()] call
+#' fails - most commonly an "Invalid cross-device link" when source and
+#' destination sit on different filesystems/mounts, which is common on HPC
+#' setups that mix scratch/home/master_dir mounts.
+#'
+#' @param old_names Character vector of existing file/directory paths.
+#' @param new_names Character vector of destination paths, same length and
+#'   order as `old_names`.
+#' @param step_name Name of the calling pipeline step, used to label any
+#'   abort message logged via [log_abort()].
+#' @return `NULL`, invisibly. Called for its side effect of renaming files.
+#' @noRd
 io_rename = function(old_names, new_names, step_name) {
   if (length(old_names) != length(new_names))
     log_abort(step_name = step_name,

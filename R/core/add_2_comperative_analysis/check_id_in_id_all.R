@@ -1,4 +1,19 @@
-check_id_in_id_all = function(sample_id, 
+#' Filter a sample list down to samples present in the master comparative-analysis list
+#'
+#' A sample can be excluded from comparative analysis upstream (e.g. it
+#' failed the coverage-depth filter in `step_add_2_comparative_analysis()`).
+#' This drops any such sample from `sample_id` before clustering is
+#' attempted on it, logging a warning either way: if some but not all
+#' samples are missing, the run continues without them; if none are
+#' present, an empty result is returned so the calling step can exit early.
+#'
+#' @param sample_id A data.frame with an `id` column, the samples to check.
+#' @param sample_id_all A data.frame with an `id` column, the master list
+#'   of all samples currently in comparative analysis.
+#' @return `sample_id`, filtered down to rows whose `id` appears in
+#'   `sample_id_all$id` (possibly zero rows).
+#' @noRd
+check_id_in_id_all = function(sample_id,
                               sample_id_all) {
   if (!all(sample_id$id %in% sample_id_all$id)) {
     if (!any(sample_id$id %in% sample_id_all$id)) {

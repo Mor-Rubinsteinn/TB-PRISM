@@ -2,6 +2,22 @@
 # MTBseq reads from), refusing to touch any path that turns out to be a
 # real file instead, so a matching/pattern bug can't delete original data.
 # Files that don't exist are silently ignored (nothing to remove).
+#' Remove a set of paths that are expected to be symbolic links, refusing to delete real files
+#'
+#' A safety-guarded cleanup: only paths that resolve as actual symlinks
+#' ([Sys.readlink()] returns a non-empty target) are deleted. A path that
+#' exists but is a real file (not a symlink) means something is wrong in a
+#' way this function can't safely reason past, so it aborts (via
+#' [log_abort()]) rather than deleting it, since a matching/pattern bug
+#' upstream could otherwise cause original data to be destroyed. Paths that
+#' don't exist at all are silently ignored.
+#'
+#' @param files Character vector of paths expected to be symbolic links.
+#' @param step_name Name of the calling pipeline step, used to label any
+#'   abort message.
+#' @return `NULL`, invisibly. Called for its side effect of removing
+#'   symlinks.
+#' @noRd
 io_remove_symlinks = function(files, step_name = "") {
   if (length(files) == 0) return(invisible(NULL))
 

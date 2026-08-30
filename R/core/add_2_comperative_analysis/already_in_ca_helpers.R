@@ -1,10 +1,25 @@
-# Getting a sample information of sample ids, a list of directories 
-# in comparative analysis directory, and file patterns.
-# for each sample in metadata, check if it already has files matching the file
-# patterns in the given directories. If so, returning the original directory from
-# of this file (Usually the file in the comparative analysis is a symbolic link
-# to the original file).
-
+#' Check which samples already have files in the comparative-analysis directory
+#'
+#' For each sample in `metadata`, checks (in order: position table, then
+#' called-variant, then called-uncovered) whether a matching file already
+#' exists in the full-genome comparative-analysis directories. If so,
+#' resolves that file to its true origin directory (usually the
+#' comparative-analysis copy is a symbolic link back to the sample's
+#' project directory) via `normalizePath()`, and logs a human-readable
+#' summary of what was found (see [announce_prev_results()]).
+#'
+#' @param metadata A data.frame with an `ID` column, the samples being
+#'   added to comparative analysis.
+#' @param dirs Character vector of comparative-analysis directories to
+#'   check, named so that `dirs["Position_Tables"]` and `dirs["Called"]`
+#'   resolve to the position-table and called-files directories
+#'   respectively.
+#' @param patterns A list of file-name patterns, used elements
+#'   `pos_tab`, `called_varaint`, and `called_uncovered`.
+#' @return A named list, keyed by sample ID, of the origin directory found
+#'   for each sample that already has matching files. Samples with no
+#'   match are omitted.
+#' @noRd
 check_if_already_in_ca = function(metadata,
                                   dirs,
                                   patterns) {
@@ -57,9 +72,19 @@ check_if_already_in_ca = function(metadata,
   return(prev_dir)
  }
 
-# Getting a named list of directories. The names of the list are sample name.
-# Returning a message saying which sample was already added to comparative analysis
-# from which original directory.
+#' Format "already in comparative analysis" messages, grouped by origin directory
+#'
+#' Groups samples that share the exact same set of origin directories, then
+#' builds one human-readable message per group (picking singular/plural
+#' phrasing for both the sample count and the directory count), so that
+#' e.g. several samples that all came from the same previous run are
+#' reported together in a single message rather than one line each.
+#'
+#' @param prev_dir A named list (sample ID -> character vector of origin
+#'   directories), as returned by [check_if_already_in_ca()].
+#' @return A character vector of messages, one per distinct group of
+#'   samples sharing the same origin directory set.
+#' @noRd
 announce_prev_results = function(prev_dir) {
   m_d = "Samples were already added to comparative analysis from direcotries:"
   m1_d = "Sample ID was already added to comparative analysis from direcotries:"
@@ -99,6 +124,28 @@ announce_prev_results = function(prev_dir) {
 }
 
 
+#' Apply the configured policy for samples already in comparative analysis
+#'
+#' Decides what to do with samples that [check_if_already_in_ca()] found
+#' already have comparative-analysis files from a previous run, based on
+#' `already_in_ca`: `"skip"` drops them from `metadata`, `"replace"` keeps
+#' them (so this run's freshly-computed files overwrite the old ones),
+#' `"ask_user"` interactively asks which to keep (see
+#' [ask_user_already_ca()]), and `"quit"` aborts entirely. When
+#' `already_in_ca` is `"ask_user"` but the session isn't interactive (e.g.
+#' a batch/HPC run), there's no one to answer, so this falls back to
+#' `"replace"` with a warning rather than aborting over a sample that has
+#' simply been re-analyzed.
+#'
+#' @param metadata A data.frame with an `ID` column, the samples being
+#'   added to comparative analysis.
+#' @param prev_dir A named list (sample ID -> character vector of origin
+#'   directories) of samples already found in comparative analysis, as
+#'   returned by [check_if_already_in_ca()].
+#' @param already_in_ca Policy string: one of `"skip"`, `"replace"`,
+#'   `"ask_user"`, or `"quit"` (from `config$parameters$already_in_ca`).
+#' @return `metadata`, filtered according to the chosen policy.
+#' @noRd
 already_in_ca_decide = function(metadata, prev_dir, already_in_ca) {
 
   # A human isn't there to answer in a non-interactive (batch/HPC) session,

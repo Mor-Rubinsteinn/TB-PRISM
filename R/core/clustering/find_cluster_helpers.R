@@ -1,6 +1,20 @@
-#  Getting a pairwise distance matrix and a minimum distance cutoff.
-#  finding clusters with distances matching this cutoff.
-#  Returning a data.frame of sample id and cluster it belongs to.
+#' Turn a pairwise distance matrix into cluster assignments
+#'
+#' Agglomerative single-linkage clustering: any two samples with a distance
+#' `<= cutoff` are placed in the same cluster, and clusters transitively
+#' merge whenever they share a sample. Clusters are numbered arbitrarily
+#' (`"group_1"`, `"group_2"`, ...) in the order they're found; samples with
+#' no pairwise distance at or below `cutoff` are simply absent from the
+#' result (they don't get their own singleton group).
+#'
+#' @param mat A square, symmetric numeric distance matrix with sample IDs as
+#'   both row and column names.
+#' @param cutoff Maximum distance for two samples to be considered part of
+#'   the same cluster.
+#' @return A data.frame with columns `id` (sample ID) and `group` (cluster
+#'   name), one row per clustered sample. Empty (0-row, correctly typed) if
+#'   `mat` has no entries.
+#' @noRd
 matrix2cluster = function(mat, cutoff=0) {
   groups = data.frame(id = character(), group=character())
   if (length(mat) ==0) return(groups)
@@ -25,8 +39,24 @@ matrix2cluster = function(mat, cutoff=0) {
   return(groups)
 }
 
-# Getting a list of sample IDs and a data.frame of groups. keeping only one
-# sample from each group .
+#' Keep one representative sample per 0-SNP-identical group
+#'
+#' Given a set of sample IDs and their known groupings (typically the
+#' 0-SNP-identical clusters found in a previous run), drops every member of
+#' each group except one, so downstream pairwise comparison only has to
+#' handle one "stand-in" per cluster instead of every redundant sample.
+#' Within each group, the representative kept is the one that sorts first
+#' by ID (not chosen at random), so the same representative is picked every
+#' time this is run on the same data.
+#'
+#' @param ids Either a character vector of sample IDs, or a data.frame
+#'   containing an `id` column (in which case the whole data.frame is
+#'   filtered down to the kept rows and returned).
+#' @param group A data.frame with columns `id` and `group`, giving the
+#'   known grouping to deduplicate by.
+#' @return The de-duplicated version of `ids` (same type as the input: a
+#'   character vector, or a filtered data.frame).
+#' @noRd
 remove_redundancy = function(ids, group) {
   if (inherits(ids, "data.frame") & "id" %in% names(ids)) {
     id = remove_redundancy(ids$id, group = group)
@@ -44,7 +74,41 @@ remove_redundancy = function(ids, group) {
   return(ids)
 }
 
-# A function for getting distance matrices for potential clusters in a draft level
+#' Get a pairwise distance matrix for each potential cluster in a draft level
+#'
+#' For every candidate group in `pgroup`, runs MTBseq comparative analysis
+#' (via [get_dist_matrix()]) on just that group's samples and collects the
+#' resulting pairwise SNP-distance matrix. A random 3-letter stamp is used
+#' in the temporary project name for this run so that files from concurrent
+#' runs (or from a previous call) don't collide. Once every matrix's row
+#' names have been verified to match the samples that were supposed to be
+#' in that group, the intermediate comparative-analysis files created for
+#' this run are cleaned up (the final matrices are kept in memory, in the
+#' returned list, not re-read from disk by the caller).
+#'
+#' @param pgroup A data.frame with columns `id` (sample ID) and `group`
+#'   (candidate cluster name) - the potential clusters to compute distance
+#'   matrices for.
+#' @param sample_id A data.frame with columns `id` and `lib`, giving the
+#'   library number for every sample referenced in `pgroup`.
+#' @param draftdir Path to the draft-level directory to run the comparison
+#'   in.
+#' @param ref Name of the reference genome to pass to MTBseq.
+#' @param window If more than one variant occurs within this window in the
+#'   same sample, those positions are excluded from the comparison.
+#' @param maxdist SNP-distance cutoff passed through to MTBseq's TBjoin
+#'   step.
+#' @param output_steps A data.frame listing the directories/file-name
+#'   patterns of comparative-analysis output files, so stale files from a
+#'   previous run under the same project name can be removed first (see
+#'   [run_comparative_analysis()]).
+#' @param n_cores Number of cores to use for the comparison.
+#' @param project_dir The pipeline's working project directory, to return
+#'   to after the comparison (which temporarily changes the working
+#'   directory to `draftdir`).
+#' @return A named list of distance matrices, one per group in `pgroup`,
+#'   named by the group's name.
+#' @noRd
 pgroup_2_matrices =  function(pgroup,
                               sample_id,
                               draftdir,
@@ -86,8 +150,23 @@ pgroup_2_matrices =  function(pgroup,
 
 }
 
-# Checking if a certain sample has the files needed for running comparative 
-# analysis in a the draft-level directory.
+#' Filter samples down to those with the required files in a draft directory
+#'
+#' For each input file type listed in `input_steps`, checks whether exactly
+#' one matching file exists for every sample (identified by `<id>_<lib>`)
+#' in `draftdir`. A sample missing a file, or matching more than one file,
+#' for any required input type is dropped from the result (with a warning
+#' logged either way, so a silently-dropped sample is never invisible).
+#'
+#' @param sample_id A data.frame with columns `id` and `lib`.
+#' @param draftdir Path to the draft-level directory to check.
+#' @param input_steps A data.frame of required input file types, with
+#'   columns `dir` (subdirectory under `draftdir`) and `file_pattern` (a
+#'   pattern containing `<sampleid>` and/or `<lib>` placeholders, which are
+#'   replaced with wildcards here).
+#' @return `sample_id`, filtered down to the rows with exactly one matching
+#'   file for every required input type.
+#' @noRd
 sampleid_in_draftdir = function(sample_id,
                                 draftdir,
                                 input_steps) {
@@ -130,7 +209,35 @@ sampleid_in_draftdir = function(sample_id,
 }
 
 
-# A function for getting a group of samples and returning a pairwise distance matrix
+#' Run comparative analysis for a group of samples and read the resulting distance matrix
+#'
+#' Temporarily changes the working directory to `draftdir`, runs MTBseq
+#' comparative analysis on `sample_id` via [run_comparative_analysis()],
+#' then locates and reads back the pairwise SNP-distance matrix file that
+#' run produced. Aborts (saving the environment to `tmp.RData` for
+#' debugging) if the expected matrix file can't be found unambiguously, or
+#' if its sample names don't match the requested group.
+#'
+#' @param sample_id A data.frame with columns `id` and `lib` for the
+#'   samples to compare.
+#' @param draftdir Path to the draft-level directory to run the comparison
+#'   in.
+#' @param ref Name of the reference genome to pass to MTBseq.
+#' @param project_name MTBseq project name to use for this run; also used
+#'   to locate the resulting matrix file afterward.
+#' @param window If more than one variant occurs within this window in the
+#'   same sample, those positions are excluded from the comparison.
+#' @param maxdist SNP-distance cutoff passed through to MTBseq's TBjoin
+#'   step.
+#' @param output_steps A data.frame listing directories/file-name patterns
+#'   of comparative-analysis output files, passed through to
+#'   [run_comparative_analysis()] for cleaning up stale files.
+#' @param n_cores Number of cores to use for the comparison.
+#' @param project_dir The pipeline's working project directory, to return
+#'   to on exit.
+#' @return The pairwise SNP-distance matrix (samples x samples) produced by
+#'   this comparison.
+#' @noRd
 get_dist_matrix = function(sample_id,
                            draftdir,
                            ref = NULL,
@@ -177,6 +284,35 @@ get_dist_matrix = function(sample_id,
   }
 }
 
+#' Write a sample-ID file and run MTBseq's TBjoin comparative-analysis step
+#'
+#' Writes `sample_id` out as the MTBseq sample-ID file for `project_name`,
+#' removes any stale output files left over from a previous run under the
+#' same project name and sample count (except files already under a
+#' `Groups` subdirectory, which are kept since they're lightweight and may
+#' still be useful), then invokes MTBseq's TBjoin step on this project.
+#' Assumes the working directory is already `draftdir` (set by the caller).
+#'
+#' @param sample_id A data.frame with columns `id` and `lib` for the
+#'   samples to compare.
+#' @param draftdir Path to the draft-level directory the comparison runs
+#'   in.
+#' @param ref Name of the reference genome to pass to MTBseq.
+#' @param project_name MTBseq project name for this run.
+#' @param window If more than one variant occurs within this window in the
+#'   same sample, those positions are excluded from the comparison.
+#' @param output_steps A data.frame of output file types (with `dir` and
+#'   `file_pattern`, the latter containing `<project>`/`<nsamples>`
+#'   placeholders) whose stale prior-run files should be removed before
+#'   this run. If not a list with a `file_pattern` element, no cleanup is
+#'   performed.
+#' @param maxdist SNP-distance cutoff passed through to MTBseq's TBjoin
+#'   step.
+#' @param n_cores Number of cores to use for the comparison.
+#' @param project_dir The pipeline's working project directory, to return
+#'   to on exit.
+#' @return The value returned by [io_run_mtbseq()] for this TBjoin run.
+#' @noRd
 run_comparative_analysis = function(sample_id,
                                     draftdir,
                                     ref = NULL,
@@ -223,12 +359,25 @@ run_comparative_analysis = function(sample_id,
   return(tbjointcmd)
 }
 
-# Getting a list of data.frames. Each data.frame has two columns, sample ids and
-# the clusters/groups each sample belongs to. Merging all these data.frame into
-# one. This includes new names because the same name is used for different
-# clusters in different data.frame.
-# If the same sample appears in more than one data.frame, all the clusters it
-# belongs to will be merged to one big cluster.
+#' Merge multiple id/group tables into one, renumbering and unioning as needed
+#'
+#' Combines a list of `id`/`group` data.frames (each using its own
+#' independent `"group_N"` naming) into a single data.frame with a
+#' consistent, non-colliding set of group names. The first data.frame in
+#' the list is used as the starting point; each subsequent data.frame's
+#' groups are then folded in one at a time. If a group in a later
+#' data.frame shares any sample with an existing group in the merged
+#' result, the two are unioned (kept under the earliest/lowest-numbered
+#' group name); otherwise the group is added under a fresh, higher group
+#' number.
+#'
+#' @param pgroups A list of data.frames, each with columns `id` and
+#'   `group`. Empty/degenerate data.frames (fewer than 2 columns or 0 rows)
+#'   are ignored.
+#' @return A single data.frame with columns `id` and `group`, sorted by
+#'   group number (see [sort_group()]). Empty (0-row, correctly typed) if
+#'   `pgroups` is empty or contains no usable data.frames.
+#' @noRd
 merge_groups = function(pgroups = list()) {
   empty_group = data.frame(id=character(), group = character(), stringsAsFactors = F)
   if (length(pgroups) == 0) return(empty_group)
@@ -279,14 +428,25 @@ merge_groups = function(pgroups = list()) {
   return(pgroup)
 }
 
-# Getting a data.frame with two columns, sample ids and the clusters/groups
-# each sample belongs to. sorting by group names.
+#' Sort an id/group table by group number
+#'
+#' @param group A data.frame with a `group` column of the form
+#'   `"group_<n>"`.
+#' @return `group`, row-ordered by the numeric part of `group$group`.
+#' @noRd
 sort_group = function(group) {
   n = as.numeric(sub("group_", "", group$group))
   return(group[order(n), ])
 }
 
-# Filtering out groups that have no member in 'sample_id_new'
+#' Drop groups that contain none of the new samples
+#'
+#' @param group A data.frame with columns `id` and `group`.
+#' @param sample_id_new A data.frame (or anything with an `id` column) of
+#'   the newly-added samples of interest.
+#' @return `group`, filtered down to rows belonging to a group that
+#'   contains at least one sample from `sample_id_new`.
+#' @noRd
 group_only_new = function(group, sample_id_new) {
   sample_id_new_group = tapply(group$id, group$group, function(id)
     any(id %in% sample_id_new$id))
@@ -295,8 +455,33 @@ group_only_new = function(group, sample_id_new) {
 }
 
 
-# Splitting a single group into sub-groups of samples with identical unambigious, covered, 
-# loci which are not indels
+#' Split a group of 0-SNP-identical samples by matching ambiguous/uncovered loci
+#'
+#' Two samples can appear 0-SNP-distant from each other while still
+#' differing in which positions are ambiguous or uncovered - those
+#' positions simply weren't compared. This splits a single candidate group
+#' (already known to be 0-SNP-identical at the compared positions) into
+#' finer sub-groups so that only samples with an *exactly* matching set of
+#' ambiguous positions and an exactly matching set of uncovered positions
+#' end up considered truly interchangeable. Samples are only considered
+#' interchangeable if they match on BOTH the ambiguous-loci set and the
+#' uncovered-loci set, since MTBseq treats zero coverage and
+#' low-confidence-but-covered positions differently: zero coverage always
+#' excludes a position from the whole batch's phylo table, while an
+#' ambiguous covered position only dilutes the `--unambig` percentage.
+#' Samples missing from `badpos` altogether (no bad-loci information) are
+#' given a unique fake bad-loci string so they never match any other
+#' sample.
+#'
+#' @param pgroup A data.frame with columns `id` and `group`, all rows
+#'   belonging to a single candidate 0-SNP group.
+#' @param badpos A data.frame with columns `id`, `ambig_pos`, and
+#'   `unc_pos` (ambiguous and uncovered positions, as strings) for each
+#'   sample.
+#' @return A data.frame with columns `id` and `group`, the input group
+#'   split (and re-merged/renumbered via [merge_groups()]) into
+#'   sub-clusters of samples with identical bad-loci sets.
+#' @noRd
 filter_by_good_loci = function(pgroup, badpos) {
   # Samples are only considered interchangeable if they match on BOTH the
   # ambiguous-loci set and the uncovered-loci set, since MTBseq treats zero
@@ -324,8 +509,16 @@ filter_by_good_loci = function(pgroup, badpos) {
   return(splitgroups)
 }
 
-# Splitting groups into sub-groups of samples with identical unambigious, covered, 
-# loci which are not indels
+#' Apply [filter_by_good_loci()] across a list of candidate groups
+#'
+#' @param groups A list of candidate group data.frames (as produced by
+#'   [matrix2cluster()], e.g. one per draft-level cluster). Non-data.frame
+#'   elements and single-row data.frames are ignored (nothing to split).
+#' @param badpos A data.frame with columns `id`, `ambig_pos`, and
+#'   `unc_pos`, passed through to [filter_by_good_loci()].
+#' @return A single merged data.frame with columns `id` and `group` (see
+#'   [merge_groups()]), combining every group's finer sub-clusters.
+#' @noRd
 groups_by_good_loci = function(groups, badpos) {
   groups = groups[sapply(groups, class) == "data.frame"]
   groups = groups[sapply(groups, nrow) >1]
@@ -336,12 +529,29 @@ groups_by_good_loci = function(groups, badpos) {
   return(splitgroups)
 }
 
-# Getting a list of missing IDs, the list of new IDs to which we want to 
-# find clusters, the old potential groups which contain both groups of IDs, 
-# and the new potential groups where the missing IDs were not compared.
-# Returning a potential groups data.frame based on the new groups, 
-# but with the missing IDs added to the potential groups with the new IDs
-# to which they were supposed to be compared.
+#' Re-attach samples dropped from comparison back into the new potential groups
+#'
+#' A sample can go missing partway through clustering (e.g. it lacked the
+#' files needed for comparison at this draft level - see
+#' [sampleid_in_draftdir()]). This puts each such sample back into the
+#' new-level potential groups, attached to whichever new-level group(s) its
+#' former group-mates (from `old_pgroup`, restricted to `new_ids`) ended up
+#' in - so it isn't silently dropped from being screened at coarser draft
+#' levels just because it was momentarily uncomparable.
+#'
+#' @param missing_ids Character vector of sample IDs that dropped out of
+#'   comparison at this draft level.
+#' @param new_ids Character vector of sample IDs that were actually
+#'   compared and have groups in `new_pgroup`.
+#' @param old_pgroup A data.frame with columns `id` and `group`: the
+#'   potential groups before this draft level's comparison (still contains
+#'   `missing_ids`).
+#' @param new_pgroup A data.frame with columns `id` and `group`: the
+#'   potential groups resulting from this draft level's comparison (does
+#'   not contain `missing_ids`).
+#' @return `new_pgroup` with rows added for each sample in `missing_ids`,
+#'   attached to the new group(s) corresponding to its old group-mates.
+#' @noRd
 add_missing_ids = function(missing_ids, new_ids, old_pgroup, new_pgroup) {
   if (length(missing_ids) > 0) {
     for (g in unique(old_pgroup$group[old_pgroup$id %in% missing_ids])) {

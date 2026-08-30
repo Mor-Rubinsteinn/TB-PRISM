@@ -1,4 +1,18 @@
 # Copying a directory or a file.
+#' Recursively copy a file or directory, so the destination holds the source's contents directly
+#'
+#' Unlike `file.copy(recursive = TRUE)`, which nests a copy of `old_name`
+#' *inside* `new_name`, this recurses child-by-child so `new_name` ends up
+#' holding `old_name`'s contents directly - the layout every caller expects.
+#' Logs a warning (rather than erroring) and returns `FALSE` if `old_name`
+#' doesn't exist or an individual file copy fails, so a partial failure
+#' doesn't abort the whole tree copy.
+#'
+#' @param old_name Path to the source file or directory.
+#' @param new_name Path to the destination file or directory.
+#' @return Invisibly, `TRUE` if every file was copied successfully, `FALSE`
+#'   if any part of the copy failed.
+#' @noRd
 io_copy = function(old_name, new_name) {
   if (!file.exists(old_name)) {
     logger::log_warn(paste(paste(old_name, collapse = "\n"), ": no such file or directory"))

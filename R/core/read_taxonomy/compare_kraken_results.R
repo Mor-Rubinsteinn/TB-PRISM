@@ -1,10 +1,25 @@
-# Getting the summary of results of kraken2 of a certain run, and all previous
-# kraken2 results. Checking if there are common samples, and if so, how similar
-# are their results.
-# Returning a named list of the samples that already appear in the table of all
-# previous kraken results. The sample names are the names of the list, and the
-# content for each sample is a string detailing the difference between current and
-# previous results.
+#' Compare this run's Kraken2 summary against the cross-run history, per sample
+#'
+#' For every sample in `kraken` that also appears in `all_kraken` (i.e. it
+#' was already run through Kraken2 before, possibly in a different project
+#' or with a different database version), compares the two summary rows
+#' (see [get_kraken_diff()]) and classifies the result as identical,
+#' similar-enough (within `kraken_compare_cutoffs`, see [is_similar()]), or
+#' meaningfully different, logging a message either way.
+#'
+#' @param kraken A data.frame of this run's Kraken2 summary results, with a
+#'   `SampleID` column.
+#' @param all_kraken A data.frame of all previous runs' Kraken2 summary
+#'   results (across every project), with a `SampleID` and `dir` column.
+#' @param kraken_compare_cutoffs A list of thresholds under which a
+#'   difference is still considered "similar" (see [is_similar()] for the
+#'   recognized names); differences are treated strictly if this is empty.
+#' @return `NULL` if no sample in `kraken` appears in `all_kraken`.
+#'   Otherwise a named list (one element per overlapping sample, named by
+#'   `SampleID`) of `list(msg, diff_table)` pairs: `msg` is a
+#'   human-readable summary sentence, and `diff_table` is the data.frame of
+#'   differences from [get_kraken_diff()] (0 rows if identical).
+#' @noRd
 compare_kraken_results = function(kraken,
                                   all_kraken,
                                   kraken_compare_cutoffs) {
@@ -54,7 +69,18 @@ compare_kraken_results = function(kraken,
   return(kraken_compare)
 }
 
-# Converting columns in a data.frame, which can be converted into numeric to numeric values
+#' Convert any column that parses cleanly as numeric to numeric
+#'
+#' Leaves a column untouched (including its `NA`s) if `as.numeric()`
+#' produces a different pattern of `NA`s than the original - i.e. only
+#' converts columns where every non-`NA` value genuinely parses as a
+#' number, so a text column that happens to contain some numeric-looking
+#' values isn't silently coerced.
+#'
+#' @param df A data.frame.
+#' @return `df` with columns replaced by their numeric version wherever
+#'   that conversion is lossless with respect to `NA`s.
+#' @noRd
 df_numeric = function(df) {
   df |>
   dplyr::mutate(
@@ -68,7 +94,21 @@ df_numeric = function(df) {
   )
 }
 
-# Getting a table of all differences between 2 rows of a kraken summary table.
+#' Diff two Kraken2 summary rows for the same sample
+#'
+#' Compares `id_kraken` and `id_kraken_inall` (already reduced to a single
+#' sample's row each) column by column, ignoring any column whose name
+#' starts with `"dir"` (the origin-directory bookkeeping column, not part
+#' of the actual Kraken2 result), and collects every column where the
+#' values differ.
+#'
+#' @param id_kraken A single-row data.frame/list: this run's summary
+#'   values for the sample.
+#' @param id_kraken_inall A single-row data.frame/list, with the same
+#'   column names as `id_kraken`: the previous run's summary values.
+#' @return A data.frame with one row per differing column (row names are
+#'   the column names) and two columns, `"Previous run"` and `"This run"`.
+#' @noRd
 get_kraken_diff = function(id_kraken,
                            id_kraken_inall) {
   # Ignoring the directory category when comparing two results
@@ -82,14 +122,30 @@ get_kraken_diff = function(id_kraken,
   return(differences_table)
 }
 
-# Often, for different versions of the database,
-# or different analysis runs of the same sequncing,
-# there maybe slight differences in the kraken2 results.
-# These cases may still be considered as similar results.
-# The differences are usually in the annotations that get few
-# reads assigned to them, or there maybe small differences in the
-# percentages of reads assigned to a taxon.
-
+#' Decide whether a Kraken2 diff table still counts as "similar enough"
+#'
+#' Often, for different versions of the database, or different analysis
+#' runs of the same sequencing, there may be slight differences in the
+#' Kraken2 results. These cases may still be considered similar results.
+#' The differences are usually in the annotations that get few reads
+#' assigned to them, or there may be small differences in the percentages
+#' of reads assigned to a taxon. This progressively discards rows of
+#' `diff_table` that fall within the configured tolerances (an annotation
+#' whose percentage never exceeds `max_percentge` in either run, or a
+#' percentage that changed by less than `percentage_diff`) and returns
+#' whether anything is left worth flagging.
+#'
+#' @param diff_table A data.frame of differing rows/columns, as returned by
+#'   [get_kraken_diff()].
+#' @param kraken_compare_cutoffs A list of tolerances; recognized names are
+#'   `max_percentge` (ignore an annotation whose percentage is below this
+#'   in both runs) and `percentage_diff` (ignore a percentage difference
+#'   smaller than this). If empty, no tolerance is applied and any
+#'   difference at all counts as "not similar".
+#' @return `TRUE` if every difference in `diff_table` falls within the
+#'   configured tolerances (or `diff_table` was already empty), `FALSE`
+#'   otherwise.
+#' @noRd
 is_similar = function(diff_table, kraken_compare_cutoffs) {
   # Ignoring different annotations,
   # when the percentage of reads for these annotation are
@@ -138,7 +194,18 @@ is_similar = function(diff_table, kraken_compare_cutoffs) {
   return(nrow(diff_table) == 0)
 }
 
-# Transforming a data.frame of differences into text
+#' Render a diff table as a fixed-width, tab-separated text block
+#'
+#' Pads every column (including the row-name column, moved to the front
+#' with a blank header) with trailing spaces so that values line up when
+#' displayed in a monospaced log, then joins everything with tabs and
+#' newlines.
+#'
+#' @param diff_table A data.frame of differences, as returned by
+#'   [get_kraken_diff()].
+#' @return A single character string: the header row plus one line per
+#'   difference, tab-separated and column-aligned.
+#' @noRd
 diff_table2msg = function(diff_table) {
   diff_table = data.frame(rownames(diff_table), diff_table, check.names = F)
   names(diff_table)[1] = ""

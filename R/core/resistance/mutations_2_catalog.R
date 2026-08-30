@@ -1,13 +1,34 @@
-# Getting a table of mutations found in a certain sample. The function compares
-# This table to the catalog of mutations and to a data.frame of genomic regions. 
-# Each region corresponds to a gene or an upstream region of a gene. It searches
-# the regions by the gene name.
-# 
-#  The output is a table of mutation with the information from the catalog. 
-# 
-mutations_2_catalog = function(mut_table, 
+#' Attach catalog resistance information to a sample's found mutations
+#'
+#' Given a table of mutations found in a sample (each already carrying a
+#' catalog mutation `ID`, e.g. from [find_mutations_in_mcatalog()]), looks
+#' up each mutation's `variant` string from `mcatalog`'s `INFO` field, then
+#' pulls in that variant's full catalog row (confidence grades, gene, etc.)
+#' from `vcatalog`. Also computes each mutation's position relative to its
+#' gene (`gene_pos`, via [get_gene_pos()]) and the affected codon number
+#' (`codon_number`, via [get_codon_number()]).
+#'
+#' Every mutation's `variant` is expected to already exist in `vcatalog` at
+#' this point; if not, this errors naming the offending variant(s), since
+#' that indicates the mutation catalog is out of date with the
+#' variant-calling results.
+#'
+#' @param mut_table This sample's found mutations, with an `ID` column
+#'   matching entries in `mcatalog`.
+#' @param mcatalog The mutation catalog (`ID` -> `INFO` containing
+#'   `graded_variant=<variant>`).
+#' @param vcatalog The variant catalog (one row per variant, with
+#'   confidence grades and other resistance information).
+#' @param res_region Resistance-region coordinate table, used to compute
+#'   `gene_pos`.
+#' @return `vcatalog` rows for each of `mut_table`'s mutations (in
+#'   `mut_table`'s row order), with `COV`/`FREQ`/`POS`/`REF`/`ALT`
+#'   overridden from `mut_table`, plus added `gene_pos` and `codon_number`
+#'   columns.
+#' @noRd
+mutations_2_catalog = function(mut_table,
                                mcatalog,
-                               vcatalog, 
+                               vcatalog,
                                res_region) {
   mut_table$variant = sapply(mut_table$ID, function(x) {
     mcatalog$INFO[mcatalog$ID == x] |>

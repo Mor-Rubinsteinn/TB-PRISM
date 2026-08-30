@@ -1,3 +1,22 @@
+#' Flag samples that fail read-quality cutoffs before running MTBseq
+#'
+#' Checked before MTBseq's alignment/variant-calling steps: samples with too
+#' few total bases across their paired reads, or read GC content outside
+#' the range typical for MTBC, are likely to give poor results and are
+#' flagged. Failure reasons for a sample are combined into one message if
+#' it fails both checks.
+#'
+#' @param metadata Sample metadata with `ID` column.
+#' @param qc_stat MultiQC per-fastq-file general statistics table.
+#' @param qc_cutoffs Cutoff config with `nbase` (minimum combined R1+R2
+#'   base count) and `mingc`/`maxgc` (acceptable GC percent range).
+#' @param fastq_patterns Regex patterns identifying fastq filenames, used
+#'   (with the `.fq`/`.fastq` suffix stripped) to match `qc_stat` rows back
+#'   to samples.
+#' @return A list with `good` (logical vector, one per `metadata` row) and
+#'   `failed` (character vector of failure explanations, `""` for samples
+#'   that passed).
+#' @noRd
 check_qc = function(metadata,
                     qc_stat,
                     qc_cutoffs,

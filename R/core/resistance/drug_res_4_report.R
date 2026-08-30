@@ -1,3 +1,25 @@
+#' Format a group of drugs' resistance results into report table rows
+#'
+#' Turns a list of per-drug resistance results (as produced by
+#' [get_resistance()]) into a flat data.frame ready to be written into a
+#' sample report: one row per drug for `report_mode == "status"` (just the
+#' genomic-resistance summary), or one row per drug plus one extra row per
+#' reported mutation otherwise (via [reportmut()], which also decides which
+#' mutations qualify for `report_mode`). When a drug has more than one
+#' reported mutation, the `Drug`/`Genomic Resistance` cells are blanked on
+#' the extra rows so the drug name isn't repeated. A row of underscores is
+#' appended after each drug's block (see [add_end_line()]) as a visual
+#' separator.
+#'
+#' @param reslist Named list of per-drug resistance results (drug -> list
+#'   with `$summary` and `$mutations`).
+#' @param report_mode One of [reportmut()]'s `what` values (e.g. `"status"`,
+#'   `"high"`, `"all"`), controlling which mutations are included per drug.
+#' @param resmut_names Column names to keep from each drug's mutation table
+#'   and to include (blank-filled if absent) in the final data.frame.
+#' @return A data.frame with columns `Drug`, `Genomic Resistance`, and
+#'   `resmut_names`, with one or more rows per drug.
+#' @noRd
 res_4_report  = function(reslist, report_mode, resmut_names) {
   # If only the summary is required, getting summary for each drug
   if (report_mode == "status") {
@@ -46,8 +68,26 @@ res_4_report  = function(reslist, report_mode, resmut_names) {
 }
 
 
-drug_res_4_report = function(filename, 
-                             drugs, 
+#' Read a sample's resistance report file and format it for the final report
+#'
+#' Always includes first-line drugs. Second-line drugs are included
+#' according to `report_res_mutations$report_2line`: always (`"yes"`),
+#' never (`"no"`), or only if at least one first-line drug's genomic
+#' resistance summary indicates "high probability" or "conferring"
+#' resistance (`"high_1line"`).
+#'
+#' @param filename Path to the sample's resistance report file (as written
+#'   by `io_write_res_report()`).
+#' @param drugs Named list with `first_line` and `second_line` elements,
+#'   each a named vector/list of drug codes.
+#' @param report_res_mutations Config sub-list with `first_line_mutations`,
+#'   `second_line_mutations` (both `report_mode` values for [reportmut()])
+#'   and `report_2line` (as described above).
+#' @return A data.frame of formatted report rows for the included drugs (see
+#'   [res_4_report()]).
+#' @noRd
+drug_res_4_report = function(filename,
+                             drugs,
                              report_res_mutations) {
   # Read file with resistance results
   resistance = io_read_resistance(filename, 

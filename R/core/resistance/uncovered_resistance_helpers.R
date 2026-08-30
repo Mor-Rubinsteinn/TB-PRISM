@@ -1,4 +1,22 @@
-get_uncovered_gene_pos = function(a, 
+#' Convert an uncovered position range to a position relative to its gene
+#'
+#' Like [get_gene_pos()] but for an uncovered-region "mutation" whose `POS`
+#' is a `"<start> to <end>"` range string rather than a single position; the
+#' whole range must fall within a single resistance region, or this errors
+#' naming the offending range. Handles strand direction the same way
+#' [get_gene_pos()] does (forward from the region's start on the plus
+#' strand, backward from its end on the minus strand), including for
+#' upstream regions, and returns the result in the same `"<start> to <end>"`
+#' range format (reversed order for minus-strand genes, since gene-relative
+#' coordinates run opposite to genomic ones there).
+#'
+#' @param a A data.frame of uncovered "mutations" with a `POS` column
+#'   holding `"<start> to <end>"` range strings.
+#' @param res_region Resistance-region coordinate table.
+#' @return A character vector, one gene-relative `"<start> to <end>"` range
+#'   string per row of `a`.
+#' @noRd
+get_uncovered_gene_pos = function(a,
                                   res_region) {
   sapply(seq_len(nrow(a)), function(i) {
     position = strsplit(a$POS[i], split = " *to *")[[1]]
@@ -27,6 +45,22 @@ get_uncovered_gene_pos = function(a,
 }
 
 
+#' Merge adjacent uncovered positions into single deletion-range rows
+#'
+#' Groups consecutive uncovered positions that belong to the same
+#' resistance region into one row per contiguous stretch, collapsing `POS`
+#' and `gene_pos` into `"<first> to <last>"` range strings and concatenating
+#' the individual `Ref` bases. Positions are grouped by resistance region
+#' name plus a running "gap count" (`posd`, incremented whenever there's a
+#' break in genomic position continuity), so a break in coverage always
+#' starts a new group even within the same region.
+#'
+#' @param u A data.frame of uncovered positions (already restricted to
+#'   resistance-relevant, individually-numbered rows), with `POS`,
+#'   `ResistanceRegion`, `gene_pos`, `Ref` columns.
+#' @return A data.frame with one row per contiguous uncovered stretch;
+#'   `u` unchanged if `NULL` or empty.
+#' @noRd
 merge_uncovered = function(u) {
   if (is.null(u) || nrow(u) ==0) return(u)
   
@@ -51,8 +85,20 @@ merge_uncovered = function(u) {
 }
 
 
-# Keeping only uncovered regions that probably represent deletion, as indicated 
-# by their length 
+#' Keep only uncovered stretches long enough to plausibly be real deletions
+#'
+#' Short gaps in coverage are usually just sequencing noise rather than
+#' genuine deletions; this identifies contiguous runs of uncovered
+#' positions (by looking for breaks in consecutive `POS` values) and keeps
+#' only rows belonging to a run at least `uc_length` positions long.
+#'
+#' @param u A data.frame of uncovered positions with a `POS` column, or
+#'   `NULL`/all-`NA`/empty.
+#' @param uc_length Minimum length (in bases) of a contiguous uncovered run
+#'   to keep.
+#' @return The subset of `u`'s rows belonging to a long-enough run; `NULL`
+#'   if none qualify, or `u` unchanged if `NULL`/empty to begin with.
+#' @noRd
 large_deletions = function(u, uc_length = 0) {
   if ((is.null(u) || all(is.na(u))) || nrow(u) ==0) return(u)
   d = diff(u$POS)

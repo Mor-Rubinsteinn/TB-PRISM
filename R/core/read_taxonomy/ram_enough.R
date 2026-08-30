@@ -1,5 +1,20 @@
-# Checking if there is enough available memory to copy the content of 'path' into it
-
+#' Check whether there's enough available RAM to hold a directory's contents
+#'
+#' Reads `MemAvailable` directly from `/proc/meminfo` (rather than parsing
+#' the text output of `free`, whose column layout - and units, historically
+#' a source of an off-by-1024 bug here - isn't guaranteed to stay stable
+#' across locales/versions; `/proc/meminfo` values are always reported in
+#' kB), and compares it against the total size of `path` (e.g. before
+#' copying a Kraken2 database into a RAM-backed location).
+#'
+#' @param path Path to a directory whose total size should fit in memory.
+#' @param safe_margin Multiplier applied to `path`'s size before comparing
+#'   to available memory, to require some headroom rather than an exact
+#'   fit.
+#' @return `TRUE` if available memory exceeds `path`'s size times
+#'   `safe_margin`; `FALSE` otherwise, including if `MemAvailable` couldn't
+#'   be read (logged as a warning, erring on the side of "not enough RAM").
+#' @noRd
 ram_enough = function(path, safe_margin = 1.01) {
   # Reading MemAvailable directly from /proc/meminfo instead of parsing the
   # text output of `free`, whose column layout (and units, historically a

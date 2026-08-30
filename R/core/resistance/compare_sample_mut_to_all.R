@@ -1,18 +1,26 @@
-# Getting a sample name, a list of mutation IDs found in this sample, and a 
-# data.frame with all previous samples and all mutations found in each sample.
-# Checking if the new sample name appears in the table. If so, checking if all 
-# its mutations appear in the table as present in this sample. if no - giving a 
-# warning. 
-# Returning a list containing a data.frame with this sample name and all its 
-# mutations to add to the global data.frame. If all its mutations are already
-# recorded in the global data.frame, so there is no new information, returning 
-# an empty data.frame.
-# If a sample has no mutation, it will be recorded as if it has a mutation and 
-# the ID of this mutation is 0.
-# If this sample already appears in the global table, but with different mutations,
-# returning a list with one data.frame of the previously recorded mutations 
-# for this sample, and one data.frame with new mutations found in this sample.
-
+#' Reconcile one sample's found mutations against the cross-run mutation log
+#'
+#' `all_sample_mut` is a shared, ever-growing table (one row per
+#' sample/mutation-ID pair) recording which catalog mutations were found in
+#' every sample ever processed. This checks whether `samplename` already has
+#' an entry there and, if so, whether its mutation set matches what was just
+#' found again (logging a warning if not - e.g. the catalog or variant
+#' calling changed between runs).
+#'
+#' If a sample has no mutations at all, it is still recorded, using a
+#' sentinel mutation ID of `0`, so that "this sample was analyzed and found
+#' clean" is distinguishable from "this sample was never analyzed".
+#'
+#' @param samplename Sample ID.
+#' @param mutation_id Integer/character vector of catalog mutation IDs found
+#'   in this sample (possibly empty).
+#' @param all_sample_mut The shared data.frame of all samples' mutations,
+#'   with `samplename` and `mutation_id` columns.
+#' @return A list with `old_mut` (this sample's previously-recorded rows in
+#'   `all_sample_mut`, if any) and `new_mut` (the rows to append for this
+#'   run - empty if the mutation set is unchanged from before, so there is
+#'   nothing new to record).
+#' @noRd
 compare_sample_mut_to_all = function(samplename, mutation_id, all_sample_mut) {
   
   # A table with sample name and mutation id

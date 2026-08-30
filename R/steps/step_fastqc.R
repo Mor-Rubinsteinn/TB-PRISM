@@ -30,6 +30,7 @@ step_fastqc <- function(config, project_dir) {
   metadatafile = file.path(project_dir,
                            config$filenames$metadata)
   metadata = read.delim(metadatafile, stringsAsFactors = F, check.names = F)
+  input_files = input_files[input_files %in% c(metadata$R1_raw_file, metadata$R2_raw_file)]
 
   # 4. Find sample IDs for which the analysis was already run.
   # We don't need to run it again
@@ -67,17 +68,22 @@ step_fastqc <- function(config, project_dir) {
   # 7. run multiqc
 
   # Checking if we already ran multiqc
-  multiqc_dir = io_list_input_files(fastqc_dir,
+  multiqc_dirs = io_list_input_files(fastqc_dir,
                                     patterns = config$filename_patterns$multiqc_dir,
                                     step_name = step_name)
-  statfile = lapply(multiqc_dir, io_list_input_files,
+  statfile = lapply(multiqc_dirs, io_list_input_files,
                     patterns = config$filenames$multiqc_stat,
                     step_name = step_name)
   statfile = unlist(statfile)
   if (length(statfile) > 0)
     statfile = statfile[file.exists(statfile)]
+  
+  final_multiqc_dir <- file.path(fastqc_dir,
+                         config$dirs$this_project$multiqc_dir)
+  
   while (length(statfile) >0) {
     f = statfile[1]
+    multiqc_dir = dirname(f)
     qc_stat = io_read_table(f)
     # Making sure all samples appear in the statistics file. qc_stat$Sample
     # is the full filename stem (e.g. "22TBS0511_S9_R1") without its
@@ -88,24 +94,28 @@ step_fastqc <- function(config, project_dir) {
       grep(paste0("^", x, "\\."), basename(input_files)))
     ind = unlist(ind)
     if (all(sort(ind) == seq_len(length(input_files)))) {
-      old_multiqc_dir = dirname(f)
-      new_multiqc_dir <- old_multiqc_dir |>
-        stringr::str_replace(basename(old_multiqc_dir),
-                             config$dirs$this_project$multiqc_dir)
-      if (old_multiqc_dir != new_multiqc_dir) {
-        io_copy(old_multiqc_dir, new_multiqc_dir)
-        new_multiqc_file <- new_multiqc_dir |>
+        if (multiqc_dir != final_multiqc_dir) {
+        io_copy(multiqc_dir, final_multiqc_dir)
+        new_multiqc_file <- final_multiqc_dir |>
           stringr::str_replace("_data$", "_report.html")
-        old_multiqc_file <- old_multiqc_dir |>
+        old_multiqc_file <- multiqc_dir |>
           stringr::str_replace("_data_", "_report_") |>
           stringr::str_c(".html")
         io_copy(old_multiqc_file, new_multiqc_file)
       }
       logger::log_info("\n")
       return(invisible())
+    } else {
+      if (multiqc_dir == final_multiqc_dir) {
+        new_dirname = multiqc_dir
+        while (dir.exists(new_dirname))
+          new_dirname = paste(new_dirname, "a", sep = "_")
+        io_rename(multiqc_dir, new_dirname)
+      }
     }
     statfile = statfile[-1]
   }
+  
   io_run_multiqc(dir = fastqc_dir, env = config$conda_env$multiqc)
   logger::log_info("\n")
 

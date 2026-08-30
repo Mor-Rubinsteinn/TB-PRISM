@@ -1,4 +1,23 @@
-# A function for getting the n most abundant annotations for a specific taxonomic level
+#' Get the N most abundant taxa at one taxonomic level, from a Kraken2 report
+#'
+#' Filters the raw Kraken2 report lines down to the given taxonomic level
+#' (identified by its rank symbol, e.g. `"S"` for species), parses out the
+#' percentage of reads, read count, and scientific name from each line,
+#' sorts by read count descending, and flattens the top `n` into a single
+#' wide row (`"<n>st <taxonname>"`, `"<n>st <taxonname> percentage of
+#' fragments"`, ... columns) suitable for combining into a one-row-per-sample
+#' summary table.
+#'
+#' @param report Character vector of lines from a Kraken2 report file.
+#' @param taxonname Human-readable label for this taxonomic level (e.g.
+#'   `"species"`), used to build output column names.
+#' @param taxonsymbol Kraken2 rank-code symbol identifying this taxonomic
+#'   level in the report (e.g. `"S"`).
+#' @param n Number of top taxa to keep.
+#' @return `NULL` if `n < 1`. Otherwise a one-row, wide data.frame with `n`
+#'   pairs of columns (scientific name and percentage), blank-filled if
+#'   fewer than `n` taxa exist at this level.
+#' @noRd
 get_top_taxon = function(report, taxonname, taxonsymbol, n=2) {
   if (n < 1) return(NULL)
   
@@ -45,7 +64,18 @@ get_top_taxon = function(report, taxonname, taxonsymbol, n=2) {
   return(top_taxon)
 }
 
-# Getting a one-line information with most abundant taxa for chosen taxonomic levels
+#' Get the most abundant taxa for every configured taxonomic level
+#'
+#' Runs [get_top_taxon()] once per taxonomic level listed in `config`, and
+#' column-binds the results into a single one-row summary.
+#'
+#' @param report Character vector of lines from a Kraken2 report file.
+#' @param config A list with parallel vectors `taxonnames` (human-readable
+#'   labels), `taxonsymbols` (Kraken2 rank-code symbols), and `ntop`
+#'   (number of top taxa to keep per level).
+#' @return A one-row data.frame combining [get_top_taxon()]'s output across
+#'   every configured taxonomic level.
+#' @noRd
 get_top_taxa = function(report, config) {
   top_taxa = lapply(seq_len(length(config$taxonnames)), function(i)
     get_top_taxon(report, 

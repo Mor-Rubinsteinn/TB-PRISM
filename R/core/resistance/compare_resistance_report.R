@@ -1,3 +1,22 @@
+#' Compare a newly-computed resistance report to a previous one for a sample
+#'
+#' Used by `resolve_resistance_updates()` to decide whether a sample's
+#' freshly-computed resistance result should overwrite the one already on
+#' file in the shared results archive. Both `old_res` and `new_res` are the
+#' per-drug lists produced by [get_resistance()] (or read back with
+#' `io_read_resistance()`): named by drug, each element a list with
+#' `$summary` (free text) and `$mutations` (a mutation table, or `NULL`).
+#'
+#' Comparison proceeds from coarse to fine: drug names present/absent, then
+#' (for drugs present in both) each drug's summary text, then its mutation
+#' table - ignoring coverage/frequency columns, which are expected to differ
+#' between sequencing runs of the same sample.
+#'
+#' @param old_res Previous resistance result (named list by drug).
+#' @param new_res Newly-computed resistance result (named list by drug).
+#' @return A character vector of human-readable difference descriptions, one
+#'   block per drug that differs (empty if the two reports are equivalent).
+#' @noRd
 compare_resistance_report = function(old_res, new_res) {
   if (equal_values(old_res, new_res)) return(character())
 
@@ -34,6 +53,18 @@ compare_resistance_report = function(old_res, new_res) {
   return(difflist)
 }
 
+#' Compare the mutation tables of one drug between two resistance results
+#'
+#' Ignores coverage-depth and allele-frequency columns (`Cov`/`Freq`), which
+#' are expected to vary between sequencing runs even for the same sample and
+#' the same underlying mutations.
+#'
+#' @param dnew_res The new resistance result for one drug (a list with
+#'   `$mutations`, as produced by [get_resistance()]).
+#' @param dold_res The previous resistance result for the same drug.
+#' @return A character vector of difference descriptions (empty if the
+#'   mutation tables are equivalent once `Cov`/`Freq` are ignored).
+#' @noRd
 compare_mutations = function(dnew_res, dold_res) {
   new_drugmut = dnew_res$mutations
   old_drugmut = dold_res$mutations
@@ -60,6 +91,16 @@ compare_mutations = function(dnew_res, dold_res) {
   return(difflist)
 }
 
+#' Report cases where one drug-mutation table has rows and the other doesn't
+#'
+#' @param new_drugmut The new mutation table for a drug (possibly zero-row).
+#' @param old_drugmut The previous mutation table for the same drug
+#'   (possibly zero-row).
+#' @return `"both empty"` if both are empty, `NULL` if both are non-empty
+#'   (nothing to report here - cell-by-cell differences are reported
+#'   elsewhere), or a message naming the gene/substitution/confidence found
+#'   on the non-empty side.
+#' @noRd
 check_empty = function(new_drugmut, old_drugmut) {
   if (length(new_drugmut) ==0) {
     if (length(old_drugmut) == 0) {
@@ -81,7 +122,17 @@ check_empty = function(new_drugmut, old_drugmut) {
   return(NULL)
 }
 
-# Checking for variants that appear only in the new or only in the old results
+#' Find gene/substitution combinations unique to one side of a comparison
+#'
+#' Builds a `"Gene Subst"` identifier for every row of each table and reports
+#' which identifiers appear only in the new results and which appear only in
+#' the old results.
+#'
+#' @param new_drugmut The new mutation table for a drug.
+#' @param old_drugmut The previous mutation table for the same drug.
+#' @return A character vector with up to two messages (new-only variants,
+#'   old-only variants); empty if the two tables cover the same variants.
+#' @noRd
 compare_variants = function(new_drugmut, old_drugmut) {
   difflist = c()
   new_var = paste(new_drugmut$Gene, new_drugmut$Subst)
@@ -97,7 +148,21 @@ compare_variants = function(new_drugmut, old_drugmut) {
   return(difflist)
 }
 
-# Checking for cases where one report has NA where the other have something
+#' Report cells that are `NA` on one side and a real value on the other
+#'
+#' Cell-by-cell comparison of a drug's new and old mutation tables, looking
+#' specifically for positions that became (or stopped being) `NA`. Only
+#' meaningful when both tables have rows for at least one variant - if either
+#' side has zero mutations, [check_empty()] already reports that difference,
+#' so this returns immediately.
+#'
+#' @param drug Drug name/code, used only to label the resulting messages.
+#' @param new_drugmut The new mutation table for `drug`.
+#' @param old_drugmut The previous mutation table for `drug`.
+#' @return A character vector of `"<drug>: <column>: new results: ...; old
+#'   results: ..."` messages, one per cell that is `NA` on exactly one side
+#'   (empty if none).
+#' @noRd
 check_NA = function(drug, new_drugmut, old_drugmut) {
   # Nothing to compare cell-by-cell when either side has no mutations at
   # all (the common case) - compare_mutations()'s own check_empty() already
@@ -132,6 +197,13 @@ check_NA = function(drug, new_drugmut, old_drugmut) {
   return(difflist)
 }
 
+#' Report drugs present in one resistance result but not the other
+#'
+#' @param new_res The new resistance result (named list by drug).
+#' @param old_res The previous resistance result (named list by drug).
+#' @return A character vector with up to two messages (drugs new-only, drugs
+#'   old-only); empty if both results cover the same set of drugs.
+#' @noRd
 compare_drug_name = function(new_res, old_res) {
   difflist = character()
   new_names = check_drug_names(new_res)
@@ -150,6 +222,11 @@ compare_drug_name = function(new_res, old_res) {
   return(difflist)
 }
 
+#' Get the drug names of a resistance result, erroring on duplicates
+#'
+#' @param res A resistance result (named list by drug).
+#' @return The names of `res`.
+#' @noRd
 check_drug_names = function(res) {
   resname = names(res)
   if (sum(duplicated(resname)) > 0) {
@@ -161,6 +238,19 @@ check_drug_names = function(res) {
   return(resname)
 }
 
+#' Compare the free-text resistance summary of a drug between two reports
+#'
+#' Before comparing, normalizes a couple of wordings that changed between
+#' report versions (`"Mutation/s"` -> `"Mutation"`, `"confering"` ->
+#' `"conferring"`) so that older reports don't spuriously show up as
+#' different from newly-generated ones.
+#'
+#' @param dnew_res The new resistance result for one drug (a list with
+#'   `$summary`).
+#' @param dold_res The previous resistance result for the same drug.
+#' @return `NULL` if the summaries are equivalent, otherwise a message
+#'   showing both values.
+#' @noRd
 compare_summary = function(dnew_res, dold_res) {
   new_summmary = dnew_res$summary
   old_summmary = dold_res$summary
@@ -180,6 +270,18 @@ compare_summary = function(dnew_res, dold_res) {
   } else return(NULL)
 }
 
+#' Check whether two R objects are equal, ignoring row-name-only differences
+#'
+#' Wraps [base::all.equal()]: treats a `TRUE` result as equal, and also
+#' treats a purely-row-names-differ report (typical when one data.frame has
+#' been re-indexed but holds the same data) as equal, since that carries no
+#' real information for resistance-report comparison purposes.
+#'
+#' @param object1 First object to compare.
+#' @param object2 Second object to compare.
+#' @return `TRUE` if equal (or only differing by row names), `FALSE`
+#'   otherwise.
+#' @noRd
 equal_values = function(object1, object2) {
   rownamesdiffstring = "Attributes: < Component “row.names”: Mean relative difference: [0-9+].+ >"
   x = all.equal(object1, object2)

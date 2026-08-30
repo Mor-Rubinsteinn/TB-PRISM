@@ -1,45 +1,53 @@
-# For a certain draft level, computing clusters containig the new samples
-# in this level
-# Inputs:
-    # pgroup  - a data.frame of potential clusters with two variables:
-    #   id = sample IDs,
-    #   group = the potential cluster this sample belongs to. 
-    # draft_table  - a one row data.frame of information abount the current 
-    #     draft level, with variables: 
-        # draft_level = level name
-        # n_sites = number of site in the draft genome in this level
-        # dir = directory in which this level 'lives'
-        # reference_name = names of the reference genome
-        # window = If more than one variant occurs within this window in the
-        #  same sample, the positions will be excluded
-        # maxdist = SNP distance that is used to classify samples into groups of samples, using agglomerative clustering
-        # runtime_intercept = Used for estimating relative runtime. The relative
-        #   time which is constant and not dependent on the number of samples. 
-        # runtime_nsample = Used for estimating relative runtime. The coeficient 
-        #  of the number of samples, it's approximatly correlated with the time 
-        #   it takes to build the Joint table.
-        # runtime_nsamples_squaredraft_level = Used for estimating relative 
-        #   runtime. the coeficient of the square of the number of samples, 
-        #   it's approximatly correlated with the time it takes to calculate 
-        #   pair-wise distances.
-    # sample_id   - a data.frame with two variables:
-    #   id = sample IDs,
-    #   lib = library number (e.g. S12)
-    # sample_id_new = a data.frame with only new sample IDs,
-    # mtbseq_steps =  a data.frame listing directories, file names and file names 
-    #       patterns needed for the run or created by it:
-        # dir = dir name
-        # file_type = the type of file (what it's function is)
-        # file_pattern = string pattern of file name
-        # comperative_analysis = Is it an input, an output (that may be deleted)
-        #  in future runs, or a final output.
-    # n_cores = Number of cores for parallel run.
-#
-# 
-# pgroup  - a data.frame of clusters with two variables:
-#   id = sample IDs,
-#   group = the potential cluster this sample belongs to. 
-
+#' Compute clusters containing the new samples, for a single draft level
+#'
+#' The core of the tiered clustering process. For the given draft level:
+#' deduplicates candidate groups down to one representative per known
+#' 0-SNP-identical cluster, splits/merges groups for a manageable run size
+#' (see [groups4fastrun()]), runs the actual pairwise comparison (see
+#' [pgroup_2_matrices()]), derives both the 0-SNP-identical sub-clusters
+#' (further refined by matching ambiguous/uncovered loci - see
+#' [filter_by_good_loci()]) and the coarser `maxdist`-cutoff clusters, and
+#' persists the 0-SNP cluster cache back to disk for reuse by future runs.
+#'
+#' @param pgroup A data.frame of potential clusters with two columns: `id`
+#'   (sample IDs) and `group` (the potential cluster this sample belongs
+#'   to).
+#' @param draft_table A one-row data.frame of information about the
+#'   current draft level, with columns:
+#'   * `draft_level` - level name.
+#'   * `n_sites` - number of sites in the draft genome at this level.
+#'   * `dir` - directory in which this level "lives".
+#'   * `reference_name` - name of the reference genome.
+#'   * `window` - if more than one variant occurs within this window in the
+#'     same sample, the positions will be excluded.
+#'   * `maxdist` - SNP distance used to classify samples into groups via
+#'     agglomerative clustering.
+#'   * `runtime_intercept`, `runtime_nsample`,
+#'     `runtime_nsamples_square` - coefficients fitted to observed runtimes,
+#'     used for estimating relative comparison runtime as a function of
+#'     sample count (see [groups4fastrun()]).
+#' @param sample_id A data.frame with columns `id` (sample IDs) and `lib`
+#'   (library number, e.g. `S12`).
+#' @param sample_id_new A data.frame (same columns as `sample_id`)
+#'   containing only the newly-added sample IDs.
+#' @param mtbseq_steps A data.frame listing directories, file names, and
+#'   file-name patterns needed for the run or created by it, with columns
+#'   `dir`, `file_type`, `file_pattern`, and `comperative_analysis` (whether
+#'   this is an input, an output that may be deleted in future runs, or a
+#'   final output).
+#' @param groupfile_name File name of the persisted 0-SNP cluster cache
+#'   (`Clusters_0SNPs/<groupfile_name>` under `draft_table$dir`).
+#' @param n_cores Number of cores to use for the comparison.
+#' @param ambigous_file File name of this draft level's ambiguous/uncovered
+#'   positions table (under `draft_table$dir`).
+#' @param project_dir The pipeline's working project directory.
+#' @return A list with two elements: `pgroup`, a data.frame of columns `id`
+#'   and `group` giving the clusters found at this draft level (using the
+#'   `maxdist` cutoff, but built from the same-representative 0-SNP
+#'   clusters), and `missing`, a character vector of sample IDs from
+#'   `pgroup` that ended up with no resulting distance matrix (e.g. because
+#'   they lacked required files at this draft level).
+#' @noRd
 find_draft_level_clusters = function(pgroup,
                                      draft_table,
                                      sample_id,

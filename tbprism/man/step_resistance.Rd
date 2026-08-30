@@ -4,7 +4,7 @@
 \alias{step_resistance}
 \title{Identify resistance mutations and predict drug susceptibility}
 \usage{
-step_resistance(config, snakemakefile, pipeline_dir, project_dir)
+step_resistance(config, snakemakefile, pipeline_dir, project_dir, mtbseq_steps)
 }
 \arguments{
 \item{config}{Named list of pipeline configuration loaded from the YAML

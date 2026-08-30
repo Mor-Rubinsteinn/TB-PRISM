@@ -1,6 +1,36 @@
-# Getting a table of mutations annotated by SNPeff, that do not have a matching
-# variant in the catalog, finding which drug they are relevant to, and giving
-# them resistance confidence grade for this drug.
+#' Assign a resistance confidence grade to newly-found (uncatalogued) mutations
+#'
+#' Given mutations annotated by SnpEff that have no matching variant in the
+#' catalog yet, determines which resistance region (and hence which drug(s))
+#' each falls in, and assigns a confidence grade per the following rules,
+#' checked in order: mutations in `ignore` effect categories (default
+#' `downstream_gene_variant`) get no grade at all, since they don't even
+#' belong in the catalog; loss-of-function effects (`LoF$effect`) in a gene
+#' listed in `LoF$gene` get grade `"2) Assoc w R - Interim"` for that gene's
+#' associated drug(s); synonymous mutations get `"4) Not assoc w R -
+#' Interim"` (assumed silent with respect to resistance); non-synonymous
+#' mutations that fall in rpoB's Rifampicin Resistance Determining Region
+#' (`rrdr`) get `"2) Assoc w R - Interim"` for RIF specifically; everything
+#' else gets the default `"3) Uncertain significance"`. Fluoroquinolone
+#' (`"FQ"`) region hits are expanded to both `LFX` and `MXF`, since the
+#' catalog doesn't distinguish which fluoroquinolone a region applies to.
+#'
+#' @param mut_table Mutations to grade, with SnpEff `effect`/`POS`/`REF`
+#'   columns (run through [mut_table_uniform_names()] internally).
+#' @param res_region Resistance-region coordinate table.
+#' @param drugs Character vector of drug codes to produce grade columns for.
+#' @param LoF Loss-of-function config: a list with `$effect` (SnpEff
+#'   annotation terms treated as LoF) and `$gene` (gene name -> drug(s)
+#'   mapping).
+#' @param ignore SnpEff effect terms to skip grading entirely (default
+#'   `"downstream_gene_variant"`).
+#' @param rrdr Genomic positions making up rpoB's Rifampicin Resistance
+#'   Determining Region (default `761082:761162`).
+#' @return A character matrix, one row per `mut_table` row and one column
+#'   per drug (named `"<drug>_Conf_Grade"`), holding each mutation's
+#'   confidence grade for that drug (`""` where not applicable), or `NULL`
+#'   if `mut_table` is `NULL`.
+#' @noRd
 get_drug_conf = function(mut_table,
                          res_region = empty_res_region,
                          drugs,
@@ -54,47 +84,25 @@ get_drug_conf = function(mut_table,
 }
 
 
-# MXF resitance level :
-# According to the additional grading rules in table one in the WHO pdf document,
-#  • gyrA Gly88Cys, Asp94Asn, Asp94Gly, Asp94His and Asp94Tyr mutations assumed
-#   to confer high-level MXF resistance.
-#  • Remaining gyrA and gyrB mutations assumed to confer low-level MXF resistance.
-#  • Multiple, genetically linked low-level MXF resistance mutations have
-#  additive effects and should be considered to confer high-level MXF resistance.
-add_MXF_level = function(gene, mutation, MXF_Conf_Grade) {
-  ind = which(gene %in% c("gyrA", "gyrB"))
-  ind = ind[grep("^(1|2)", MXF_Conf_Grade[ind])]
-  # if (length(ind)==0) return(found_mutations)
-  MXF_Conf_Grade[ind] =
-    gsub("Assoc w R", "Assoc w low level R", MXF_Conf_Grade[ind])
-  highmut = c("Gly88Cys","Asp94Asn","Asp94Gly","Asp94His", "Asp94Tyr")
-  highmutind = lapply(highmut, function(x) grep(x, mutation))
-  highmutind = unlist(highmutind)
-  ind = intersect(which(gene == "gyrA"), highmutind)
-  if (length(ind)==0) return(MXF_Conf_Grade)
-  MXF_Conf_Grade[ind] =
-    gsub("low", "high", MXF_Conf_Grade[ind])
-  return(MXF_Conf_Grade)
-}
-
-# INH ressitance level:
-# According to the additional grading rules in table one in the WHO pdf document,
-#  • katG mutations are assumed to confer high-level INH resistance.
-#  • inhA mutations are assumed to confer low-level INH resistance.
-#  • Multiple, genetically linked low-level INH resistance mutations have
-#  additive effects and should be considered to confer high-level INH resistance.
-add_INH_level = function(found_mutations) {
-  ind = which(found_mutations$Gene == "inhA")
-  ind = ind[grep("^(1|2)", found_mutations$INH_Conf_Grade[ind])]
-  found_mutations$INH_Conf_Grade[ind] =
-    gsub("Assoc w R", "Assoc w low level R", found_mutations$INH_Conf_Grade[ind])
-  ind = which(found_mutations$Gene == "katG")
-  ind = ind[grep("^(1|2)", found_mutations$INH_Conf_Grade[ind])]
-  found_mutations$INH_Conf_Grade[ind] =
-    gsub("Assoc w R", "Assoc w high level R", found_mutations$INH_Conf_Grade[ind])
-  return(found_mutations)
-}
-
+#' Generalized high/low resistance-level split for a drug's mutations
+#'
+#' Driven by config rather than hard-coded per drug: grade-1/2 mutations for `drug` are
+#' downgraded to `"Assoc w low level R"` by default, then upgraded back to
+#' `"Assoc w high level R"` for mutations matching `highlevel` (a gene list,
+#' optionally further restricted to specific `mutations`). This is the
+#' version actually used by [get_resistance()] for every drug listed in
+#' `config$resistance$highlevel_res`.
+#'
+#' @param found_mutations A mutation table with `Gene`, `mutation`, and
+#'   `"<drug>_Conf_Grade"` columns.
+#' @param drug Drug code (used to build the `"<drug>_Conf_Grade"` column
+#'   name).
+#' @param highlevel A list with `gene` (genes whose mutations count as
+#'   high-level) and optionally `mutations` (further restricting to
+#'   specific mutation strings within those genes).
+#' @return `found_mutations` with the drug's confidence-grade column
+#'   updated to reflect high/low resistance level.
+#' @noRd
 add_mutation_res_level = function(found_mutations, drug, highlevel) {
   confname = paste0(drug, "_Conf_Grade")
   Conf_Grade = found_mutations[[confname]]
@@ -110,6 +118,25 @@ add_mutation_res_level = function(found_mutations, drug, highlevel) {
   return(found_mutations)
 }
 
+#' Build a drug's report-ready mutation table from all graded mutations
+#'
+#' Selects only rows where `found_mutations`'s `"<drug>_Conf_Grade"` column
+#' is set to a graded value (starting with a digit); returns `NULL` if the
+#' drug has no graded mutations at all. Renames/reorders the selected
+#' columns into the human-readable report format, sorts by confidence grade
+#' (best/most-confident first), and fills blank codon numbers with `"NA"`.
+#'
+#' @param found_mutations The sample's combined (point + deletion) mutation
+#'   table, with a `"<drug>_Conf_Grade"` column already present.
+#' @param drug Drug code (used to build the `"<drug>_Conf_Grade"` column
+#'   name).
+#' @param res_region Resistance-region coordinate table, used to look up
+#'   each gene's `Product` description.
+#' @return A data.frame with columns `Genomic Position`, `Ref`, `Alternative
+#'   allele`, `Gene`, `Subst`, `Effect`, `Freq`, `Cov`, `Resistance
+#'   confidence`, `Gene position`, `Codon number`, `Product`, sorted by
+#'   resistance confidence; `NULL` if `drug` has no graded mutations.
+#' @noRd
 get_drug_mutations_table = function(found_mutations,
                                     drug,
                                     res_region) {
@@ -134,9 +161,22 @@ get_drug_mutations_table = function(found_mutations,
   return(mut)
 }
 
-# Resistance mutations in katG induce high level isoniazid resistance.
-# Resistance mutations in inhA induce low level isoniazid resistance.
-# Multiple resistance mutations in inhA induce high level isoniazid resistance.
+#' Additive-effect override: multiple low-level inhA mutations imply high-level INH resistance
+#'
+#' Resistance mutations in katG induce high-level isoniazid resistance,
+#' while resistance mutations in inhA induce only low-level resistance -
+#' *unless* more than one grade-1/2 mutation is present, in which case their
+#' genetically-linked additive effect is assumed to raise it to high-level.
+#' If `drugsummary` already indicates high-level resistance, it's returned
+#' unchanged.
+#'
+#' @param drugsummary The drug's current summary text (from
+#'   [top_mutation_conf()]).
+#' @param drugmut The drug's mutation table (with `Resistance confidence`).
+#' @param drug Drug code (unused here beyond call-site symmetry with the
+#'   other `additional_rule_*` functions).
+#' @return The (possibly upgraded) summary text.
+#' @noRd
 additional_rule_INH = function(drugsummary, drugmut, drug) {
   if (drugsummary %in% c("Mutation conferring high level resistance",
                          "Mutation with high probability for high level resistance"))
@@ -149,9 +189,25 @@ additional_rule_INH = function(drugsummary, drugmut, drug) {
   return(drugsummary)
 }
 
-# Some resistance mutations in gyrA induce high level moxifloxacin resistance.
-# Resistance mutations in inhA induce low level resistance.
-# Multiple resistance mutations in inhA induce high level resistance.
+#' Additive-effect and single-mutation overrides for the moxifloxacin summary
+#'
+#' If `drugsummary` already indicates high-level resistance, returned
+#' unchanged. Otherwise: more than one grade-1/2 mutation is treated as
+#' having an additive effect implying high-level resistance (genetically
+#' linked low-level mutations); failing that, exactly one grade-1 mutation
+#' gives a low-level-resistance summary, and exactly one grade-2 mutation
+#' (with no grade-1 present) gives a "high probability for low level
+#' resistance" summary. Multiple resulting phrases are combined with
+#' `" and "` (with `"Mutation "` lowercased on the second and later
+#' phrases so the combined sentence reads naturally).
+#'
+#' @param drugsummary The drug's current summary text (from
+#'   [top_mutation_conf()]).
+#' @param drugmut The drug's mutation table (with `Resistance confidence`).
+#' @param drug Drug code (unused here beyond call-site symmetry with the
+#'   other `additional_rule_*` functions).
+#' @return The (possibly rewritten) summary text.
+#' @noRd
 additional_rule_MXF = function(drugsummary, drugmut, drug) {
   if (drugsummary == "Mutation conferring high level resistance")
     return(drugsummary)
@@ -171,8 +227,27 @@ additional_rule_MXF = function(drugsummary, drugmut, drug) {
   return(paste(x, collapse = " and "))
 }
 
-# Rv0678 mutations cannot confer resistance if genetically linked with LoF
-# variants in mmpL5 (epistasis).
+#' Epistasis override: Rv0678 resistance mutations silenced by mmpL5 LoF
+#'
+#' Rv0678 mutations cannot confer bedaquiline/clofazimine resistance if
+#' genetically linked with a loss-of-function variant in mmpL5. When both
+#' are present in the sample, this drops the Rv0678 mutations from
+#' consideration and recomputes the summary from the sample's remaining
+#' mutations for this drug (or reports no resistance-associated mutation if
+#' none remain), appending an explanatory comment either way. Returns
+#' `drugsummary` unchanged if the epistasis condition isn't met.
+#'
+#' @param drugsummary The drug's current summary text (from
+#'   [top_mutation_conf()]).
+#' @param drugmut The drug's mutation table (with `Gene`, `Effect`,
+#'   `Resistance confidence`).
+#' @param drug Drug code (unused here beyond call-site symmetry with the
+#'   other `additional_rule_*` functions).
+#' @param LoF_grade2 Loss-of-function config; `$effect` gives the SnpEff
+#'   annotation terms treated as LoF.
+#' @return The (possibly rewritten) summary text, with an epistasis comment
+#'   appended when the override applies.
+#' @noRd
 additional_rule_BDQ_CFZ = function(drugsummary, drugmut, drug, LoF_grade2) {
   LoF_effect = LoF_grade2$effect
 
@@ -191,8 +266,29 @@ variants in mmpL5 (epistasis).")
   } else return(drugsummary)
 }
 
-# eis promoter mutations cannot confer resistance if genetically linked with
-# LoF variants in eis coding region (epistasis).
+#' Epistasis override: eis promoter resistance mutations silenced by eis LoF
+#'
+#' eis promoter mutations cannot confer amikacin/kanamycin resistance if
+#' genetically linked with a loss-of-function variant in the eis coding
+#' region. When both are present (an upstream-region eis mutation with a
+#' grade-1/2 confidence, plus a separate LoF-effect eis mutation), this
+#' drops the eis mutations from consideration and recomputes the summary
+#' from the sample's remaining mutations for this drug (or reports no
+#' resistance-associated mutation if none remain), appending an explanatory
+#' comment. Returns `drugsummary` unchanged if the epistasis condition
+#' isn't met.
+#'
+#' @param drugsummary The drug's current summary text (from
+#'   [top_mutation_conf()]).
+#' @param drugmut The drug's mutation table (with `Gene`, `Effect`,
+#'   `Resistance confidence`).
+#' @param drug Drug code (unused here beyond call-site symmetry with the
+#'   other `additional_rule_*` functions).
+#' @param LoF_grade2 Loss-of-function config; `$effect` gives the SnpEff
+#'   annotation terms treated as LoF.
+#' @return The (possibly rewritten) summary text, with an epistasis comment
+#'   appended when the override applies.
+#' @noRd
 additional_rule_AMK_KAN = function(drugsummary, drugmut, drug, LoF_grade2) {
   LoF_effect = LoF_grade2$effect
   if (sum(drugmut$Gene == "eis" & drugmut$Effect %in% LoF_effect) ==0)
@@ -213,6 +309,21 @@ additional_rule_AMK_KAN = function(drugsummary, drugmut, drug, LoF_grade2) {
   return(drugsummary)
 }
 
+#' Override the PZA summary to intrinsic resistance for M. canettii isolates
+#'
+#' *M. canettii* is intrinsically resistant to pyrazinamide regardless of
+#' any mutation found, so this overrides the PZA entry whenever the
+#' sample's lineage classification identifies it as *canettii* (matched
+#' loosely, tolerating repeated letters, against `lineage$\`Homolka
+#' species\``).
+#'
+#' @param lineage This sample's lineage-classification row(s), with a
+#'   `` `Homolka species` `` column.
+#' @param drugsummary Named list (by drug) of summary text, expected to
+#'   include a `"PZA"` entry.
+#' @return `drugsummary` with `$PZA` overridden to `"intrinsically resistant
+#'   (M. canettii)"` if the sample is *canettii*; unchanged otherwise.
+#' @noRd
 canetti_PZA_rule = function(lineage, drugsummary) {
   i = grep("canet+i+", lineage$`Homolka species`)
   if (length(i) > 0)
@@ -220,6 +331,22 @@ canetti_PZA_rule = function(lineage, drugsummary) {
   return(drugsummary)
 }
 
+#' Dispatch to the drug-specific summary-override rule, if any applies
+#'
+#' Only relevant when `drugsummary` already indicates resistance
+#' ("conferring" or "high probability") - if it doesn't, there's nothing an
+#' override rule would change. Dispatches by `drug`: INH ->
+#' [additional_rule_INH()], MXF -> [additional_rule_MXF()], BDQ/CFZ ->
+#' [additional_rule_BDQ_CFZ()], AMK/KAN -> [additional_rule_AMK_KAN()].
+#' Other drugs have no additional rule and pass through unchanged.
+#'
+#' @param drugsummary The drug's current summary text.
+#' @param drugmut The drug's mutation table.
+#' @param drug Drug code, used to select which rule (if any) applies.
+#' @param LoF_grade2 Loss-of-function config, passed through to the
+#'   epistasis rules.
+#' @return The (possibly rewritten) summary text.
+#' @noRd
 additional_rule = function(drugsummary, drugmut, drug, LoF_grade2) {
   # if (drug == "DLM")
   # return(additional_rule_DLM(drugsummary, drugmut, drug))
@@ -232,6 +359,18 @@ additional_rule = function(drugsummary, drugmut, drug, LoF_grade2) {
   return(drugsummary)
 }
 
+#' Translate the single most-confident mutation grade into summary text
+#'
+#' Confidence grades sort lexically in confidence order (`"1) ..."` is most
+#' confident, `"5) ..."` least), so the first element after sorting is the
+#' strongest evidence available; this maps that grade code to its
+#' human-readable summary sentence.
+#'
+#' @param mutation_conf Character vector of confidence-grade strings (e.g.
+#'   `"1) Assoc w R"`).
+#' @return A single summary sentence corresponding to the most confident
+#'   grade present.
+#' @noRd
 top_mutation_conf = function(mutation_conf) {
   mutation_conf = sort(mutation_conf)
   drugsummary = switch(mutation_conf[1],
@@ -250,6 +389,20 @@ top_mutation_conf = function(mutation_conf) {
   return(drugsummary)
 }
 
+#' Build the final susceptibility summary sentence for one drug
+#'
+#' Takes the most-confident mutation grade ([top_mutation_conf()]) and
+#' applies any drug-specific override rule ([additional_rule()]) on top of
+#' it.
+#'
+#' @param drugmut The drug's mutation table (from
+#'   [get_drug_mutations_table()]), or `NULL` if no mutations were found.
+#' @param drug Drug code.
+#' @param LoF_grade2 Loss-of-function config, passed through to
+#'   [additional_rule()].
+#' @return `"No Mutation was found"` if `drugmut` is `NULL`; otherwise the
+#'   (possibly rule-overridden) summary text.
+#' @noRd
 get_drug_summary = function(drugmut, drug, LoF_grade2) {
   if (is.null(drugmut)) return("No Mutation was found")
   drugsummary = top_mutation_conf(drugmut$`Resistance confidence`)

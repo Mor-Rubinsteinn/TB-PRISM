@@ -82,9 +82,9 @@ step_new_seqrun <- function(input_files,
   }
   # 9. Add new names to metadata
   metadata$R1_raw_file = sapply(metadata$R1_original_path, function(f)
-    normalizePath(file.path(fastqdir, new_filenames[input_files == f])))
+    file.path(fastqdir, new_filenames[input_files == f]))
   metadata$R2_raw_file = sapply(metadata$R2_original_path, function(f)
-    normalizePath(file.path(fastqdir, new_filenames[input_files == f])))
+   file.path(fastqdir, new_filenames[input_files == f]))
   
   # 8. Write metadata
   metadatafile = file.path(project_dir, 

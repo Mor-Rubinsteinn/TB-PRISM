@@ -1,3 +1,35 @@
+#' Record (or update) one sample's ambiguous/uncovered positions for a draft level
+#'
+#' Creates `draft_ambigous_file` (with the standard `id`/`lib`/`ambig_pos`/
+#' `unc_pos` columns) if it doesn't exist yet. Otherwise, removes any
+#' pre-existing row(s) for this exact sample (matched on `id` + `lib`) using
+#' `head`/`tail` shell commands on a temp file in the same directory (so
+#' `file.rename()` doesn't fail with a cross-device-link error), since these
+#' files can be too large to comfortably rewrite entirely in R. Then appends
+#' a fresh row for the sample, restricting `full_bad_loci`'s positions to
+#' just this draft level (via `snppos`, when given) and collapsing
+#' consecutive positions into compact `"first:last"` range strings (see
+#' [merge_sequential()]) - the intersection with `snppos` is done on the raw
+#' positions first, and only the resulting subset is collapsed into ranges,
+#' since merging into ranges before intersecting would compare range
+#' strings against individual draft positions and never match.
+#'
+#' @param sampleID A one-row data.frame/list with elements `ID` and
+#'   `LibNumber`.
+#' @param snppos Optional vector of genomic positions included in this
+#'   draft level. If omitted (or empty), `full_bad_loci`'s positions are
+#'   used as-is (this is the full-genome level, where every position
+#'   "belongs" to the draft).
+#' @param draft_ambigous_file Path to this draft level's ambiguous-sites
+#'   table.
+#' @param full_bad_loci A list with elements `ambig_pos` and `unc_pos`
+#'   (full-genome ambiguous and uncovered positions for this sample, as
+#'   returned by [sample_bad_loci()]).
+#' @param n_cores Number of cores to use when reading the existing
+#'   ambiguous-sites table.
+#' @return The result of the final [io_write_tsv()] call; called primarily
+#'   for its side effect of writing `draft_ambigous_file`.
+#' @noRd
 sample_draft_ambigous = function(sampleID,
                                  snppos = NULL,
                                  draft_ambigous_file,

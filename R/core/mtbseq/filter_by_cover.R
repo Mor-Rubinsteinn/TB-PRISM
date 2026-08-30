@@ -1,6 +1,23 @@
+#' Filter samples by coverage depth before adding them to comparative analysis
+#'
+#' Identifies samples below `min_cover` (via [check_covarege_depth()]) and
+#' decides whether to keep them anyway, per `include_policy`: `"skip"`
+#' drops them, `"takeall"` keeps everyone, `"quit"` aborts, `"ask_user"`
+#' prompts interactively (falling back to `"skip"` automatically, with a
+#' warning, if the session isn't interactive - there's no one to answer a
+#' prompt in a batch/HPC run).
+#'
+#' @param metadata Sample metadata with `ID` column.
+#' @param statistics MTBseq general statistics table, passed through to
+#'   [check_covarege_depth()].
+#' @param min_cover Minimum acceptable median coverage depth.
+#' @param include_policy One of `"skip"`, `"takeall"`, `"quit"`,
+#'   `"ask_user"`.
+#' @return `metadata` filtered down to the samples to include.
+#' @noRd
 filter_by_cover = function(metadata,
                            statistics,
-                           min_cover, 
+                           min_cover,
                            include_policy) {
   
   # Finding which samples have median cover below the cutoff

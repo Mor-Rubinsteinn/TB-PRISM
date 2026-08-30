@@ -4,7 +4,13 @@
 \alias{step_build_mst}
 \title{Build a distance matrix and minimum spanning tree for a chosen group of samples}
 \usage{
-step_build_mst(config, sample_ids_file, output_dir, pipeline_dir)
+step_build_mst(
+  config,
+  sample_ids_file,
+  output_dir,
+  pipeline_dir,
+  project_dir = getwd()
+)
 }
 \arguments{
 \item{config}{Named list of pipeline configuration loaded from the YAML
@@ -17,6 +23,14 @@ include, one per line.}
 into. Created if it doesn't exist.}
 
 \item{pipeline_dir}{Path to the root of the tbprism installation.}
+
+\item{project_dir}{Working directory to return to after this step's
+temporary directory changes (it briefly \code{setwd()}s elsewhere while
+running MTBseq's comparative-analysis commands). Defaults to the
+current working directory. Not the sequencing-run project directory
+used by the standard pipeline steps - this step compares a
+user-chosen sample group against the shared comparative-analysis
+directory, not any single run.}
 }
 \value{
 Invisibly returns \code{NULL}.

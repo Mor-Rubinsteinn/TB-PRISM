@@ -1,8 +1,40 @@
+#' Turn a sample's uncovered genomic positions into deletion "mutations"
+#'
+#' MTBseq's uncovered-position table records stretches of the genome with no
+#' read coverage, which may represent a genomic deletion. This keeps only
+#' long-enough uncovered stretches (`>= uc_length` bases, since short gaps
+#' are usually just low coverage rather than true deletions) that fall in a
+#' resistance-relevant region, merges adjacent uncovered positions into
+#' single deletion events (see [merge_uncovered()]), and drops any deletion
+#' explicitly listed in `ignore_uncovered` (known sequencing artefacts).
+#'
+#' The remaining deletions are matched, by resistance-region name, against
+#' `vcatalog`'s explicit `<gene>_deletion` variant entries where one exists;
+#' where the catalog has no explicit entry for that gene's deletion, a
+#' placeholder row is synthesized with a `"3) Unfamiliar mutation"`
+#' confidence grade for the relevant drug(s), since a deletion of a
+#' resistance gene is not something the catalog can conclusively judge
+#' without a specific entry for it.
+#'
+#' @param uncovered A data.frame of uncovered genomic positions for one
+#'   sample (as produced by MTBseq, e.g. `*gatk_position_uncovered*`), or
+#'   `NULL`/zero-row.
+#' @param res_region Resistance-region coordinate table.
+#' @param vcatalog The variant catalog (used to look up any explicit
+#'   `<gene>_deletion` entries).
+#' @param uc_length Minimum length (in bases) of an uncovered stretch to be
+#'   treated as a possible deletion.
+#' @param ignore_uncovered Variant names to always ignore as known artefacts
+#'   (default excludes `rpoA` upstream and `rrl` deletions).
+#' @return A data.frame of deletion "mutations" in the same shape as
+#'   `vcatalog` rows (plus `COV`/`FREQ` set to `NA` and computed
+#'   `gene_pos`/`codon_number`), or `NULL` if no qualifying deletions remain.
+#' @noRd
 get_feature_ablation = function(uncovered,
-                                res_region, 
-                                vcatalog, 
-                                uc_length = 50, 
-                                ignore_uncovered = c("rpoA_upstream_deletion", 
+                                res_region,
+                                vcatalog,
+                                uc_length = 50,
+                                ignore_uncovered = c("rpoA_upstream_deletion",
                                                      "rrl_deletion")) {
  
   if (length(uncovered)== 0 || nrow(uncovered) == 0) return(NULL)

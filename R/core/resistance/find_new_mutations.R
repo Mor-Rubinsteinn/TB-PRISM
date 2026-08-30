@@ -15,12 +15,42 @@
 # The ignore_signature argument conatains a list of mutation signatures. A mutation
 # in the vcf file which signature is in ignore_signature is filtered out.
 
+#' Find mutations in an annotated vcf that aren't yet in the local catalog
+#'
+#' Parses and annotation-corrects `vcf` (see [parse_annotated_vcfinfo()]),
+#' drops mutations whose signature is in `ignore_signature` (already known,
+#' e.g. already in the WHO or local catalog), and splits what remains into
+#' two groups: mutations whose resulting *variant* (e.g. `rpoB Ser441Leu`)
+#' is already in `vcatalog` even though this particular nucleotide change
+#' isn't (`oldv_table` - typically a different way of reaching a known
+#' resistance-conferring change, such as an alternative frameshift), and
+#' mutations with a genuinely new variant (`newv_table`), which are assigned
+#' a per-drug resistance confidence grade via [get_drug_conf()].
+#'
+#' @param vcf A `vcfR` object of annotated resistance-region mutations for
+#'   one sample.
+#' @param ignore_signature Character vector of position/ref/alt signatures
+#'   (see [get_mutation_signature()]) to exclude - mutations already known
+#'   to the catalog.
+#' @param vcatalog The current variant catalog (one row per known variant).
+#' @param LoF Loss-of-function config: a list with `$effect` (SnpEff
+#'   annotation terms treated as LoF) and `$gene` (gene -> drug mapping),
+#'   passed through to [get_drug_conf()].
+#' @param res_region Resistance-region coordinate table.
+#' @param drugs Character vector of drug codes to grade new variants
+#'   against.
+#' @param h37rv The H37Rv reference genome.
+#' @return `NULL` if there are no new-to-the-sample mutations left after
+#'   filtering; otherwise a list with `oldv_table` (rows for already-known
+#'   variants reached via a new nucleotide change) and `newv_table` (rows for
+#'   genuinely new variants, with per-drug `*_Conf_Grade` columns attached).
+#' @noRd
 find_new_mutations = function(vcf,
                               ignore_signature = character(),
                               vcatalog,
                               LoF,
-                              res_region, 
-                              drugs = character(), 
+                              res_region,
+                              drugs = character(),
                               h37rv) {
   
   vcfinfo = parse_annotated_vcfinfo(vcf, 

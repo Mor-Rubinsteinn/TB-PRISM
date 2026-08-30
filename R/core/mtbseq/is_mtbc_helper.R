@@ -1,3 +1,15 @@
+#' Match each sample in metadata to its row in the Kraken2 summary table
+#'
+#' Matches by `ID` only (unlike [id_in_statistics()], which also matches by
+#' library - Kraken2 taxonomy is computed per sample, not per library).
+#' Errors (naming the offending sample) if any sample has zero or more than
+#' one matching row.
+#'
+#' @param metadata Sample metadata with `ID` column.
+#' @param kraken_summary Kraken2 summary table with a `SampleID` column.
+#' @return `kraken_summary`, reordered/subset to exactly one row per
+#'   `metadata` row, in `metadata`'s row order.
+#' @noRd
 id_in_kraken_summary = function(metadata,
                                 kraken_summary) {
   ind = lapply(seq_len(nrow(metadata)), function(i) 
@@ -17,6 +29,18 @@ id_in_kraken_summary = function(metadata,
   return(kraken_summary[unlist(ind), ])
 }
 
+#' Check whether each sample's top taxon call at a level matches the expected one
+#'
+#' @param level Taxonomic level to check (e.g. `"species"`), used to build
+#'   the `"1st <level>"` column name.
+#' @param kraken_summary Kraken2 summary table (already matched to samples,
+#'   e.g. via [id_in_kraken_summary()]).
+#' @param cutoff A single-element named list/vector whose name is the
+#'   expected taxon for this level.
+#' @return A list with `good` (logical vector, one per row) and `failed`
+#'   (character vector naming the unexpected taxon found, `""` where it
+#'   matched).
+#' @noRd
 check_taxon = function(level, kraken_summary, cutoff) {
   annotation = kraken_summary[paste("1st", level)]
   good = as.vector(annotation == names(cutoff))
@@ -25,6 +49,17 @@ check_taxon = function(level, kraken_summary, cutoff) {
   return(list(good = good, failed = failed))
 }
 
+#' Check whether each sample's top-taxon read percentage meets a cutoff
+#'
+#' @param level Taxonomic level to check (e.g. `"species"`), used to build
+#'   the `"1st <level> percentage of fragments"` column name.
+#' @param kraken_summary Kraken2 summary table (already matched to samples).
+#' @param cutoff A single-element named list/vector whose value is the
+#'   minimum acceptable percentage and whose name labels the taxon in the
+#'   failure message.
+#' @return A list with `good` (logical vector, one per row) and `failed`
+#'   (character vector describing the shortfall, `""` where it passed).
+#' @noRd
 check_percent = function(level, kraken_summary, cutoff) {
   percentage = kraken_summary[paste("1st", level, "percentage of fragments")]
   good = as.vector(percentage >= cutoff[[1]])
@@ -33,6 +68,20 @@ check_percent = function(level, kraken_summary, cutoff) {
   return(list(good = good, failed = failed))
 }
 
+#' Combine taxon-identity and taxon-percentage checks across all levels
+#'
+#' Runs [check_taxon()] and [check_percent()] for every taxonomic level in
+#' `cutoffs` (e.g. species and sub-species) and combines the results: a
+#' sample is only `good` if it passes every level's checks, and failure
+#' messages from all levels/checks are concatenated.
+#'
+#' @param kraken_summary Kraken2 summary table (already matched to
+#'   samples).
+#' @param cutoffs Named list (by taxonomic level) of cutoff specs, each
+#'   passed to [check_taxon()]/[check_percent()].
+#' @return A list with `good` (logical vector, one per row) and `failed`
+#'   (character vector of combined failure messages).
+#' @noRd
 check_annotations = function(kraken_summary, cutoffs) {
   good = rep(TRUE, nrow(kraken_summary))
   failed = rep("", nrow(kraken_summary))

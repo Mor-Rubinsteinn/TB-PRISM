@@ -16,13 +16,24 @@
 #   - sample_directory.tsv rows are never deleted (see sample_directory.R) -
 #     only marked as removed.
 
-# Reads `file` and returns the row-keep/row-drop decision for the given
-# ids, without writing anything. If id_column is NULL, the file has no
-# header and is matched on its first column (this is SampleID_ALL's
-# format). Returns NULL if the file doesn't exist. This is the single
-# source of truth for "which rows match", used by both the dry-run preview
-# (count_rows_to_remove) and the real removal (remove_sample_rows), so the
-# two can never disagree.
+#' Compute which rows of a shared table should be kept when removing samples
+#'
+#' Reads `file` and returns the row-keep/row-drop decision for the given
+#' ids, without writing anything. If `id_column` is `NULL`, the file has no
+#' header and is matched on its first column (this is `SampleID_ALL`'s
+#' format). Returns `NULL` if the file doesn't exist. This is the single
+#' source of truth for "which rows match", used by both the dry-run preview
+#' ([count_rows_to_remove()]) and the real removal ([remove_sample_rows()]),
+#' so the two can never disagree.
+#'
+#' @param file Path to the table to check.
+#' @param ids Character vector of sample IDs being removed.
+#' @param id_column Name of the column to match `ids` against, or `NULL`
+#'   if the file is headerless and should be matched on its first column.
+#' @return `NULL` if `file` doesn't exist. Otherwise a list with `df` (the
+#'   file's full contents) and `keep` (a logical vector, one per row of
+#'   `df`, `TRUE` for rows that don't match any id in `ids`).
+#' @noRd
 rows_to_keep = function(file, ids, id_column = NULL) {
   if (!file.exists(file)) return(NULL)
   if (is.null(id_column)) {
@@ -35,13 +46,23 @@ rows_to_keep = function(file, ids, id_column = NULL) {
   list(df = df, keep = !(match_col %in% ids))
 }
 
+#' Count how many rows of a shared table would be removed for given sample IDs
+#'
+#' Locked for the same reason [remove_sample_rows()] below is: without it,
+#' the preview count shown for confirmation could be stale relative to
+#' what actually gets removed if another process modifies this shared
+#' table in between. The removal itself re-derives fresh state under its
+#' own lock regardless, so this only affects what the preview displays.
+#'
+#' @param file Path to the table to check.
+#' @param ids Character vector of sample IDs being removed.
+#' @param id_column Name of the column to match `ids` against, or `NULL`
+#'   if the file is headerless and should be matched on its first column.
+#' @return The number of rows that would be removed (`0L` if `file` doesn't
+#'   exist).
+#' @noRd
 count_rows_to_remove = function(file, ids, id_column = NULL) {
   if (!file.exists(file)) return(0L)
-  # Locked for the same reason remove_sample_rows() below is: without it,
-  # the preview count shown for confirmation could be stale relative to
-  # what actually gets removed if another process modifies this shared
-  # table in between. The removal itself re-derives fresh state under its
-  # own lock regardless, so this only affects what the preview displays.
   io_with_lock(file, function() {
     x = rows_to_keep(file, ids, id_column)
     if (is.null(x)) return(0L)
@@ -49,9 +70,19 @@ count_rows_to_remove = function(file, ids, id_column = NULL) {
   })
 }
 
-# Removing every row in a shared table whose id_column matches one of the
-# given sample ids. Locked, since these are files shared across every
-# project's run. Does nothing if the file doesn't exist.
+#' Remove every row in a shared table matching one of the given sample IDs
+#'
+#' Locked, since these are files shared across every project's run. Does
+#' nothing if the file doesn't exist.
+#'
+#' @param file Path to the table to modify.
+#' @param ids Character vector of sample IDs being removed.
+#' @param id_column Name of the column to match `ids` against, or `NULL`
+#'   if the file is headerless and should be matched (and rewritten
+#'   headerless) on its first column.
+#' @return The number of rows removed (`0L` if `file` doesn't exist or no
+#'   rows matched).
+#' @noRd
 remove_sample_rows = function(file, ids, id_column = NULL) {
   if (!file.exists(file)) return(0L)
   io_with_lock(file, function() {
@@ -67,10 +98,28 @@ remove_sample_rows = function(file, ids, id_column = NULL) {
   })
 }
 
-# Builds the full removal plan for the given sample IDs: every file that
-# would be deleted, and every shared table that would have rows removed
-# from it (as file/id_column pairs - counts are computed later, from the
-# same rows_to_keep() used for the actual removal). Touches nothing.
+#' Build the full removal plan for a set of sample IDs
+#'
+#' Builds the full removal plan for the given sample IDs: every file that
+#' would be deleted, and every shared table that would have rows removed
+#' from it (as file/id_column pairs - counts are computed later, from the
+#' same [rows_to_keep()] used for the actual removal). Touches nothing.
+#' Covers: the sample's resistance-report archive files; per-draft-level
+#' Position_Tables/Called files (looked up via each sample's library
+#' number, since those files are named `<id>_<lib>...`); each draft
+#' level's 0-SNP cluster table; and the cross-run taxa summary,
+#' comparative-analysis sample list, cluster table, and sample-mutation
+#' table.
+#'
+#' @param sample_ids Character vector of sample IDs to remove.
+#' @param config Named list of pipeline configuration (see
+#'   [load_config()]).
+#' @return A list with elements `sample_ids` (the input, unchanged),
+#'   `files_to_delete` (a unique character vector of file paths), and
+#'   `row_removals` (a named list of `list(file, id_column)` pairs
+#'   describing which shared tables would have rows removed, and how to
+#'   match them).
+#' @noRd
 find_sample_removal_targets = function(sample_ids, config) {
   files_to_delete = character()
   
@@ -138,7 +187,12 @@ find_sample_removal_targets = function(sample_ids, config) {
       row_removals = row_removals)
 }
 
-# Whether a removal plan actually found anything to do.
+#' Whether a removal plan actually found anything to do
+#'
+#' @param plan A removal plan as returned by [find_sample_removal_targets()].
+#' @return `TRUE` if `plan` has no files to delete and no rows to remove
+#'   from any table; `FALSE` otherwise.
+#' @noRd
 plan_is_empty = function(plan) {
   if (length(plan$files_to_delete) > 0) return(FALSE)
   for (rr in plan$row_removals) {
@@ -147,9 +201,17 @@ plan_is_empty = function(plan) {
   TRUE
 }
 
-# Formats a removal plan into a human-readable confirmation message,
-# listing every file that would be deleted and every table that would have
-# rows removed, with counts.
+#' Format a removal plan as a human-readable confirmation message
+#'
+#' Formats a removal plan into a human-readable confirmation message,
+#' listing every file that would be deleted and every table that would have
+#' rows removed, with counts, plus reminders of what is deliberately left
+#' untouched (the sample's own project directory, and the mutation/variant
+#' catalogs).
+#'
+#' @param plan A removal plan as returned by [find_sample_removal_targets()].
+#' @return A single character string, the full confirmation message.
+#' @noRd
 describe_removal_plan = function(plan) {
   lines = paste0("Removing sample(s): ", paste(plan$sample_ids, collapse = ", "))
   lines = c(lines, "")
@@ -178,9 +240,21 @@ describe_removal_plan = function(plan) {
   paste(lines, collapse = "\n")
 }
 
-# Actually deletes the files and removes the rows described in `plan`, and
-# marks the sample as removed in the permanent sample index. Only called
-# after the user has confirmed.
+#' Execute a confirmed removal plan
+#'
+#' Actually deletes the files and removes the rows described in `plan`, and
+#' marks the sample as removed in the permanent sample index (see
+#' [mark_sample_removed()]). Only called after the user has confirmed. A
+#' file that fails to delete is logged as a warning rather than aborting
+#' the whole removal.
+#'
+#' @param plan A removal plan as returned by [find_sample_removal_targets()].
+#' @param config Named list of pipeline configuration (see
+#'   [load_config()]).
+#' @return `NULL`, invisibly (via the implicit result of
+#'   [mark_sample_removed()]); called for its side effects of deleting
+#'   files, rewriting shared tables, and updating the sample index.
+#' @noRd
 execute_removal_plan = function(plan, config) {
   for (f in plan$files_to_delete) {
     ok = io_file_remove(f)

@@ -1,10 +1,24 @@
 
-# Integrating insertions, for the sake of identifying non-ambiguous loci
-# Identical to reference. This functions adds another alternative allele, 
-# in addition to A, C, G, T, N and GAP, which is INS. This allows finding if
-# the insertion should be taken into account as the genotype at this point, 
-# or ignored as an artifact. This way all position in the positiontable have 
-# exactly the one row.
+#' Fold insertion rows into their base position, as an extra INS allele
+#'
+#' In MTBseq's position table, an insertion is represented as a separate
+#' row (`Insindex == 1`) immediately following its base position
+#' (`Insindex == 0`). To let [unambigous_loci()] treat every position as
+#' having exactly one row with a fixed set of candidate alleles, this adds
+#' `INS`/`ins`/`INSqual_20` columns (forward, reverse, and Q20-quality
+#' coverage of the insertion, analogous to the existing `As`/`as`/
+#' `Aqual_20` columns) to each base-position row, summed from its following
+#' insertion row, then drops the now-redundant insertion rows.
+#'
+#' @param pt A position-table data.frame, with columns including
+#'   `Insindex`, `As`/`Cs`/`Gs`/`Ts`/`Ns`/`GAPs` (forward coverage),
+#'   `as`/`cs`/`gs`/`ts`/`ns`/`gaps` (reverse coverage), and
+#'   `Aqual_20`/`Cqual_20`/`G_qual_20`/`Tqual_20`/`Nqual_20`/`GAPqual_20`
+#'   (Q20 coverage).
+#' @return `pt` with the new `INS`/`ins`/`INSqual_20` columns added and
+#'   insertion rows (`Insindex == 1`) removed, so each genomic position has
+#'   exactly one row.
+#' @noRd
 add_ins = function(pt) {
   # numeric(nrow(pt)), not a bare 0: assigning a length-1 value to a new
   # column of a 0-row data.frame errors ("replacement has 1 row, data has
@@ -34,8 +48,28 @@ add_ins = function(pt) {
   return(pt[pt$Insindex== 0, ])
 }
 
-  # Get a position table, and return all sites with unambiguous homozygous call, 
-# with no variants other than SNPs
+#' Flag positions with an unambiguous, sufficiently-covered homozygous SNP call
+#'
+#' A position is "good" (unambiguous) if it has sufficient forward,
+#' reverse, and Q20 coverage overall, and: either it has only a single
+#' candidate allele (already sufficient by definition), or its most
+#' abundant allele is one of the four bases (not an insertion/gap/N) and
+#' individually meets the forward/reverse coverage and frequency
+#' thresholds. Positions below the overall coverage threshold are never
+#' checked further and are marked bad outright, to avoid the more
+#' expensive per-allele checks on rows that would fail anyway.
+#'
+#' @param pt A position-table data.frame, expected to already have gone
+#'   through [add_ins()] so `INS`/`ins`/`INSqual_20` columns exist.
+#' @param mincovf Minimum required forward-strand coverage.
+#' @param mincovr Minimum required reverse-strand coverage.
+#' @param minphred Minimum required total Q20 coverage.
+#' @param minfreq Minimum required frequency of the most abundant allele
+#'   (among forward + reverse reads).
+#' @return A logical vector, one element per row of `pt`, `TRUE` where the
+#'   position is an unambiguous homozygous SNP call (or reference) and
+#'   `FALSE` otherwise.
+#' @noRd
 unambigous_loci = function(pt,
         mincovf =4, mincovr = 4, minphred = 4, minfreq=0.75) {
   
@@ -80,8 +114,20 @@ unambigous_loci = function(pt,
   return(unambigous)
 }
 
-# Representing long stretches of positions (like in long uncovered regions) as 
-# a short string of the form firstpos:lastpos
+#' Compress consecutive positions into compact "first:last" range strings
+#'
+#' Represents long stretches of consecutive positions (like a long
+#' uncovered region) as a short string of the form `"firstpos:lastpos"`,
+#' rather than listing every individual position - useful for keeping the
+#' ambiguous/uncovered-positions tables compact.
+#'
+#' @param pos Numeric vector of genomic positions (need not be sorted or
+#'   unique-run-aware; sorted internally).
+#' @return A named character vector, one element per contiguous run: single
+#'   positions are left as-is, and runs of 2+ consecutive positions become
+#'   `"first:last"`. Names are the run's first position (as a string).
+#'   Empty (length-0 character vector) if `pos` is `NULL` or empty.
+#' @noRd
 merge_sequential = function(pos) {
   if (is.null(pos) || length(pos) ==0) return(character())
   
@@ -96,9 +142,28 @@ merge_sequential = function(pos) {
   return(x)
 }
 
-# Get the position table and the uncovered position table. Return a list containing:
-# 1. ambigous_pos - positions which have an ambigous call or a non-SNP varaint.
-# 2. unc_pos - uncovered positions.
+#' Find a sample's uncovered and ambiguous/non-SNP genomic positions
+#'
+#' Removes the already-known uncovered positions from the position table,
+#' folds insertion rows into their base position (see [add_ins()]) so each
+#' remaining position has exactly one row, then flags the ambiguous ones
+#' (see [unambigous_loci()]). If [unambigous_loci()] returns any `NA`
+#' (unexpected/unhandled data), this returns `NA` as a whole, signalling
+#' the failure to the caller rather than silently treating unknown
+#' positions as good or bad.
+#'
+#' @param pt The sample's full position table (before removing uncovered
+#'   positions or folding insertions).
+#' @param unc_pos Vector of genomic positions already known to be
+#'   uncovered (from the uncovered-position table).
+#' @return A list with elements `ambig_pos` (positions with an ambiguous
+#'   call or a non-SNP variant, raw/unmerged) and `unc_pos` (the input
+#'   `unc_pos`, passed through unchanged); or `NA` if [unambigous_loci()]
+#'   could not determine some positions. Raw, unmerged positions are
+#'   returned so callers can first intersect with a given draft level's
+#'   positions, and only then collapse consecutive positions into
+#'   `"first:last"` ranges via [merge_sequential()].
+#' @noRd
 sample_bad_loci = function(pt, unc_pos) {
   
   pt = pt[!pt$`#Pos` %in% unc_pos,]
@@ -117,6 +182,23 @@ sample_bad_loci = function(pt, unc_pos) {
   return(list(ambig_pos = ambigous_pos, unc_pos = unc_pos))
  }
 
+#' Group sample IDs by an exactly-matching bad-loci string
+#'
+#' Given a named vector mapping each sample ID to a "bad loci" string
+#' (typically `"<ambig_pos>|<unc_pos>"`, see [filter_by_good_loci()]),
+#' repeatedly peels off the first remaining ID, finds every other remaining
+#' ID whose bad-loci string has the same length (a cheap pre-filter) and is
+#' then exactly identical, and - if more than one ID matches - records that
+#' as one output group. IDs with no exact match to anyone else are silently
+#' dropped rather than becoming singleton groups, since a group of one
+#' means nothing to further split.
+#'
+#' @param bad_loci A named character vector: names are sample IDs, values
+#'   are each sample's bad-loci string. `NA` values are dropped before
+#'   grouping (a sample with unknown bad loci can't be matched to anyone).
+#' @return A list of character vectors of sample IDs, one element per group
+#'   of 2+ samples sharing an identical bad-loci string.
+#' @noRd
 split_group_by_bad_loci = function(bad_loci) {
   bad_loci = bad_loci[!is.na(bad_loci)]
   nbad = nchar(bad_loci)

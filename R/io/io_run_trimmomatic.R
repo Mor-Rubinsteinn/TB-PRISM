@@ -1,5 +1,43 @@
 # Running Trimmomatic quality trimming
-io_run_trimmomatic <- function(input_files, 
+#' Run TrimmomaticPE quality trimming for each paired-end sample, writing outputs atomically
+#'
+#' Restricts `sample_info` and `input_files` to rows/paths that mutually
+#' agree (both the sample's raw R1/R2 files must appear in `input_files`,
+#' and vice versa), returning early if nothing is left to trim. Builds
+#' Trimmomatic's trimming-step argument list from `trim_param`, merging the
+#' two separate `SLIDINGWINDOW_Window_length`/`SLIDINGWINDOW_quality_cutoff`
+#' config entries into Trimmomatic's own `SLIDINGWINDOW:length:quality`
+#' syntax and passing every other entry through as `<name>:<value>`.
+#'
+#' For each sample, runs `TrimmomaticPE` against a temporary `-baseout` stem
+#' and only renames its four output files (`_1P`/`_1U`/`_2P`/`_2U`) into
+#' their final names once the run has actually finished successfully. This
+#' matters because the caller's "already trimmed" check
+#' ([step_quality_trim()]) only verifies that the final files *exist*, not
+#' that they're complete - without the temp-then-rename pattern, a process
+#' killed mid-run would leave a truncated file directly at the final path,
+#' which would then be silently treated as done and never regenerated (a
+#' real, confirmed occurrence: MTBseq crashed on sample 13TBS0925 in the
+#' 2026-08-30 run because its trimmed files were exactly this kind of
+#' truncated leftover). On failure, the temp files are deleted and the
+#' pipeline aborts via [log_abort()].
+#'
+#' @param input_files Character vector of raw FASTQ file paths available as
+#'   input.
+#' @param output_dir Directory the trimmed output files are written into.
+#' @param sample_info Data frame with per-sample columns `ID`, `LibNumber`,
+#'   `R1_raw_file`, and `R2_raw_file`.
+#' @param trim_param Named list/vector of Trimmomatic trimming-step
+#'   parameters from the pipeline config (see details for the
+#'   `SLIDINGWINDOW` special case).
+#' @param n_cores Number of threads to pass as `-threads`; only passed if it
+#'   resolves to a positive integer.
+#' @param step_name Name of the calling pipeline step, used to label any
+#'   abort message (default `"Trimmomatic quality trimming"`).
+#' @return `NULL`, invisibly. Called for its side effect of writing trimmed
+#'   FASTQ files.
+#' @noRd
+io_run_trimmomatic <- function(input_files,
                                output_dir, 
                                sample_info,
                                trim_param, 

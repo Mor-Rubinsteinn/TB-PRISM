@@ -1,3 +1,24 @@
+#' Symlink a Snakefile into the working directory and run it via `snakemake`
+#'
+#' Snakemake expects its Snakefile in (or specified relative to) the
+#' current working directory, so this first symlinks `snakefile` to
+#' `./<basename(snakefile)>` via [io_import_files()] (which overwrites a
+#' stale symlink left by a previous run, keeping it pointed at the current
+#' install's Snakefile) - but refuses (via `stop()`) to touch that
+#' destination if it already exists as a real file rather than a symlink,
+#' to avoid silently destroying an unrelated file that happens to share the
+#' name. Then runs `snakemake --snakefile <snakefile> --cores <n>
+#' --printshellcmds --show-failed-logs --rerun-incomplete` via
+#' [io_run_external()], erroring (via `stop()`) if it exits non-zero.
+#'
+#' @param env Name of the conda environment Snakemake is installed in
+#'   (default `"snakemake"`), passed to [io_run_external()].
+#' @param snakefile Path to the Snakefile to run.
+#' @param nc Number of cores to use, resolved via [get_n_cores()]; falls
+#'   back to `1` if that resolves to less than 1 (or nothing).
+#' @return `NULL`, invisibly. Called for its side effect of running
+#'   Snakemake.
+#' @noRd
 io_run_snakemake = function(env = "snakemake", snakefile, nc) {
   dest = basename(snakefile)
   # io_import_files() below overwrites any existing file at `dest` by

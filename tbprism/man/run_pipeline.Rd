@@ -15,6 +15,10 @@ run_pipeline(
 )
 }
 \arguments{
+\item{input_files_list}{Character vector of paths to raw FASTQ files for
+this run. Can also be the path to a text file (one path per line)
+containing the FASTQ paths. Only used by the \code{new_seqrun} step.}
+
 \item{project_dir}{Path to this sequencing run's project directory.
 Required if \code{steps} includes any of \code{\link[=default_steps]{default_steps()}}; not used by the
 optional steps in \code{\link[=optional_steps]{optional_steps()}}.}
@@ -31,10 +35,6 @@ Defaults to \code{\link[=default_steps]{default_steps()}} (the standard sequence
 
 \item{sample_ids}{Passed through to the \code{remove_sample} step (see
 \code{\link[=step_remove_sample]{step_remove_sample()}}); required if \code{steps} includes it.}
-
-\item{input_files}{Character vector of paths to raw FASTQ files for this
-run. Can also be the path to a text file (one path per line) containing
-the FASTQ paths. Only used by the \code{new_seqrun} step.}
 }
 \value{
 Invisibly returns \code{NULL}.

@@ -1,5 +1,41 @@
 # Running Trimmomatic quality trimming
-io_run_kraken2 <- function(output_dir, 
+#' Run Kraken2 taxonomic classification for each sample in `metadata`, with a memory-mapping fallback
+#'
+#' Derives each sample's report file path from `report_pattern` (a filename
+#' pattern containing an ID placeholder, normalized by stripping regex
+#' anchors and replacing the ID-matching sub-pattern with the literal
+#' string `"ID"`) and adds it to `metadata` as `report_file`. Then, for each
+#' sample, runs `kraken2 --db <kraken_db_path> --paired [--threads N]
+#' [--memory-mapping] --report <report_file> <R1_trimmed> <R2_trimmed>` via
+#' [io_run_external()]. Kraken2's per-read classification stdout is
+#' discarded (`stdout = FALSE`) since only the `--report` file is needed.
+#'
+#' If a run fails while `memory_map` is enabled, memory-mapping is turned
+#' off and the same sample is retried once before giving up - a `kraken2`
+#' failure with `--memory-mapping` can happen when the mapped database file
+#' isn't actually resident/accessible the way `--memory-mapping` expects
+#' (e.g. it wasn't successfully staged in `/dev/shm` by
+#' [io_copy_path_to_ram()]). On a still-failing (or non-memory-mapped)
+#' failure, the RAM-staged database copy is cleaned up via
+#' [io_rm_from_ram()] and the pipeline aborts via [log_abort()].
+#'
+#' @param output_dir Directory the per-sample Kraken2 report files are
+#'   written into.
+#' @param metadata Sample metadata data frame; must have `ID`,
+#'   `R1_trimmed`, and `R2_trimmed` columns. Gains a `report_file` column.
+#' @param kraken_db_path Path to the Kraken2 database directory (passed as
+#'   `--db`; also the argument used to clean up its RAM-staged copy on
+#'   failure).
+#' @param report_pattern Filename pattern (as used elsewhere in the
+#'   pipeline's file-matching, e.g. with a regex ID placeholder) describing
+#'   where each sample's Kraken2 report should be written.
+#' @param memory_map If `TRUE`, pass `--memory-mapping` to `kraken2`
+#'   (retried without it once per sample on failure). Default `FALSE`.
+#' @param nc Number of cores to use, or `NULL` to resolve via
+#'   [get_n_cores()]; only passed as `--threads` if more than 1.
+#' @return `metadata` with the added `report_file` column.
+#' @noRd
+io_run_kraken2 <- function(output_dir,
                            metadata,
                            kraken_db_path,
                            report_pattern,

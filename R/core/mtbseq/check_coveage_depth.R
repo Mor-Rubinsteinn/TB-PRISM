@@ -1,3 +1,18 @@
+#' Flag samples whose median H37Rv coverage depth is too low
+#'
+#' Used before adding samples to the comparative-analysis pool: low
+#' per-sample coverage can degrade SNP-distance comparisons against other
+#' samples, so this identifies which samples fall below `min_cover`.
+#'
+#' @param metadata Sample metadata with `ID`, `LibNumber` columns.
+#' @param statistics MTBseq general statistics table (with `SampleID`,
+#'   `LibraryID`, `` `(Any) Coverage median` `` columns), matched to
+#'   `metadata` via [id_in_statistics()].
+#' @param min_cover Minimum acceptable median coverage depth.
+#' @return A list with `good` (logical vector, one per `metadata` row) and
+#'   `failed` (character vector of failure explanations, `""` for samples
+#'   that passed), both named by `metadata$ID`.
+#' @noRd
 check_covarege_depth = function(metadata,
                     statistics,
                     min_cover) {
@@ -19,6 +34,20 @@ check_covarege_depth = function(metadata,
   return(list(good = !x, failed = failed))
 }
 
+#' Match each sample in metadata to its row in the MTBseq statistics table
+#'
+#' Matches by both `ID` and `LibNumber`/`LibraryID`, since a sample can have
+#' more than one sequencing library. Errors (naming the offending
+#' sample/library) if any sample has zero or more than one matching row -
+#' both indicate a data problem that would silently corrupt downstream
+#' coverage checks if allowed through.
+#'
+#' @param metadata Sample metadata with `ID`, `LibNumber` columns.
+#' @param statistics MTBseq general statistics table with `SampleID`,
+#'   `LibraryID` columns.
+#' @return `statistics`, reordered/subset to exactly one row per
+#'   `metadata` row, in `metadata`'s row order.
+#' @noRd
 id_in_statistics = function(metadata,
                  statistics) {
   ind = lapply(seq_len(nrow(metadata)), function(i)

@@ -3,10 +3,24 @@
 # draft-level clustering within that group (as an alternative to a full
 # pairwise comparison), and exporting a minimum spanning tree to Newick.
 
-# Reads a file listing sample IDs (one per line) and looks up each one's
-# library number in the master comparative-analysis sample list, so MTBseq
-# can be run on them. Errors clearly (rather than a silent NA/missing
-# sample downstream) if a requested sample isn't found there.
+#' Look up library numbers for a user-chosen list of sample IDs
+#'
+#' Reads a file listing sample IDs (one per line) and looks up each one's
+#' library number in the master comparative-analysis sample list, so MTBseq
+#' can be run on them. Errors clearly (rather than a silent NA/missing
+#' sample downstream) if a requested sample isn't found there.
+#'
+#' @param sample_ids_file Path to a text file listing sample IDs, one per
+#'   line.
+#' @param ca_dir Path to the comparative-analysis directory, containing the
+#'   master sample-ID list file.
+#' @param config Named list of pipeline configuration (see
+#'   [load_config()]).
+#' @param step_name Name of the calling step, used in the abort message if
+#'   a sample isn't found.
+#' @return A data.frame with columns `id` and `lib`, restricted to the
+#'   samples listed in `sample_ids_file`.
+#' @noRd
 resolve_sample_group = function(sample_ids_file, ca_dir, config, step_name) {
   sample_ids = scan(sample_ids_file, what = "", quiet = TRUE)
   sampleidall_file = normalizePath(file.path(ca_dir, config$filenames$all_sample_ids))
@@ -22,38 +36,64 @@ resolve_sample_group = function(sample_ids_file, ca_dir, config, step_name) {
   sample_id_all[sample_id_all$id %in% sample_ids, ]
 }
 
-# Estimating comparison runtime (in minutes) from draft_table.tsv's fitted
-# runtime_intercept/runtime_nsample/runtime_nsamples_square columns for a
-# given draft level and sample count. These coefficients were fit from
-# observed runtimes of previous comparative-analysis runs on this system;
-# treat the result as a rough estimate, not a guarantee.
+#' Estimate comparative-analysis runtime for a given sample count
+#'
+#' Estimates comparison runtime (in minutes) from draft_table.tsv's fitted
+#' `runtime_intercept`/`runtime_nsample`/`runtime_nsamples_square` columns
+#' for a given draft level and sample count. These coefficients were fit
+#' from observed runtimes of previous comparative-analysis runs on this
+#' system; treat the result as a rough estimate, not a guarantee.
+#'
+#' @param n_samples Number of samples that would be compared.
+#' @param draft_row A one-row data.frame (or list) with the fitted columns
+#'   `runtime_intercept`, `runtime_nsample`, and `runtime_nsamples_square`
+#'   for a single draft level (see `draft_table.tsv`).
+#' @return Estimated runtime, in minutes.
+#' @noRd
 estimate_runtime_minutes = function(n_samples, draft_row) {
   draft_row$runtime_intercept +
     draft_row$runtime_nsample * n_samples +
     draft_row$runtime_nsamples_square * n_samples^2
 }
 
-# Runs the same tiered, progressively-narrowing SNP-distance comparison
-# step_find_clusters() uses (screening through increasingly fine draft
-# levels, discarding candidates that fail that level's cutoff before
-# advancing to the next), but scoped to just this chosen sample group
-# instead of comparing new samples against the whole historical database -
-# every sample here is "of interest", there's no new-vs-historical
-# distinction. Returns the final clusters as a named list of character
-# vectors of sample IDs.
-#
-# This is what "cluster search only, giving up full pairwise comparisons"
-# means: samples that don't end up in the same final cluster never get an
-# exact pairwise distance from this function, only "known to differ by
-# more than that level's cutoff". step_build_mst() computes an exact
-# full-genome distance matrix afterward, but only within each resulting
-# cluster (which is now small, so that comparison is cheap).
-#
-# Note: find_draft_level_clusters() also updates each draft level's shared
-# Clusters_0SNPs cache (a record of which samples are known to be
-# genuinely identical at that level) - that's a deliberate, useful side
-# effect shared with the main pipeline's own step_find_clusters(), not
-# something specific to this one call.
+#' Run tiered draft-level clustering within a user-chosen sample group
+#'
+#' Runs the same tiered, progressively-narrowing SNP-distance comparison
+#' `step_find_clusters()` uses (screening through increasingly fine draft
+#' levels, discarding candidates that fail that level's cutoff before
+#' advancing to the next), but scoped to just this chosen sample group
+#' instead of comparing new samples against the whole historical database -
+#' every sample here is "of interest", there's no new-vs-historical
+#' distinction.
+#'
+#' This is what "cluster search only, giving up full pairwise comparisons"
+#' means: samples that don't end up in the same final cluster never get an
+#' exact pairwise distance from this function, only "known to differ by
+#' more than that level's cutoff". [step_build_mst()] computes an exact
+#' full-genome distance matrix afterward, but only within each resulting
+#' cluster (which is now small, so that comparison is cheap).
+#'
+#' Note: [find_draft_level_clusters()] also updates each draft level's
+#' shared `Clusters_0SNPs` cache (a record of which samples are known to be
+#' genuinely identical at that level) - that's a deliberate, useful side
+#' effect shared with the main pipeline's own `step_find_clusters()`, not
+#' something specific to this one call.
+#'
+#' @param sample_id A data.frame with columns `id` and `lib`, the samples
+#'   in the chosen group.
+#' @param draft_table A data.frame of draft-level definitions, one row per
+#'   level in screening order (see `draft_table.tsv`, and
+#'   [find_draft_level_clusters()] for the expected columns).
+#' @param mtbseq_steps A data.frame listing directories, file names, and
+#'   file-name patterns needed for comparative analysis (see
+#'   [find_draft_level_clusters()]).
+#' @param config Named list of pipeline configuration (see
+#'   [load_config()]).
+#' @param project_dir The pipeline's working project directory.
+#' @param n_cores Number of cores to use for the comparison.
+#' @return A named list of character vectors of sample IDs, one element
+#'   per final cluster.
+#' @noRd
 find_clusters_within_group = function(sample_id, draft_table, mtbseq_steps,
                                       config, project_dir, n_cores) {
   pgroup = data.frame(id = sample_id$id, group = "group_1", stringsAsFactors = FALSE)
@@ -94,8 +134,23 @@ find_clusters_within_group = function(sample_id, draft_table, mtbseq_steps,
 # (build_mst_newick) that combines building the tree (ape::mst()) with
 # writing it out, for step_build_mst()'s use.
 
-# A function for finding the distance from each node to each other node in
-# the tree, in case there is no distance matrix.
+#' Pick a central root node for an MST when no distance matrix is available
+#'
+#' Recursively strips away single-edge leaf nodes (SEL), accumulating each
+#' leaf's score onto its parent, until only nodes with more than one edge
+#' remain (or all nodes are leaves). This approximates picking the most
+#' "central" node of the tree without needing actual pairwise distances,
+#' unlike the distance-matrix-based approach used in [write.newick()] when
+#' a distance matrix is available.
+#'
+#' @param MST An adjacency matrix (as produced by `ape::mst()`) of the
+#'   minimum spanning tree, subset down at each recursive call to the
+#'   remaining non-leaf nodes.
+#' @param nodescore A named numeric vector of per-node scores, initially
+#'   uniform (see [write.newick()]); accumulated onto parent nodes as
+#'   leaves are stripped away.
+#' @return The name of the chosen root node.
+#' @noRd
 rootnode = function(MST, nodescore) {
   # starting from leaves that have only a single edge (SEL = single edge leaves)
   sel = names(which(apply(MST, 2, sum) == 1))
@@ -112,9 +167,22 @@ rootnode = function(MST, nodescore) {
   return(rootnode(MST[x, x], nodescore))
 }
 
-# A function that gets a minimal spanning tree and a node to be the center
-# of the tree, and returns a newick string of the subtree rooted in this
-# node.
+#' Recursively build a Newick subtree string rooted at a given node
+#'
+#' Walks the minimum spanning tree outward from `parent`, converting it
+#' into a parenthesized Newick subtree string. Each edge already visited
+#' (parent-to-child) is zeroed out in a local copy of `MST` before
+#' recursing into the child, so the tree isn't walked back on itself.
+#' Branch lengths come from `distmat` when supplied, or default to `1`.
+#'
+#' @param parent Name of the node to root this subtree at.
+#' @param MST An adjacency matrix (as produced by `ape::mst()`) of the
+#'   minimum spanning tree.
+#' @param distmat Optional pairwise distance matrix, used for branch
+#'   lengths; if `NULL`, every branch is given length `1`.
+#' @return A Newick-format string (without a trailing `;`) for the subtree
+#'   rooted at `parent`.
+#' @noRd
 collapse_node = function(parent, MST, distmat = NULL) {
   parent_children = names(which(MST[, parent] > 0))
   if (length(parent_children) == 0) return(parent)
@@ -129,6 +197,22 @@ collapse_node = function(parent, MST, distmat = NULL) {
   return(parent_string)
 }
 
+#' Write a minimum spanning tree out as a Newick file
+#'
+#' Picks a root node (the node with minimum maximum distance to all
+#' others, when `distmat` is supplied; otherwise via [rootnode()]),
+#' de-duplicates node names if needed (appending `.1`, `.2`, ... suffixes),
+#' and writes the resulting tree as a single Newick-format line, terminated
+#' with `;`.
+#'
+#' @param MST An object of class `"mst"` (as produced by `ape::mst()`).
+#' @param distmat Optional pairwise distance matrix used both to choose the
+#'   root node and to set branch lengths; if `NULL`, all branch lengths are
+#'   `1` and the root is chosen via [rootnode()] instead.
+#' @param filename Path to write the resulting Newick string to.
+#' @return The result of [io_write()]; called primarily for its side effect
+#'   of writing `filename`.
+#' @noRd
 write.newick = function(MST = NULL, distmat = NULL, filename = NULL) {
   if (!"mst" %in% class(MST)) stop("MST must be of class mst")
   if (is.null(filename)) stop("filename missing")
@@ -158,9 +242,17 @@ write.newick = function(MST = NULL, distmat = NULL, filename = NULL) {
   io_write(MSTnwk, file = filename)
 }
 
-# Building a minimum spanning tree from a pairwise distance matrix and
-# writing it out as a Newick (.nwk) file, e.g. for loading into GrapeTree
-# (https://achtman-lab.github.io/GrapeTree/MSTree_holder.html).
+#' Build a minimum spanning tree from a distance matrix and write it as Newick
+#'
+#' Building a minimum spanning tree from a pairwise distance matrix and
+#' writing it out as a Newick (`.nwk`) file, e.g. for loading into GrapeTree
+#' (<https://achtman-lab.github.io/GrapeTree/MSTree_holder.html>).
+#'
+#' @param mat A square, symmetric pairwise distance matrix.
+#' @param filename Path to write the resulting `.nwk` file to.
+#' @return The result of [write.newick()]; called primarily for its side
+#'   effect of writing `filename`.
+#' @noRd
 build_mst_newick = function(mat, filename) {
   MST = ape::mst(mat)
   write.newick(MST = MST, distmat = mat, filename = filename)

@@ -5,9 +5,30 @@ empty_region_table = data.frame(GeneID = character(),
                                 To = numeric())
 
 
-# parsing and correcting the information part of a vcf that was anntated with SnpEff.
-# Mutations matching 'ignore_signature' are filtered out.
-parse_annotated_vcfinfo = function(vcf, 
+#' Parse and correct the info fields of a SnpEff-annotated vcf
+#'
+#' Parses the vcf's fixed/info columns ([parse_vcfinfo()]), applies the
+#' shared artefact/multi-allele/multi-codon corrections
+#' ([correct_vcfinfo()]), then parses SnpEff's `ANN` annotation field
+#' (picking one annotation per mutation, see [get_annotation()]) and derives
+#' each mutation's HGVS-style `variant` string ([get_variant_type()]).
+#' Finally applies two annotation fix-ups: dnaA upstream mutations that wrap
+#' around the end of the circular genome ([find_dnaA_upstream()]), and
+#' correcting SnpEff's `Annotation` to `"start_lost"` for mutations at the
+#' start codon that SnpEff itself doesn't flag as such.
+#'
+#' @param vcf A `vcfR` object of SnpEff-annotated mutations.
+#' @param res_region Resistance-region coordinate table, used both for
+#'   corrections and for selecting the most relevant annotation per
+#'   mutation.
+#' @param ignore_signature Character vector of mutation signatures (see
+#'   [get_mutation_signature()]) to leave uncorrected/as-is.
+#' @param h37rv The H37Rv reference genome.
+#' @return A data.frame of one row per mutation with the vcf's original
+#'   columns (minus `ANN`) plus the parsed annotation columns and a
+#'   `variant` column; `NULL` if [parse_vcfinfo()] finds no mutations.
+#' @noRd
+parse_annotated_vcfinfo = function(vcf,
                                    res_region = empty_region_table,
                                    ignore_signature = character(), 
                                    h37rv) {
@@ -46,7 +67,21 @@ parse_annotated_vcfinfo = function(vcf,
   return(vcfinfo)
 }
 
-# Split the annotations of different alleles occurring at the same locus
+#' Split a shared SnpEff `ANN` string across multiple alleles at one locus
+#'
+#' When a locus has more than one alternative allele, SnpEff writes a single
+#' comma-separated `ANN` string covering annotations for every allele; this
+#' locates the sub-string belonging to each allele in `a` (after simplifying
+#' each row to its minimal representation via [simplify_mutation()]) and
+#' assigns it back as that row's own `ANN` value.
+#'
+#' @param a A data.frame with one row per allele already split out of the
+#'   original multi-allele vcf row (see [split_alleles()]).
+#' @param ann The original, shared `ANN` annotation string covering all of
+#'   `a`'s alleles.
+#' @return `a` with an `ANN` column added, holding each row's own portion
+#'   of the annotation string.
+#' @noRd
 split_alleles_annotation <- function(a, ann) {
   allele <- a$ALT  
   ref = a$REF
@@ -77,8 +112,19 @@ split_alleles_annotation <- function(a, ann) {
   return(a)
 }
 
-# Getting the an annotation given by SNPeff and returning the
-# variant type (e.g. the effect on the protein) 
+#' Build a `"<gene>_<change>"` HGVS-style variant string from an annotation
+#'
+#' Prefers the protein-level change (`HGVS.p`, e.g. `p.Ser441Leu`) when
+#' available and the mutation isn't synonymous; falls back to the
+#' nucleotide-level change (`HGVS.c`) for synonymous mutations or when no
+#' protein change is given, and to the transcript-level change (`HGVS.n`)
+#' for non-coding-transcript variants. Loss-of-function mutations are
+#' simply labelled `"LoF"`.
+#'
+#' @param info A data.frame of parsed annotation rows with `Gene_Name`,
+#'   `HGVS.c`, `HGVS.p`, `Annotation` columns (and optionally `HGVS.n`).
+#' @return A character vector, `"<Gene_Name>_<change>"` per row.
+#' @noRd
 get_variant_type = function(info) {
   x = info$HGVS.c
   x[nchar(info$HGVS.p) >0 & info$Annotation != "synonymous_variant"] = 
@@ -90,7 +136,25 @@ get_variant_type = function(info) {
   return(paste(info$Gene_Name, x, sep = "_"))
 }
 
-# TAKE CARE OF dnaA UPSTREAM MUTATIONS IN THE END OF THE GENOME (dnaA IS AT THE BEGINING)
+#' Re-annotate mutations near the genome end as dnaA-upstream variants
+#'
+#' The H37Rv genome is circular and `dnaA` sits at its very beginning, so
+#' its upstream region wraps around to the genome's end - SnpEff, working
+#' linearly, doesn't recognize mutations there as dnaA-upstream. This finds
+#' mutations overlapping the configured `dnaA_upstream` region (by genomic
+#' position) and manually rewrites their annotation columns (`Gene_ID`,
+#' `Gene_Name`, `Annotation`, `Feature_Type`, `Feature_ID`,
+#' `Transcript_BioType`, `HGVS.c`, `variant`, `Distance`) to describe them
+#' as `dnaA` upstream variants, with position measured relative to dnaA's
+#' start (genomic position 4411532).
+#'
+#' @param vcfinfo A data.frame of parsed/annotated mutations with `POS`,
+#'   `REF` and the annotation columns listed above.
+#' @param res_region Resistance-region coordinate table, used to find the
+#'   `dnaA_upstream` region's bounds.
+#' @return `vcfinfo` with dnaA-upstream-wraparound rows re-annotated;
+#'   unchanged if none are found.
+#' @noRd
 find_dnaA_upstream = function(vcfinfo, res_region = empty_region_table) {
   pos = lapply(seq_len(nrow(vcfinfo)), function(i)
     vcfinfo$POS[i] + 0:(nchar(vcfinfo$REF[i])-1))
@@ -111,8 +175,20 @@ find_dnaA_upstream = function(vcfinfo, res_region = empty_region_table) {
   return(vcfinfo)
 }
 
-get_annotation = function(annotation_strings, 
-                          infonames, 
+#' Parse and select one SnpEff annotation per mutation
+#'
+#' @param annotation_strings Character vector of raw `ANN` field values, one
+#'   per mutation.
+#' @param infonames Column names for the annotation sub-fields (parsed from
+#'   the vcf header's `ANN` description).
+#' @param res_region Resistance-region coordinate table, used to prioritize
+#'   which of a mutation's (possibly several) gene annotations to keep - see
+#'   [select_annotaion()].
+#' @return A data.frame with one row per mutation and one column per
+#'   `infonames` entry.
+#' @noRd
+get_annotation = function(annotation_strings,
+                          infonames,
                           res_region = empty_region_table) {
   # Going over mutation by mutation
   annotation = lapply(annotation_strings, function(annotation_string) {
@@ -125,7 +201,21 @@ get_annotation = function(annotation_strings,
   return(do.call("rbind", annotation))
 }
 
-# Getting a string with the annotation of one mutation and parsing it
+#' Parse one mutation's raw `ANN` field into a data.frame of annotations
+#'
+#' A single mutation can have several possible annotations (e.g. relative
+#' to different overlapping genes/transcripts); this splits the raw
+#' comma-separated `ANN` string into one row per possible annotation, and
+#' each of those into its pipe-separated sub-fields. Trailing
+#' WARNING/ERROR/INFO messages that SnpEff sometimes appends are stripped
+#' so every row ends up the same length.
+#'
+#' @param annotation_string One mutation's raw `ANN` field value.
+#' @param infonames Column names for the annotation sub-fields, in the
+#'   order SnpEff writes them.
+#' @return A data.frame with one row per possible annotation for this
+#'   mutation, columns named from `infonames`.
+#' @noRd
 parse_annotation = function(annotation_string, infonames) {
   # Splitting into different possible annotations (with respect to different genes)
   mut_annot = strsplit(annotation_string, split = ",")[[1]]
@@ -154,9 +244,27 @@ parse_annotation = function(annotation_string, infonames) {
   return(mut_annot)  
 }
 
-# Parsing the annotation and returning only one annotation from SnpEff output
-select_annotaion = function(mut_annot, 
-                            infonames, 
+#' Pick the single most relevant SnpEff annotation for one mutation
+#'
+#' A mutation can have several candidate annotations (relative to different
+#' genes/effects); this filters them down to one, in priority order:
+#' annotations for genes in the resistance catalog are preferred over
+#' others (if any exist); among those, `downstream_gene_variant` is bottom
+#' priority; `upstream_gene_variant` annotations are deprioritized *unless*
+#' they fall within the gene's configured upstream region distance; and
+#' `synonymous_variant` is deprioritized below any non-synonymous
+#' annotation. Whatever remains after these filters, the first row is kept.
+#'
+#' @param mut_annot A data.frame of candidate annotations for one mutation
+#'   (from [parse_annotation()]).
+#' @param infonames Column names for the annotation sub-fields (unused
+#'   directly here, passed through for signature consistency).
+#' @param res_region Resistance-region coordinate table, used for the
+#'   gene-relevance and upstream-distance checks.
+#' @return A single-row data.frame: the selected annotation.
+#' @noRd
+select_annotaion = function(mut_annot,
+                            infonames,
                             res_region = empty_region_table) {
     
   # Taking only annotations involving genes in the resistance catalog
@@ -198,8 +306,33 @@ select_annotaion = function(mut_annot,
   return(mut_annot[1, ])
  }
 
-correct_variant_type = function(a, 
-                                res_region = empty_region_table, 
+#' Recompute HGVS annotation for mutations SnpEff annotated poorly
+#'
+#' Used for mutations that need their own from-scratch annotation (e.g.
+#' after being split into single-codon pieces by [split_consecutives()],
+#' where SnpEff's original annotation no longer applies). For each row,
+#' finds the gene it falls in via `Gene_ID`; `rrl`/`rrs` (rRNA genes) are
+#' skipped (no protein/codon math applies). For an upstream region, this
+#' just recomputes the distance and marks it `upstream_gene_variant`,
+#' rewriting `Gene_ID`/`Gene_Name` back to the base gene name (stripping the
+#' `_upstream` suffix used for coordinate lookup). For a coding region, this
+#' translates both the reference and mutated gene sequence (reverse
+#' complementing first for minus-strand genes) to derive the affected codon
+#' and its reference/alternative amino acids, then classifies the effect as
+#' `synonymous_variant`, `stop_retained_variant`, `stop_lost`, or
+#' `stop_gained` as appropriate, and builds the `HGVS.p`/`HGVS.c` strings.
+#'
+#' @param a A data.frame of mutation rows needing (re-)annotation, with
+#'   `Gene_ID`, `POS`, `REF`, `ALT` columns.
+#' @param res_region Resistance-region coordinate table (gene
+#'   position/frame lookup).
+#' @param h37rv The H37Rv reference genome.
+#' @return `a`, sorted by `POS`, with the HGVS/Annotation columns
+#'   recomputed and a `variant` column added; rows with an empty `REF`
+#'   (unresolvable) are dropped.
+#' @noRd
+correct_variant_type = function(a,
+                                res_region = empty_region_table,
                                 h37rv) {
   a$HGVS.p = ""
   a$`cDNA.pos / cDNA.length` = ""

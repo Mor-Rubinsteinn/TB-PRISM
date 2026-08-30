@@ -2,9 +2,17 @@
 # These helper functions are used for parsing the "info" part of a vcf file
 ####################################
 
-# parsing the information part of a vcf.
-# updating a catalog of mutations, we want to ignore mutations that are
-# already in the catalog).
+#' Parse a vcfR object's fixed columns and info fields into a data.frame
+#'
+#' Reads the fixed vcf columns via `vcfR::getFIX()` and the tidy info
+#' fields via `vcfR::vcfR2tidy()`, coercing any column that is fully
+#' numeric to a numeric type. Also computes per-row coverage and allele
+#' frequency (see [add_freq_cov()]).
+#'
+#' @param vcf A `vcfR` object.
+#' @return A data.frame of one row per vcf record with `COV`/`FREQ` columns
+#'   added; `NULL` if `vcf` has no records.
+#' @noRd
 parse_vcfinfo = function(vcf) {
   x = vcfR::getFIX(vcf)
   if (is.character(x))
@@ -26,7 +34,28 @@ parse_vcfinfo = function(vcf) {
   return(vcfinfo)
 }
 
-# ignore_signature: variants that should not be corrected but kept as is.
+#' Apply the shared set of corrections to a parsed vcf info table
+#'
+#' Runs, in order: two known-artefact frequency corrections
+#' ([ignore_761152()], [correct_fbiC_Ala855fs_freq()]); splitting
+#' multi-allele rows into one row per allele ([split_alleles()]); splitting
+#' missense variants spanning more than one codon into one variant per codon
+#' ([split_consecutives()], applied only to mutations *not* in
+#' `ignore_signature`); a sanity check that post-split coverage/frequency
+#' values are still consistent ([check_cov_freq()]); and de-duplication by
+#' mutation signature.
+#'
+#' @param vcfinfo A parsed vcf info data.frame (e.g. from
+#'   [parse_vcfinfo()]).
+#' @param ignore_signature Mutation signatures (see
+#'   [get_mutation_signature()]) that should be kept as-is, skipping the
+#'   consecutive-codon-splitting correction (already-known/catalogued
+#'   mutations don't need to be split for the purpose these corrections
+#'   serve).
+#' @param res_region Resistance-region coordinate table.
+#' @param h37rv The H37Rv reference genome.
+#' @return The corrected, de-duplicated vcf info data.frame.
+#' @noRd
 correct_vcfinfo = function(vcfinfo,
                            ignore_signature = character(),
                            res_region = empty_region_table,
@@ -62,9 +91,20 @@ correct_vcfinfo = function(vcfinfo,
   return(vcfinfo)
 }
 
-# Getting the information part of a vcf file.
-# If there are more than one allele in the same locus, we split the line into
-# separate lines for each allele
+#' Split multi-allele vcf rows into one row per allele
+#'
+#' A vcf row with `ALT` like `"A,T"` represents two alternative alleles at
+#' the same locus; this expands each such row into one row per allele,
+#' splitting every comma-separated column in step (recycling shorter ones
+#' where needed) and, for annotated vcfs, delegating the `ANN` field split
+#' to [split_alleles_annotation()]. Each resulting row is reduced to its
+#' minimal representation via [simplify_mutation()], and rows where the
+#' (possibly-trimmed) `REF`/`ALT` end up identical are dropped.
+#'
+#' @param vcfinfo A parsed vcf info data.frame.
+#' @return `vcfinfo` with every multi-allele row replaced by one row per
+#'   allele; unchanged if no row has a comma in `ALT`.
+#' @noRd
 split_alleles <- function(vcfinfo) {
   multiallele <- grep(",", vcfinfo$ALT)
   if (length(multiallele) == 0) return(vcfinfo)
@@ -98,6 +138,25 @@ split_alleles <- function(vcfinfo) {
 
 # Splitting missense variants that replace more than one consecutive codons
 # into separate variants, one for each codon.
+#' Split a multi-nucleotide missense call into one variant per codon
+#'
+#' A single vcf record can span a `REF`/`ALT` of more than one nucleotide
+#' each (e.g. a 3-base substitution covering one whole codon, or more).
+#' Rather than reporting that as one combined change, this locates each
+#' affected codon within its gene and emits one variant per codon that
+#' actually differs between `REF` and `ALT` (a codon whose translation ends
+#' up unchanged is dropped) - re-annotating each split-out variant from
+#' scratch via [correct_variant_type()], since SnpEff's original annotation
+#' described the whole multi-base span, not the individual codons. Rows
+#' spanning more than one gene are handled per-gene; `rrl`/`rrs` (rRNA
+#' genes, no codons) are skipped entirely.
+#'
+#' @param vcfinfo A parsed vcf info data.frame.
+#' @param res_region Resistance-region coordinate table.
+#' @param h37rv The H37Rv reference genome.
+#' @return `vcfinfo` with each multi-codon row replaced by one row per
+#'   affected codon; rows not spanning multiple codons are left unchanged.
+#' @noRd
 split_consecutives = function(vcfinfo,
                               res_region = empty_region_table,
                               h37rv) {
@@ -171,6 +230,18 @@ split_consecutives = function(vcfinfo,
   return(vcfinfo)
 }
 
+#' Identify start-codon-loss mutations by their HGVS coding notation
+#'
+#' SnpEff doesn't always flag a mutation at the ATG start codon as
+#' `"start_lost"`; this recognizes it directly from the HGVS.c string for
+#' the three positions of the start codon (`c.1`, `c.2`, `c.3`), matching
+#' any base change that isn't a synonymous substitution at that position.
+#'
+#' @param HGVS.c Character vector of HGVS coding-sequence change strings
+#'   (e.g. `"c.1A>C"`).
+#' @return Integer indices of `HGVS.c` entries recognized as start-codon
+#'   losses.
+#' @noRd
 find_start_loss = function(HGVS.c) {
   ind = grep("^c.3G>[ACT]$", HGVS.c)
   ind = union(ind, grep("^c.2T>[ACG]$", HGVS.c))
@@ -178,7 +249,17 @@ find_start_loss = function(HGVS.c) {
   return(ind)
 }
 
-# Adding alternative allele frequencies and position covers
+#' Compute per-record coverage and alternative allele frequency
+#'
+#' Coverage is reference-allele reads (`RO`) plus alternative-allele reads
+#' (`AO`, summed across alleles if a locus has more than one). When `AO` is
+#' character (multi-allele loci store it as a comma-separated string),
+#' frequency is computed per allele and re-joined into a comma-separated
+#' string; for single-allele loci it's a simple ratio.
+#'
+#' @param vcfinfo A parsed vcf info data.frame with `RO`/`AO` columns.
+#' @return `vcfinfo` with `COV` and `FREQ` columns added.
+#' @noRd
 add_freq_cov = function(vcfinfo) {
   if (inherits(vcfinfo$AO, "character")) {
     ao = strsplit(vcfinfo$AO, split = ",")
@@ -195,8 +276,21 @@ add_freq_cov = function(vcfinfo) {
   return(vcfinfo)
 }
 
-# Checking that after splitting multi-allels and consecutive codons,
-# the frequency and coverage are legit
+#' Sanity-check coverage/frequency after splitting multi-allele/codon rows
+#'
+#' After [split_alleles()] and [split_consecutives()] have potentially
+#' produced several rows covering overlapping genomic positions, this
+#' verifies the invariants that should still hold: every row overlapping a
+#' given position must report the same coverage depth, and the frequencies
+#' of all alleles overlapping a position must not sum to (meaningfully)
+#' more than 1. Violations indicate a bug in the splitting logic upstream,
+#' so both checks error rather than silently continuing.
+#'
+#' @param vcfinfo A parsed, corrected vcf info data.frame with `POS`, `REF`,
+#'   `COV`, `FREQ` columns.
+#' @return `NULL`, invisibly (called for its side-effect of erroring on
+#'   inconsistency).
+#' @noRd
 check_cov_freq = function(vcfinfo) {
   pos = lapply(seq_len(nrow(vcfinfo)), function(i)
     vcfinfo$POS[i] + 0:(nchar(vcfinfo$REF[i])-1))

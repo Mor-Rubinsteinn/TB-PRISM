@@ -9,6 +9,35 @@
 # For each drug, the report includes all mutations in the region associated with
 # resistance to this drug, and a prediction for the susceptibility to this drug.
 
+#' Build the complete per-drug resistance report for one sample
+#'
+#' Combines a sample's point mutations (already graded against the catalog,
+#' see [mutations_2_catalog()]) with its deletion "mutations" (see
+#' [get_feature_ablation()]) into one table, fills in any missing gene names,
+#' applies high/low resistance-level splitting for drugs with two-tier
+#' grading (e.g. isoniazid, moxifloxacin - see [add_mutation_res_level()]),
+#' then for each drug builds its mutation subset ([get_drug_mutations_table()])
+#' and a plain-text susceptibility summary ([get_drug_summary()]). Finally
+#' applies the *M. canettii*-specific PZA intrinsic-resistance override (see
+#' [canetti_PZA_rule()]).
+#'
+#' @param mutations This sample's point mutations, graded against the
+#'   catalog (columns include `Gene`, `variant`, and `<drug>_Conf_Grade` for
+#'   each drug).
+#' @param deletions This sample's deletion "mutations", in the same shape
+#'   (may be `NULL`).
+#' @param drugnames Character vector of drug codes to report on.
+#' @param highlevel_res Named list (by drug) of high/low resistance-level
+#'   rules, each with `gene` (and optionally `mutations`) identifying which
+#'   mutations count as high-level.
+#' @param LoF_grade2 Loss-of-function config (effect terms / gene-drug map)
+#'   used by the epistasis rules inside [get_drug_summary()].
+#' @param res_region Resistance-region coordinate table.
+#' @param lineage This sample's row(s) of lineage-classification results,
+#'   used to detect *M. canettii* isolates for the PZA rule.
+#' @return A named list (by drug) of `list(mutations = <table>, summary =
+#'   <text>)`.
+#' @noRd
 get_resistance = function(mutations,
                             deletions,
                             drugnames,

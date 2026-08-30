@@ -1,4 +1,36 @@
-add_2_drafts = function(draftdirs, 
+#' Add a batch of samples' data into every comparative-analysis draft-level directory
+#'
+#' First copies (or symlinks, depending on `import_mode`) each sample's
+#' full-genome position table, called-variant, and uncovered-position files
+#' into the `full_genome` draft directory. Then, for every other draft
+#' level, reads that level's list of included genomic positions once (not
+#' per-sample), and calls [add_sample_2_drafts()] once per sample to derive
+#' and write that sample's draft-level-restricted files and update its
+#' ambiguous-sites record at each level.
+#'
+#' @param draftdirs Character vector of paths to every draft-level
+#'   directory (including `full_genome`) under the comparative-analysis
+#'   directory.
+#' @param sampleID A data.frame, one row per sample, with columns `ID`,
+#'   `LibNumber`, `postabfile` (path to the sample's full-genome position
+#'   table), `variantfile` (path to its called-variant file), and `ucfile`
+#'   (path to its uncovered-position file).
+#' @param snp_pos_pattern File-name pattern used to locate each draft
+#'   level's list of included genomic positions.
+#' @param import_mode How to bring the full-genome files into the
+#'   comparative-analysis directory (e.g. copy vs. symlink); passed through
+#'   to [io_import_files()].
+#' @param subdirs Named character vector giving the position-table and
+#'   called-files subdirectory names, with elements `postab_dir` and
+#'   `called_dir`.
+#' @param ambigous_file File name of the ambiguous-sites table, appended to
+#'   `full_dir` to build the full-genome level's ambiguous-sites file path.
+#' @param n_cores Number of cores to use when reading large per-sample
+#'   tables.
+#' @return `NULL`, invisibly (via the implicit result of the final loop);
+#'   called for its side effect of writing files under `draftdirs`.
+#' @noRd
+add_2_drafts = function(draftdirs,
                         sampleID, 
                         snp_pos_pattern, 
                         import_mode, 
