@@ -39,7 +39,7 @@ step_read_taxonomy <- function(config,
                                filename_pattern = report_pattern, 
                                step_name = step_name)
   if (length(preexist) > 0) {
-    logger::log_info(paste(paste("Already have kraken2 reports for",preexist), collapse = "\n"))
+    logger::log_info(paste(c("Already have kraken2 reports for:",preexist), collapse = "\n"))
     logger::log_info("\n")
   }
 

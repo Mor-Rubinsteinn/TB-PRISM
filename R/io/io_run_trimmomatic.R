@@ -39,14 +39,33 @@ io_run_trimmomatic <- function(input_files,
   for (i in seq_len(nrow(sample_info))) {
     r1 = sample_info$R1_raw_file[i]
     r2 = sample_info$R2_raw_file[i]
-    baseout = file.path(output_dir,
-                        paste0(sample_info$ID[i], "_", sample_info$LibNumber[i], ".fq.gz"))
+    stem = paste0(sample_info$ID[i], "_", sample_info$LibNumber[i])
+    suffixes = c("_1P", "_1U", "_2P", "_2U")
+    final_files = file.path(output_dir, paste0(stem, suffixes, ".fq.gz"))
 
-    args = c(base_args, shQuote(r1), shQuote(r2), "-baseout", shQuote(baseout), trim_steps)
+    # Running Trimmomatic against a temp baseout stem and renaming its
+    # four output files into place only once it has actually finished -
+    # step_quality_trim()'s "already trimmed" check only verifies that
+    # these files *exist*, not that they're complete, so a process kill
+    # mid-run leaving a truncated file directly at the final path would
+    # be silently treated as done and never regenerated (a real,
+    # confirmed occurrence: MTBseq crashed on 13TBS0925 in the
+    # 2026-08-30 run because its trimmed files were exactly this kind of
+    # truncated leftover).
+    tmp_stem = paste0(stem, ".tmp")
+    tmp_baseout = file.path(output_dir, paste0(tmp_stem, ".fq.gz"))
+    tmp_files = file.path(output_dir, paste0(tmp_stem, suffixes, ".fq.gz"))
+
+    args = c(base_args, shQuote(r1), shQuote(r2), "-baseout", shQuote(tmp_baseout), trim_steps)
 
     res = io_run_external("TrimmomaticPE", args)
-    if (res$status != 0)
+    if (res$status != 0) {
+      unlink(tmp_files)
       log_abort(step_name = step_name, msg = paste("command failed:\n", res$cmd_str))
+    }
+
+    for (j in seq_along(tmp_files))
+      file.rename(tmp_files[j], final_files[j])
   }
   invisible(NULL)
 }

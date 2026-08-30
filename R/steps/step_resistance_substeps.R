@@ -219,13 +219,15 @@ update_local_mutation_catalogs = function(local_vcatalog_file,
 
     if (is.null(new_mutations)) next
 
-    # bind_rows(), not rbind(): even when column names match, rbind() with
-    # a zero-row first argument doesn't reorder to match its column order
-    # if the second argument's columns come in a different order - it
-    # silently takes the second argument's order instead. bind_rows()
-    # aligns by name regardless of order.
-    newv_table = dplyr::bind_rows(newv_table, new_mutations$newv_table)
-    oldv_table = dplyr::bind_rows(oldv_table, new_mutations$oldv_table)
+    # rbind_by_name(), not rbind(): even when column names match, rbind()
+    # with a zero-row first argument doesn't reorder to match its column
+    # order if the second argument's columns come in a different order -
+    # it silently takes the second argument's order instead. Not
+    # dplyr::bind_rows() either - it aligns by name too, but errors if the
+    # same column has a different type between the two tables, where
+    # rbind() just coerces.
+    newv_table = rbind_by_name(newv_table, new_mutations$newv_table)
+    oldv_table = rbind_by_name(oldv_table, new_mutations$oldv_table)
   }
   oldv_signature = get_mutation_signature(oldv_table)
   oldv_table = oldv_table[!duplicated(oldv_signature), ]

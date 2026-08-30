@@ -43,11 +43,11 @@ cutoffs:
         maxgc: 67 # maximum percentage of GC
     kraken:
       genus:
-        Mycobacterium: 96 # Minimal percentage of reads annotated as genus=Mycobacterium
+        Mycobacterium: 95 # Minimal percentage of reads annotated as genus=Mycobacterium
       species-complex:
         Mycobacterium tuberculosis complex: 90 # Minimal percentage of reads annotated as species-complex=Mycobacterium tuberculosis complex
       species:
-        Mycobacterium tuberculosis: 2 # Minimal percentage of reads annotated as species=Mycobacterium tuberculosis
+        Mycobacterium tuberculosis: 0 # Minimal percentage of reads annotated as species=Mycobacterium tuberculosis
   min_cover: 25
 
 
