@@ -60,7 +60,8 @@
 #'   error messages - excludes the conda wrapper even when `env` is set).
 #' @noRd
 io_run_external = function(cmd, args = character(), env = NULL,
-                           stdout = TRUE, stderr = TRUE, timeout = 0) {
+                           stdout = TRUE, stderr = TRUE, timeout = 0, 
+                           verbose = TRUE) {
   if (!is.null(env)) {
     # Bare "conda" relies on it being on PATH, which system2() does not
     # necessarily inherit the same way an interactive shell does (notably:
@@ -76,7 +77,8 @@ io_run_external = function(cmd, args = character(), env = NULL,
     full_cmd = cmd
     full_args = args
   }
-  logger::log_info(paste(c(full_cmd, full_args), collapse = " "))
+  if (verbose) 
+    logger::log_info(paste(c(full_cmd, full_args), collapse = " "))
   # timeout defaults to 0 (no timeout, R's own default) since a universally
   # correct value doesn't exist across the very different tools this
   # funnels through (fastqc/multiqc run in seconds, MTBseq/kraken2 can

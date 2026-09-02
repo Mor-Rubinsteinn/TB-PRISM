@@ -120,48 +120,8 @@ step_MTBseq <- function(config,
                filename = sampleidfile,
                col.names = FALSE)
 
-  # 8. Checking if MTBseq output files already exists. If only some of them do,
-  # which TBstep should we need to run. If all of them do, getting NULL
-  # If we already have Position tables and Called file, we don't need the previous
   
-  x = sample_tbstep(metadata = metadata, mtbseq_steps = mtbseq_steps, 
-                    mtbseq_dir = mtbseq_dir)
-  TBstep = x$TBstep
-  TBcomplete = x$TBcomplete
-  if (length(TBstep) == 0 || TBstep %in% c("TBjoin", "TBamend", "TBgroups")) {
-    logger::log_info("No need to run MTBseq again.\n\n")
-    return(invisible())
-  }
- 
-  
-  if (TBstep == "TBbwa")
-    TBstep = "TBfull"
-  
-
-  # 9. Removing existing shortcuts for any sample that isn't part of this
-  # run's remaining-to-do batch: either it's not in the current metadata at
-  # all (excluded by mtb_include_policy this time, or dropped since a
-  # previous run), or its MTBseq steps are already complete. MTBseq is not
-  # given an explicit --samples list; rather, it discovers samples from
-  # which shortcuts are physically present, so any leftover shortcut here
-  # would get picked up and (re)processed even though it shouldn't be.
-
-  # Samples which we still need to run
-  metadata = metadata[!TBcomplete, ]
-  ID_Lib = paste(metadata$ID, metadata$LibNumber, sep = "_")
-  existing_shortcuts = io_list_input_files(project_dir,
-                                           config$filename_patterns$fastq_patterns,
-                                           step_name = step_name)
-  if (length(existing_shortcuts) > 0) {
-    fq_info = parse_fastq_filenames(existing_shortcuts, config$filename_patterns$fastq_patterns)
-    fq_info$LibNumber[fq_info$LibNumber == ""] = "X"
-    existing_ID_Lib = paste(fq_info$ID, fq_info$LibNumber, sep = "_")
-    orphaned = existing_shortcuts[!existing_ID_Lib %in% ID_Lib]
-    if (length(orphaned) > 0)
-      io_remove_symlinks(orphaned, step_name = step_name)
-  }
-
-  # 10. Creating shortcuts for fastq files
+  # 8 Creating shortcuts for fastq files
   input_files = c(metadata$R1_trimmed, metadata$R2_trimmed)
   new_filenames = fastq_uniformat(input_files, patterns = config$filename_patterns)
   imported_files <- io_import_files(
@@ -171,13 +131,61 @@ step_MTBseq <- function(config,
     mode = config$parameters$import_mode,
     step_name = step_name
   )
-
-  # 11. Running MTBseq
-  continue = TRUE
   
-  x = io_run_mtbseq(TBstep = TBstep,
-                    n_cores = get_n_cores(config$parameters$nc),
-                    continue = continue)
+  
+  # 9. Running sample-specific steps of MTBseq
+  
+  # Checking if MTBseq output files already exists. If only some of them do,
+  # which TBstep do we need to run. 
+  
+  # For each sample, which sample-specific TBstep (if any) was not completed yet 
+  single_sample_step = get_step_per_sample(metadata = metadata, 
+                                           mtbseq_steps = mtbseq_steps, 
+                                           mtbseq_dir = mtbseq_dir)
+  
+  
+  if (is.data.frame(single_sample_step) && nrow(single_sample_step) >0) {
+    
+    # Cleaning remaining files from unfinished steps
+    clean_unfinished_TBstep(single_sample_step, mtbseq_steps, mtbseq_dir, step_name)
+    
+    # Running MTBseq steps that are still missing, each step only on the sub-set
+    # of samples where this step needs to run
+    next_steps = intersect(mtbseq_steps$TBstep, single_sample_step$TBstep)
+    for (TBstep in next_steps) {
+      io_write_tsv(df = single_sample_step[single_sample_step$TBstep == TBstep, 1:2], 
+                   filename = file.path(mtbseq_dir, "tmp_sampleid_4_mtbseq"), col.names = F)
+      i = which(mtbseq_steps$TBstep == TBstep)
+      step_index = min(i):max(which(mtbseq_steps$comperative_analysis == "input"))
+      for (current_step in unique(mtbseq_steps$TBstep[step_index])) {
+        x = io_run_mtbseq(TBstep = current_step,
+                          n_cores = get_n_cores(config$parameters$nc),
+                          sampleidfile = file.path(mtbseq_dir, "tmp_sampleid_4_mtbseq"), 
+                          continue = FALSE 
+        )
+      }
+    }
+  }
+  
+  
+  # 10. Running TBstats and TBstrains
+  missing_TBstep = tbstep_missing(mtbseq_dir = mtbseq_dir,
+                          metadata = metadata, 
+                          mtbseq_steps = mtbseq_steps, 
+                          step_name = step_name)
+  if ("TBstats" %in% missing_TBstep) {
+    x = io_run_mtbseq(TBstep = "TBstats",
+                      n_cores = get_n_cores(config$parameters$nc),
+                      continue = FALSE,
+                      sampleidfile = sampleidfile)
+  }
+  if ("TBstrains" %in% missing_TBstep) {
+    x = io_run_mtbseq(TBstep = "TBstrains",
+                      n_cores = get_n_cores(config$parameters$nc),
+                      continue = FALSE,
+                      sampleidfile = sampleidfile)
+  }
+  
   
   logger::log_info("\n")
   return(invisible())
