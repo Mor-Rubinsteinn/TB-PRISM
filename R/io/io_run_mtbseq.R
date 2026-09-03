@@ -55,6 +55,40 @@ io_run_mtbseq = function(TBstep = "TBfull",
                          version = NULL, 
                          check = NULL
 ) {
+  # MTBseq's own script only creates its ten step-output directories (Bam,
+  # GATK_Bam, Mpileup, Position_Tables, Called, Statistics, Joint, Amend,
+  # Classification, Groups) as a side effect of the TBbwa/TBfull code path -
+  # --step uses a Perl `goto` to jump straight to whichever label was named,
+  # skipping that whole mkdir block for every other step. Since this
+  # pipeline frequently enters MTBseq later than TBbwa (TBpile after our own
+  # io_run_bwa_dedup(), TBjoin from run_comparative_analysis(), ...),
+  # MTBseq would otherwise abort the first time it hits a directory nobody
+  # created - confirmed by reproduction (TBpile: "Can't open directory
+  # .../Mpileup"). Created relative to getwd(), the same cwd MTBseq itself
+  # resolves as $W_dir. A no-op wherever TBbwa/TBfull already did this.
+  io_create_dirs(getwd(), subdirs = c("Bam", "GATK_Bam", "Mpileup",
+                                      "Position_Tables", "Called", "Statistics",
+                                      "Joint", "Amend", "Classification", "Groups"))
+
+  # MTBseq's own generic "nothing to do here" exit code is a bare `exit 1`,
+  # reused throughout the script for many different early-exit conditions -
+  # including the one this pipeline deliberately relies on: reaching TBjoin
+  # with no --samples given (its own "Skipping Joint analysis. No samples
+  # defined for joint analysis." branch), which lets step_MTBseq.R's
+  # per-batch calls fall through past TBstats/TBstrains without paying for
+  # the slow Joint/Amend/Groups steps every time. Since the same exit code
+  # also covers real failures (e.g. a missing output directory), status
+  # alone can't tell them apart - and with --quiet (always passed below),
+  # that confirming message goes only to MTBseq's own per-run dated log
+  # file, not to the stdout/stderr res$output captures. So on failure,
+  # below reads just the portion of that log file this call appended, to
+  # confirm this was that specific, expected case before treating a
+  # non-zero exit as anything other than a real error.
+  mtbseq_log_pattern = paste0("^MTBseq_", format(Sys.Date(), "%Y-%m-%d"), "_",
+                              Sys.getenv("USER"), "\\.log$")
+  prior_log = list.files(getwd(), pattern = mtbseq_log_pattern, full.names = TRUE)
+  prior_log_nlines = if (length(prior_log) == 1) length(readLines(prior_log, warn = FALSE)) else 0
+
   cmd = "MTBseq"
   args = c("--step", TBstep)
 
@@ -101,6 +135,23 @@ io_run_mtbseq = function(TBstep = "TBfull",
   res = io_run_external(cmd, args, env = env, stdout = TRUE, stderr = TRUE)
 
   if (res$status != 0) {
+    this_run_log = character(0)
+    new_log = list.files(getwd(), pattern = mtbseq_log_pattern, full.names = TRUE)
+    if (length(new_log) == 1) {
+      all_lines = readLines(new_log, warn = FALSE)
+      if (length(all_lines) > prior_log_nlines)
+        this_run_log = all_lines[(prior_log_nlines + 1):length(all_lines)]
+    }
+    skipped_joint_for_no_samples = length(sampleidfile) == 0 && any(grepl(
+      "Skipping Joint analysis. No samples defined for joint analysis.",
+      this_run_log, fixed = TRUE))
+
+    if (skipped_joint_for_no_samples) {
+      logger::log_info(paste0("MTBseq (", TBstep, ") reached TBjoin with no --samples given - ",
+                              "Joint/Amend/Groups intentionally skipped, not a failure."))
+      return(res$cmd_str)
+    }
+
     logger::log_warn(paste(res$output, collapse = "\n"))
     log_abort(step_name = "MTBseq",
               msg = paste0("\n### Could not run ", res$cmd_str,

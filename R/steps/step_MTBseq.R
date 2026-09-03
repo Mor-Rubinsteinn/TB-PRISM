@@ -155,7 +155,9 @@ step_MTBseq <- function(config,
     # already-indexed copy rather than a separate one.
     ref = io_mtbseq_ref_path(config$filenames$ref_genome)
     gatk_bam_dir = file.path(mtbseq_dir, mtbseq_steps$dir[mtbseq_steps$TBstep == "TBrefine"])
+    bam_dir = file.path(mtbseq_dir, mtbseq_steps$dir[mtbseq_steps$TBstep == "TBbwa"])
     io_create_dirs(gatk_bam_dir)
+    io_create_dirs(bam_dir)
 
     # MTBseq's --step doesn't run just one step: it starts there and falls
     # straight through every step after it (skipping whatever --continue
@@ -165,13 +167,20 @@ step_MTBseq <- function(config,
     # again for every later step name (as this loop used to) was always
     # redundant - each extra call just found nothing left to do and
     # returned immediately. Note this means a single call here can also
-    # end up running TBstats/TBstrains/TBjoin/TBamend/TBgroups as a side
-    # effect, ahead of steps 10+ below - harmless (--continue skips
-    # whatever's already done either way) but worth knowing.
+    # end up running TBstats/TBstrains ahead of step 10 below - harmless
+    # (--continue skips whatever's already done either way) but worth
+    # knowing.
+    #
+    # Deliberately not passing --samples here (see io_run_mtbseq() call
+    # below): --samples has no effect on TBbwa through TBstrains at all -
+    # MTBseq's own script never passes $samples into any of those steps'
+    # subroutines, only reading it once execution reaches TBjoin. Passing
+    # it here would make every batch also actually run the slow
+    # Joint/Amend/Groups steps as an unwanted side effect of falling
+    # through past TBstats/TBstrains; run_comparative_analysis() is what's
+    # meant to trigger those deliberately, later, on a curated sample set.
     for (TBstep in intersect(mtbseq_steps$TBstep, single_sample_step$TBstep)) {
       samples_this_batch = single_sample_step[single_sample_step$TBstep == TBstep, 1:2]
-      io_write_tsv(df = samples_this_batch,
-                   filename = file.path(mtbseq_dir, "tmp_sampleid_4_mtbseq"), col.names = F)
 
       if (TBstep %in% c("TBbwa", "TBrefine")) {
         # TBbwa+TBrefine are replaced by our own bwa mem + dedup, skipping
@@ -187,11 +196,29 @@ step_MTBseq <- function(config,
         batch_key = paste(samples_this_batch$ID, samples_this_batch$LibNumber)
         batch_meta = metadata[paste(metadata$ID, metadata$LibNumber) %in% batch_key, ]
         for (j in seq_len(nrow(batch_meta))) {
-          io_run_bwa_dedup(id = batch_meta$ID[j], lib = batch_meta$LibNumber[j],
+          gatk_bam_path = io_run_bwa_dedup(id = batch_meta$ID[j], lib = batch_meta$LibNumber[j],
                            r1 = batch_meta$R1_trimmed[j], r2 = batch_meta$R2_trimmed[j],
                            ref = ref, output_dir = gatk_bam_dir,
                            n_cores = get_n_cores(config$parameters$nc),
                            step_name = step_name)
+
+          # TBstats (TBstats.pm) reads Bam/<id>_<lib>.bam directly via
+          # `samtools flagstat` for its "Total Reads"/"Mapped Reads" columns
+          # - a file TBbwa would normally have written, which we never do
+          # since io_run_bwa_dedup() replaces TBbwa+TBrefine both. Not a
+          # workaround: per TBbwa.pm, its own Bam/<id>_<lib>.bam is already
+          # the deduplicated, un-refined bam (rmdup output renamed into
+          # place, before TBrefine's separate GATK pass) - exactly what
+          # GATK_Bam/<id>_<lib>.gatk.bam already is here, since GATK
+          # refinement is precisely what this bypass skips. So the two are
+          # byte-for-byte identical; symlinking rather than recomputing is
+          # a faithful match, not a shortcut around a real difference.
+          full_id = paste(batch_meta$ID[j], batch_meta$LibNumber[j], sep = "_")
+          bam_path = file.path(bam_dir, paste0(full_id, ".bam"))
+          if (!file.exists(bam_path))
+            file.symlink(gatk_bam_path, bam_path)
+          if (!file.exists(paste0(bam_path, ".bai")))
+            file.symlink(paste0(gatk_bam_path, ".bai"), paste0(bam_path, ".bai"))
         }
         TBstep = "TBpile"
       }
@@ -205,7 +232,6 @@ step_MTBseq <- function(config,
       # nothing to do with the real cause.
       x = io_run_mtbseq(TBstep = TBstep,
                         n_cores = get_n_cores(config$parameters$nc),
-                        sampleidfile = file.path(mtbseq_dir, "tmp_sampleid_4_mtbseq"),
                         continue = TRUE
       )
     }
@@ -213,21 +239,24 @@ step_MTBseq <- function(config,
   
   
   # 10. Running TBstats and TBstrains
+  # No --samples here either, and for the same reason as the per-batch loop
+  # above: TBstats/TBstrains ignore it entirely, but --step doesn't stop at
+  # either one - it falls straight through to TBjoin/Amend/Groups, which
+  # would then actually run (instead of being skipped) if --samples were
+  # given.
   missing_TBstep = tbstep_missing(mtbseq_dir = mtbseq_dir,
-                          metadata = metadata, 
-                          mtbseq_steps = mtbseq_steps, 
+                          metadata = metadata,
+                          mtbseq_steps = mtbseq_steps,
                           step_name = step_name)
   if ("TBstats" %in% missing_TBstep) {
     x = io_run_mtbseq(TBstep = "TBstats",
                       n_cores = get_n_cores(config$parameters$nc),
-                      continue = TRUE,
-                      sampleidfile = sampleidfile)
+                      continue = TRUE)
   }
   if ("TBstrains" %in% missing_TBstep) {
     x = io_run_mtbseq(TBstep = "TBstrains",
                       n_cores = get_n_cores(config$parameters$nc),
-                      continue = TRUE,
-                      sampleidfile = sampleidfile)
+                      continue = TRUE)
   }
   
   
