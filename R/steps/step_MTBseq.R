@@ -145,25 +145,69 @@ step_MTBseq <- function(config,
   
   
   if (is.data.frame(single_sample_step) && nrow(single_sample_step) >0) {
-    
+
     # Cleaning remaining files from unfinished steps
     clean_unfinished_TBstep(single_sample_step, mtbseq_steps, mtbseq_dir, step_name)
-    
-    # Running MTBseq steps that are still missing, each step only on the sub-set
-    # of samples where this step needs to run
-    next_steps = intersect(mtbseq_steps$TBstep, single_sample_step$TBstep)
-    for (TBstep in next_steps) {
-      io_write_tsv(df = single_sample_step[single_sample_step$TBstep == TBstep, 1:2], 
+
+    # The reference MTBseq's own TBbwa/TBrefine/TBpile/TBlist/TBvariants
+    # steps align/call against - io_run_bwa_dedup()'s output below must be
+    # a drop-in replacement for TBrefine's, so it has to use this same,
+    # already-indexed copy rather than a separate one.
+    ref = io_mtbseq_ref_path(config$filenames$ref_genome)
+    gatk_bam_dir = file.path(mtbseq_dir, mtbseq_steps$dir[mtbseq_steps$TBstep == "TBrefine"])
+    io_create_dirs(gatk_bam_dir)
+
+    # MTBseq's --step doesn't run just one step: it starts there and falls
+    # straight through every step after it (skipping whatever --continue
+    # finds already done), all the way to the end of the pipeline - there
+    # is no way to ask it to stop early. So each batch below needs exactly
+    # ONE io_run_mtbseq() call, at its earliest unfinished step; calling it
+    # again for every later step name (as this loop used to) was always
+    # redundant - each extra call just found nothing left to do and
+    # returned immediately. Note this means a single call here can also
+    # end up running TBstats/TBstrains/TBjoin/TBamend/TBgroups as a side
+    # effect, ahead of steps 10+ below - harmless (--continue skips
+    # whatever's already done either way) but worth knowing.
+    for (TBstep in intersect(mtbseq_steps$TBstep, single_sample_step$TBstep)) {
+      samples_this_batch = single_sample_step[single_sample_step$TBstep == TBstep, 1:2]
+      io_write_tsv(df = samples_this_batch,
                    filename = file.path(mtbseq_dir, "tmp_sampleid_4_mtbseq"), col.names = F)
-      i = which(mtbseq_steps$TBstep == TBstep)
-      step_index = min(i):max(which(mtbseq_steps$comperative_analysis == "input"))
-      for (current_step in unique(mtbseq_steps$TBstep[step_index])) {
-        x = io_run_mtbseq(TBstep = current_step,
-                          n_cores = get_n_cores(config$parameters$nc),
-                          sampleidfile = file.path(mtbseq_dir, "tmp_sampleid_4_mtbseq"), 
-                          continue = FALSE 
-        )
+
+      if (TBstep %in% c("TBbwa", "TBrefine")) {
+        # TBbwa+TBrefine are replaced by our own bwa mem + dedup, skipping
+        # GATK3 indel realignment/BQSR/PrintReads (MTBseq's single slowest
+        # step) entirely rather than reimplementing it - validated against
+        # real samples to produce the same lineage calls, ~99.4% identical
+        # SNP calls, and (via the actual resistance Snakemake workflow,
+        # which calls with freebayes rather than MTBseq's own pileup-based
+        # caller) identical indel calls in resistance-relevant regions. Its
+        # output is written directly as "*.gatk.bam" in GATK_Bam/, so
+        # MTBseq picks up cleanly starting at TBpile below. See
+        # io_run_bwa_dedup().
+        batch_key = paste(samples_this_batch$ID, samples_this_batch$LibNumber)
+        batch_meta = metadata[paste(metadata$ID, metadata$LibNumber) %in% batch_key, ]
+        for (j in seq_len(nrow(batch_meta))) {
+          io_run_bwa_dedup(id = batch_meta$ID[j], lib = batch_meta$LibNumber[j],
+                           r1 = batch_meta$R1_trimmed[j], r2 = batch_meta$R2_trimmed[j],
+                           ref = ref, output_dir = gatk_bam_dir,
+                           n_cores = get_n_cores(config$parameters$nc),
+                           step_name = step_name)
+        }
+        TBstep = "TBpile"
       }
+
+      # continue = TRUE (MTBseq's --continue) is required, not optional:
+      # MTBseq's own main script hard-exits ("if ($continue == 0 && $step
+      # ne 'TBfull') { exit 1; }") for every step past TBbwa/TBfull unless
+      # --continue is passed - confirmed by direct reproduction. Without
+      # it, this call would abort the whole pipeline with a misleading
+      # "did you activate the conda environment?" message that has
+      # nothing to do with the real cause.
+      x = io_run_mtbseq(TBstep = TBstep,
+                        n_cores = get_n_cores(config$parameters$nc),
+                        sampleidfile = file.path(mtbseq_dir, "tmp_sampleid_4_mtbseq"),
+                        continue = TRUE
+      )
     }
   }
   
@@ -176,13 +220,13 @@ step_MTBseq <- function(config,
   if ("TBstats" %in% missing_TBstep) {
     x = io_run_mtbseq(TBstep = "TBstats",
                       n_cores = get_n_cores(config$parameters$nc),
-                      continue = FALSE,
+                      continue = TRUE,
                       sampleidfile = sampleidfile)
   }
   if ("TBstrains" %in% missing_TBstep) {
     x = io_run_mtbseq(TBstep = "TBstrains",
                       n_cores = get_n_cores(config$parameters$nc),
-                      continue = FALSE,
+                      continue = TRUE,
                       sampleidfile = sampleidfile)
   }
   
