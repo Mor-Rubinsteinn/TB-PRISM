@@ -5,13 +5,18 @@
 
 #' Look up library numbers for a user-chosen list of sample IDs
 #'
-#' Reads a file listing sample IDs (one per line) and looks up each one's
-#' library number in the master comparative-analysis sample list, so MTBseq
-#' can be run on them. Errors clearly (rather than a silent NA/missing
-#' sample downstream) if a requested sample isn't found there.
+#' Reads a file listing sample IDs, one per line - each line may be just the
+#' ID, or the ID followed by other tab-separated fields (e.g. an ID\\tLib
+#' file, like the ones MTBseq's own sampleidfile uses elsewhere in this
+#' pipeline), in which case only the first field is used and the rest are
+#' ignored. Looks up each ID's library number in the master
+#' comparative-analysis sample list, so MTBseq can be run on them. Errors
+#' clearly (rather than a silent NA/missing sample downstream) if a
+#' requested sample isn't found there.
 #'
 #' @param sample_ids_file Path to a text file listing sample IDs, one per
-#'   line.
+#'   line (optionally followed by other tab-separated fields, which are
+#'   ignored).
 #' @param ca_dir Path to the comparative-analysis directory, containing the
 #'   master sample-ID list file.
 #' @param config Named list of pipeline configuration (see
@@ -22,7 +27,9 @@
 #'   samples listed in `sample_ids_file`.
 #' @noRd
 resolve_sample_group = function(sample_ids_file, ca_dir, config, step_name) {
-  sample_ids = scan(sample_ids_file, what = "", quiet = TRUE)
+  lines = scan(sample_ids_file, what = "", sep = "\n", quiet = TRUE)
+  lines = lines[nzchar(lines)]
+  sample_ids = vapply(strsplit(lines, split = "\t"), `[[`, character(1), 1)
   sampleidall_file = normalizePath(file.path(ca_dir, config$filenames$all_sample_ids))
   sample_id_all = io_read_table(filename = sampleidall_file, header = FALSE,
                                 col.names = c("id", "lib"))

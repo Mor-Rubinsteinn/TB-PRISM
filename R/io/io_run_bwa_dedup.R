@@ -118,7 +118,7 @@ io_run_bwa_dedup = function(id,
   # refinement is skipped, not run) - see the atomic temp-then-rename note
   # above.
   file.rename(tmp_nodup, final_bam)
-  file.rename(paste0(tmp_nodup, ".bai"), paste0(final_bam, ".bai"))
+  file.rename(paste0(tmp_nodup, ".bai"), sub("\\.bam$", ".bai", final_bam))
   unlink(c(tmp_sorted, paste0(tmp_sorted, ".bai")))
 
   invisible(final_bam)

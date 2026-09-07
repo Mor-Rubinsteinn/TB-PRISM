@@ -75,8 +75,8 @@ step_build_mst = function(config, sample_ids_file, output_dir, pipeline_dir,
   if (!use_drafts) {
     write_mst_outputs(sample_id = sample_id, draft_row = fg_row,
                       mtbseq_steps = mtbseq_steps, output_dir = output_dir,
-                      project_name = "mst", suffix = "", n_cores = n_cores,
-                      project_dir = project_dir)
+                      project_name = paste("mst", Sys.Date(), sep = "_"), 
+                      suffix = "", n_cores = n_cores, project_dir = project_dir)
     return(invisible())
   }
 
@@ -94,7 +94,7 @@ step_build_mst = function(config, sample_ids_file, output_dir, pipeline_dir,
                      paste(this_sample_id$id, collapse = ", "))
     write_mst_outputs(sample_id = this_sample_id, draft_row = fg_row,
                       mtbseq_steps = mtbseq_steps, output_dir = output_dir,
-                      project_name = paste0("mst_", g), suffix = paste0("_", g),
+                      project_name = paste("mst", Sys.Date(), g, sep = "_"), suffix = paste0("_", g),
                       n_cores = n_cores, project_dir = project_dir)
   }
   invisible(NULL)

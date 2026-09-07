@@ -55,7 +55,15 @@ test_that("io_run_trimmomatic produces valid, correctly-named output with no lef
     expect_equal(system2("gzip", c("-t", shQuote(f)), stdout = TRUE, stderr = TRUE), character(0))
 })
 
-test_that("io_run_trimmomatic cleans up temp files and leaves nothing behind on failure", {
+test_that("io_run_trimmomatic skips a sample with genuinely corrupt input, with a warning, instead of aborting", {
+  # Trimmomatic failing because its *input* is corrupt (rather than some
+  # other, unexpected failure) is treated as recoverable: log a warning
+  # identifying the bad file(s) and move on to the next sample, rather than
+  # aborting the whole pipeline over one bad sample. step_quality_trim()
+  # already handles the resulting gap downstream - it checks each sample's
+  # trimmed-file count afterward and marks anyone short a Failed_reason of
+  # "Trimming Failed", the same mechanism used for any other skipped
+  # sample - so a corrupt input here surfaces there, not as a hard stop.
   skip_if_not(nzchar(Sys.which("TrimmomaticPE")), "TrimmomaticPE not available")
 
   td = withr::local_tempdir()
@@ -73,11 +81,20 @@ test_that("io_run_trimmomatic cleans up temp files and leaves nothing behind on 
                            stringsAsFactors = FALSE)
   trim_param = list(MINLEN = 10)
 
-  expect_error(
-    suppressWarnings(io_run_trimmomatic(input_files = c(bad_r1, bad_r2), output_dir = outdir,
-                                        sample_info = sample_info, trim_param = trim_param,
-                                        n_cores = 1, step_name = "test"))
+  # logger::log_warn() writes plain text straight to stderr (its default
+  # console appender), not an R warning/message condition, so neither
+  # expect_warning() nor expect_message() catches it - capture stderr text
+  # directly instead.
+  warn_lines = character()
+  expect_no_error(
+    warn_lines <- capture.output(
+      io_run_trimmomatic(input_files = c(bad_r1, bad_r2), output_dir = outdir,
+                         sample_info = sample_info, trim_param = trim_param,
+                         n_cores = 1, step_name = "test"),
+      type = "message"
+    )
   )
+  expect_true(any(grepl("not a valid fastq file", warn_lines)))
 
   expect_length(list.files(outdir), 0)
 })

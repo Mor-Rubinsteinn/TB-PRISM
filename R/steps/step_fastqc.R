@@ -44,7 +44,7 @@ step_fastqc <- function(config, project_dir) {
                                    n = 2)
   preexist = intersect(preexist_html, preexist_zip)
   if (length(preexist) > 0) {
-    logger::log_info(paste("", paste("Already have Fastqc files for",preexist), collapse = "\n"))
+    logger::log_info(paste(paste("\nAlready have Fastqc files for",preexist), collapse = ""))
     logger::log_info("\n")
   }
 
@@ -84,6 +84,7 @@ step_fastqc <- function(config, project_dir) {
   while (length(statfile) >0) {
     f = statfile[1]
     multiqc_dir = dirname(f)
+    html_file = sub("_data$", "_report.html", multiqc_dir)
     qc_stat = io_read_table(f)
     # Making sure all samples appear in the statistics file. qc_stat$Sample
     # is the full filename stem (e.g. "22TBS0511_S9_R1") without its
@@ -107,10 +108,21 @@ step_fastqc <- function(config, project_dir) {
       return(invisible())
     } else {
       if (multiqc_dir == final_multiqc_dir) {
+        # new_html_file is grown in lockstep with new_dirname (both re-derived
+        # from their own previous value each iteration, not from the
+        # original multiqc_dir/html_file), and the loop also checks
+        # file.exists(new_html_file) - not just dir.exists(new_dirname) - so
+        # a second stale directory needing "_a_a" gets a matching
+        # "..._a_a.html", instead of both collisions landing on the same
+        # "..._a.html" and silently overwriting the first rename.
         new_dirname = multiqc_dir
-        while (dir.exists(new_dirname))
+        new_html_file = html_file
+        while (dir.exists(new_dirname) || file.exists(new_html_file)) {
           new_dirname = paste(new_dirname, "a", sep = "_")
+          new_html_file = sub("\\.html$", "_a.html", new_html_file)
+        }
         io_rename(multiqc_dir, new_dirname)
+        io_rename(html_file, new_html_file)
       }
     }
     statfile = statfile[-1]

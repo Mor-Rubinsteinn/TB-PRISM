@@ -12,8 +12,14 @@
 #'
 #' @param dir Directory to search for existing output files.
 #' @param sampleids Character vector of sample IDs to check.
-#' @param filename_pattern Regex pattern (passed to [list.files()]) that
-#'   candidate filenames must match.
+#' @param filename_pattern One or more regex patterns (passed to
+#'   [list.files()]) that candidate filenames must match; a file is
+#'   included if it matches *any* of them. Matched separately per pattern
+#'   (rather than passing the whole vector to a single [list.files()]
+#'   call, which silently uses only its first element - some callers
+#'   combine several config entries, some themselves multi-pattern, into
+#'   one `filename_pattern` vector, e.g. `step_delete_temp_dirs.R`
+#'   combining `trimmomatic`/`trimmomatic_nolibnum`/`trimmomatic_no_pair`).
 #' @param step_name Name of the calling pipeline step, used to label any
 #'   abort message.
 #' @param check_exist If `TRUE` (default), drop broken symlinks (removing
@@ -26,17 +32,16 @@
 #' @noRd
 io_find_preexist <- function(dir, sampleids, filename_pattern, step_name,
                              check_exist = TRUE, true_path = TRUE) {
-  l = list.files(dir, pattern = filename_pattern, full.names = T)
+  l = lapply(unlist(filename_pattern), function(fp)
+    list.files(dir, pattern = fp, full.names = T))
+  l = unlist(l)
   preexist = lapply(sampleids, function(id) l[grep(id, basename(l))])
   names(preexist) = sampleids
   ul = unlist(preexist)
   if (sum(duplicated(ul))>0)
     log_abort(step_name = step_name,
               paste(paste(ul[duplicated(ul)], collapse = "\n"), "match more than one ID."))
-  # Applied per sample ID (not to the whole list at once), so the list stays
-  # keyed by sample ID exactly as before - every caller of io_find_preexist
-  # depends on getting back one (possibly empty) file vector per ID.
-  
+
   if (check_exist)
     preexist = lapply(preexist, check_if_exists, true_path = true_path)
   return(preexist)
@@ -50,7 +55,8 @@ io_find_preexist <- function(dir, sampleids, filename_pattern, step_name,
 #'
 #' @param dir Directory to search for existing output files.
 #' @param sampleids Character vector of sample IDs to check.
-#' @param filename_pattern Regex pattern that candidate filenames must match.
+#' @param filename_pattern One or more regex patterns that candidate
+#'   filenames must match (see [io_find_preexist()]).
 #' @param n Expected number of matching files per sample ID to count as
 #'   pre-existing/complete (default `1`).
 #' @param step_name Name of the calling pipeline step, used to label any

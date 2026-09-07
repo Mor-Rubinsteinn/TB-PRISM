@@ -48,19 +48,30 @@ io_run_kraken2 <- function(output_dir,
     stringr::str_replace(ID_string, "ID") |>
     stringr::str_replace("\\$*$", "") |>
     stringr::str_replace("^\\^*", "")
-  metadata$report_file = sapply(metadata$ID, function(id)
-    file.path(output_dir,
-              stringr::str_replace(report_pattern, pattern="ID", replacement = id)))
   
+  if (!"report_file" %in% names(metadata))
+    metadata$report_file = ""
+
+
   base_args = c("--db", shQuote(kraken_db_path), "--paired")
   if (length(threads) >0 && threads >1)
     base_args = c(base_args, "--threads", threads)
 
   for (i in seq_len(nrow(metadata))) {
+    id = metadata$ID[i]
     r1 = metadata$R1_trimmed[i]
     r2 = metadata$R2_trimmed[i]
-    report_file = metadata$report_file[i]
-
+    if (!file.exists(r1) | !(file.exists(r2))) {
+      if (!file.exists(r1))
+        logger::log_warn(paste("No R1 trimmed file found for", id))
+      if (!file.exists(r2))
+        logger::log_warn(paste("No R2 trimmed file found for", id))
+      next
+    }
+    
+    report_file = file.path(output_dir,
+                            stringr::str_replace(report_pattern, pattern="ID", replacement = id))
+                            
     args = base_args
     if (memory_map)
       args = c(args, "--memory-mapping")
@@ -80,6 +91,7 @@ io_run_kraken2 <- function(output_dir,
       io_rm_from_ram(kraken_db_path)
       log_abort(step_name = "Read taxonomy", msg = paste("Command", res$cmd_str, "failed."))
     }
+    metadata$report_file[i] = report_file
   }
   return(metadata)
 }

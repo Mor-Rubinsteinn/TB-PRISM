@@ -19,6 +19,11 @@ fastq_patterns:
   # <ID>_1P.<fastq_file_extention>
   trimmomatic_nolibnum: "^([A-Za-z0-9]+)_([12]P)\\.(fq|fastq)(\\.gz)?$"
   
+  # <ID>_1P.<fastq_file_extention>
+  trimmomatic_no_pair:
+     - "^([A-Za-z0-9]+)_([12]U)\\.(fq|fastq)(\\.gz)?$"
+     - "^([A-Za-z0-9]+)_([A-Za-z0-9]+)_([12]U)\\.(fq|fastq)(\\.gz)?$"
+  
   # <ID>_<combined>_R1.<fastq_file_extention>
   # Typicaly formed when two libraries were conmbined
   # to increase reads number.

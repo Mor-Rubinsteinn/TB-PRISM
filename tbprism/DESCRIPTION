@@ -24,7 +24,8 @@ Imports:
     yaml,
     fs,
     tools,
-    parallel
+    parallel,
+    ShortRead
 biocViews: Sequencing, WholeGenome
 Suggests: 
     testthat (>= 3.0.0),

@@ -128,6 +128,16 @@ step_write_reports = function(config,
       groups$id[groups$group %in% groups$group[groups$id == id]]
     })
     names(clusters) = metadata$ID
+    # Every sample sharing the "ungrouped" sentinel group would otherwise
+    # match every OTHER ungrouped sample too (they all literally share that
+    # one group value), wrongly showing up as if they clustered together -
+    # give each of them an empty cluster instead. character(0), not a
+    # string, to match io_write_id_report()'s documented contract for
+    # `clusters` ("empty if the sample wasn't assigned to any cluster") and
+    # let its own existing "Not found" fallback handle the message.
+    for (id in intersect(groups$id[groups$group == "ungrouped"], metadata$ID))
+      clusters[[id]] = character(0)
+
   } else {
     clusters = lapply(metadata$ID, function(id) NA)
   }

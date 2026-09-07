@@ -99,6 +99,13 @@ io_run_trimmomatic <- function(input_files,
     res = io_run_external("TrimmomaticPE", args)
     if (res$status != 0) {
       unlink(tmp_files)
+      x = c(r1, r2)
+      fastqc_ok = sapply(x, fastq_file_ok)
+      if (!all(fastqc_ok)) {
+        for (f in x[!fastqc_ok])
+          logger::log_warn(paste(f, "is not a valid fastq file"))
+        next
+      }
       log_abort(step_name = step_name, msg = paste("command failed:\n", res$cmd_str))
     }
 

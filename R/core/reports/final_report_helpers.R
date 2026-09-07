@@ -195,7 +195,8 @@ get_taxonomy_info = function(metadata,
   toptaxa = kraken[c("1st species", "1st sub-species")]
   names(toptaxa) = gsub("1st ", "", names(toptaxa))
   toptaxa$`sub-species`[grep("^Mycobacterium canettii", toptaxa$`sub-species`)] <- ""
-  mixture = apply(kraken, 1, is_mixture, cutoffs = mix_cutoff)
+  mixture = sapply(seq_len(nrow(kraken)), function(i) 
+    is_mixture(kraken[i, ], cutoffs = mix_cutoff))
   comment = rep("", nrow(metadata))
   comment[mixture] = "Suspected mixture"
   return(data.frame(toptaxa, comment = comment, check.names = F))

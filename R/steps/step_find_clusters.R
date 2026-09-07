@@ -27,16 +27,35 @@ step_find_clusters = function(config,
   
   step_name = "Step: Finding clusters"
 
+  empty_group = data.frame(id=character(), group = character(), stringsAsFactors = F)
+
+  # 1. Getting the newly sequenced sample IDs
+  sampleidfile = normalizePath(file.path(project_dir,
+                                         config$dirs$this_project$mtbseq_dir,
+                                         config$filenames$mtbseq_sampleid))
+  sample_id_new_all <-  io_read_table(filename = sampleidfile, header = F, 
+                                  col.names = c("id", "lib"))
+  
+  
+  # 2. Checking if all new samples were already checked for clusters
   cluster_file = file.path(project_dir,
                            config$dirs$this_project$Clusters,
                            config$filenames$cluster_file) 
   cluster_file = suppressWarnings(normalizePath(cluster_file))
   if (file.exists(cluster_file)) {
-    logger::log_info("Clusters were already searched for.\n\n")
-    return(invisible())
+    found_groups = io_read_table(cluster_file)
+    if (all(sample_id_new_all$id %in% found_groups$id)) {
+      logger::log_info("Clusters were already searched for.\n\n")
+      return(invisible())
+    }
+    else {
+      sample_id_new = sample_id_new_all[!sample_id_new_all$id %in% found_groups$id,]
+    }
+  } else {
+    found_groups = empty_group
+    sample_id_new = sample_id_new_all
   }
   
-  empty_group = data.frame(id=character(), group = character(), stringsAsFactors = F)
   # Adding the full path to the table with parameter for different draft levels
   ca_dir = normalizePath(
     file.path(config$dirs$master_dir, 
@@ -51,13 +70,7 @@ step_find_clusters = function(config,
     io_create_dirs(mother_dir = d, subdirs =  ca_mtbseq_dirs)
   }
   
-  # 1. Getting the newly sequenced sample IDs and checking if any of them are 
-  # identical
-  sampleidfile = normalizePath(file.path(project_dir,
-                                         config$dirs$this_project$mtbseq_dir,
-                                         config$filenames$mtbseq_sampleid))
-  sample_id_new <-  io_read_table(filename = sampleidfile, header = F, 
-                                  col.names = c("id", "lib"))
+  #  Checking if any of the new samples are identical
   project_group_dir = normalizePath(file.path(project_dir,
                                               config$dirs$this_project$mtbseq_dir, 
                                               "Groups"))
@@ -102,7 +115,7 @@ step_find_clusters = function(config,
   # 4. Finding potential clusters in each draft level:
   for (i in seq_len(nrow(draft_table))) {
     logger::log_info("")
-    logger::log_info("\n ### ", draft_table$draft_level[i], " ###\n")
+    logger::log_info("\n ### draft level: ", draft_table$draft_level[i], " ###\n")
 
     # Checking that all the relevant samples have the position table, variant 
     # and uncovered files in this draft directory  
@@ -149,13 +162,17 @@ step_find_clusters = function(config,
   group = merge_groups(list(pgroup, group0_new))
   if (nrow(group) <= 1) group = empty_group
   
-  # if (nrow(group) ==0) return(invisible())
+  # Adding information about ungrouped samples
+  ungrouped = data.frame(id = setdiff(sample_id_new_all$id, group$id), group = "ungrouped")
+  group = rbind(group, ungrouped)
+  
   
   cluster_all_file = file.path(
     ca_dir, 
     config$dirs$all$comperative_analysis$Clusters,
     config$filenames$cluster_file)
-
+  
+ 
  
   
   if (nrow(group) > 0 ) {
@@ -172,7 +189,12 @@ step_find_clusters = function(config,
       } else {
         cluster_all = group[0, ]
       }
-      cluster_all = merge_groups(list(cluster_all, group))
+      all_grouped = merge_groups(list(cluster_all[cluster_all$group != "ungrouped", ], 
+                       group[group$group != "ungrouped", ]))
+      all_ungrouped = merge(cluster_all[cluster_all$group == "ungrouped", ], 
+                        group[group$group == "ungrouped", ], all = TRUE)
+      
+      cluster_all = rbind(all_grouped, all_ungrouped)
       io_update_table(df = cluster_all,
                       filename = cluster_all_file,
                       max_backups = config$parameters$max_backups)

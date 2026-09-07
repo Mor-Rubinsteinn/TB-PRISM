@@ -61,9 +61,9 @@ find_draft_level_clusters = function(pgroup,
   # 1. loading clusters with zero SNPs within them from previous runs. It's enough to 
   # compare the new samples to only one representative from those clusters.
   
-  logger::log_info(paste("Leaving only one representative from each group", 
-                         "of samples, which were found to be identical in", 
-                         "the current draft level in previous runs."))
+  # logger::log_info(paste("Leaving only one representative from each group", 
+  #                        "of samples, which were found to be identical in", 
+  #                        "the current draft level in previous runs."))
   
   clusterdir0 = file.path(draft_table$dir, "Clusters_0SNPs")
   io_create_dirs(clusterdir0)

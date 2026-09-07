@@ -114,10 +114,25 @@ get_kraken_diff = function(id_kraken,
   # Ignoring the directory category when comparing two results
   id_kraken = id_kraken[grep("^dir", names(id_kraken), ignore.case = T, invert = T)]
   id_kraken_inall = id_kraken_inall[grep("^dir", names(id_kraken_inall), ignore.case = T, invert = T)]
-  x = id_kraken == id_kraken_inall
-  differences_table = data.frame(unlist(id_kraken_inall[!x]),
-                                 unlist(id_kraken[!x]))
-  rownames(differences_table) = names(id_kraken)[!x]
+  # NA-safe inequality: plain `==` returns NA (not FALSE) whenever either
+  # side is NA, which would put stray NAs into the logical index below. A
+  # position differs when exactly one side is NA - a category that was
+  # classified before and now isn't, or vice versa, is a real change worth
+  # reporting, not something to silently drop - or when both are non-NA
+  # and unequal; both NA is not a difference.
+  differs = xor(is.na(id_kraken), is.na(id_kraken_inall)) |
+    (!is.na(id_kraken) & !is.na(id_kraken_inall) &
+       unlist(id_kraken) != unlist(id_kraken_inall))
+  # as.character() rather than bare unlist(): when `differs` is all-FALSE
+  # (nothing changed - now a real, common outcome once NA-vs-NA correctly
+  # stops counting as a difference), id_kraken_inall[differs]/id_kraken[differs]
+  # are empty lists, and unlist() on an empty list returns NULL rather than
+  # a zero-length vector - data.frame(NULL, NULL) silently collapses to
+  # zero columns instead of two zero-row columns, so the colnames<- below
+  # would fail with a length-mismatch error.
+  differences_table = data.frame(as.character(unlist(id_kraken_inall[differs])),
+                                 as.character(unlist(id_kraken[differs])))
+  rownames(differences_table) = names(id_kraken)[differs]
   colnames(differences_table) = c("Previous run", "This run")
   return(differences_table)
 }

@@ -45,7 +45,7 @@ step_quality_trim <- function(config,
   }
   
   metadata1 = metadata[!metadata$ID %in% preexist,]
- 
+
   # 5. Number of cores to use
   n_cores = get_n_cores(config$parameters$nc)
   
@@ -65,7 +65,8 @@ step_quality_trim <- function(config,
   metadata = add_trimmed_to_metadata(metadata = metadata, 
                                      preexist = preexist, 
                                     trimmed_pattern = trimmed_pattern)
-  
+  missing = names(which(sapply(preexist, length) != 2))
+  metadata$Failed_reason[metadata$ID %in% missing] = "Trimming Failed"
   # 8. Write metadata
   io_write_tsv(
     metadata,

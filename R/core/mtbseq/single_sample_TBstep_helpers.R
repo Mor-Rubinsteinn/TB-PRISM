@@ -7,6 +7,12 @@
 # It is possible that all steps were completed, and then files from earlier
 # steps were deleted. If TBlist and TBvaraiants steps were already completed,
 # and their output files are present, there is no need to re-run earlier steps.
+# TODO: not yet handled here - the resistance step reads GATK_Bam/*.gatk.bam
+# directly, so if that file gets deleted (e.g. by step_delete_temp_dirs())
+# before resistance analysis has actually consumed it, this function has no
+# way to know and would still report the sample as fully done. Detecting
+# that would mean passing resistance-completion status into this function,
+# which it doesn't currently receive.
 get_sample_tbstep = function(id,
                          lib,
                          mtbseq_steps,

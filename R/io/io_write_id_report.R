@@ -183,6 +183,10 @@ io_write_id_report = function(metadata,
         write_line("Not done", filename = filename)
       } else {
         if (length(clusters) > 0) {
+          # Listing the sample's own ID first, then its cluster-mates. Only
+          # reached when clusters is already non-empty (see the surrounding
+          # if), so this can't turn a genuinely empty "Not found" case into
+          # a false non-empty one.
           clusters = c(metadata$ID, setdiff(clusters, metadata$ID))
           write_df(df = data.frame(clusters), filename)
         } else {

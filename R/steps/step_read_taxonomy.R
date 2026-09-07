@@ -38,6 +38,24 @@ step_read_taxonomy <- function(config,
                                sampleids = metadata$ID,
                                filename_pattern = report_pattern, 
                                step_name = step_name)
+  if (length(preexist) >0) {
+    # Checking that the pre-existing reports have a species line
+    reportfiles =  io_list_input_files(read_taxonomy_dir, 
+                                       patterns = report_pattern, 
+                                       step_name = step_name)
+    preexist = preexist[sapply(preexist, function(id) {
+      idfile = reportfiles[grep(paste0("^", id, "_"), basename(reportfiles))]
+      if (file.exists(idfile)) {
+        x = io_read_table(idfile, header = F, 
+                          col.names = c("read_percentage", "clade_reads", "direct_reads", 
+                                        "rank", "taxid", "taxname"))
+        return("S" %in% x$rank)
+      }
+      return(FALSE)
+    })]
+    
+  }
+   
   if (length(preexist) > 0) {
     logger::log_info(paste(c("Already have kraken2 reports for:",preexist), collapse = "\n"))
     logger::log_info("\n")
@@ -61,7 +79,7 @@ step_read_taxonomy <- function(config,
 
   # 6. Run kraken2 on each pair of fastq files
   if (nrow(metadata1) > 0) {
-    metadata = io_run_kraken2(metadata = metadata1,
+    metadata1 = io_run_kraken2(metadata = metadata1,
                               output_dir = read_taxonomy_dir,
                               kraken_db_path = config$parameters$kraken_db_path,
                               report_pattern = report_pattern,
@@ -72,13 +90,24 @@ step_read_taxonomy <- function(config,
   # 8. Checking that all samples have report files and updating metadata file
   preexist = io_find_preexist(dir = read_taxonomy_dir,
                               sampleids = metadata$ID,
-                              filename_pattern = report_pattern, 
+                              filename_pattern = report_pattern,
                               step_name = step_name)
-  if (!all(sapply(preexist, length) == 1))
-    log_abort(step_name = step_name, 
+  has_report = sapply(preexist, length) == 1
+  # A sample already marked failed upstream (e.g. quality_trim skipped it
+  # because its input was corrupt) was never expected to get a kraken2
+  # report - io_run_kraken2() correctly skips it too - so it shouldn't
+  # abort the whole pipeline here. Only a missing report for a sample that
+  # ISN'T already known-failed is a real problem.
+  already_failed = !is.na(metadata$Failed_reason) & nzchar(metadata$Failed_reason)
+  still_missing = names(which(!has_report))
+  still_missing = setdiff(still_missing, metadata$ID[already_failed])
+  if (length(still_missing) > 0)
+    log_abort(step_name = step_name,
               msg = paste(c("Missing report kraken2 report files for:",
-                            names(which(sapply(preexist, length) ==0))), sep = "\n"))
-  metadata$kraken_report_file = normalizePath(unlist(preexist[metadata$ID]))
+                            still_missing), sep = "\n"))
+  metadata$kraken_report_file = ""
+  metadata$kraken_report_file[metadata$ID %in% names(which(has_report))] =
+    normalizePath(unlist(preexist[has_report]))
   io_write_tsv(metadata,
                file.path(project_dir,
                          config$filenames$metadata))

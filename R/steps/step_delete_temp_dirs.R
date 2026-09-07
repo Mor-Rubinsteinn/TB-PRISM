@@ -73,11 +73,17 @@ step_delete_temp_dirs <- function(config,
         msg = "The Trimmed files of the following samples will be permanently deleted:"
         msg = paste(c(msg, metadata$ID[mtbc$good]), collapse ="\n")
         logger::log_info(msg)
+        files_to_delete = io_find_preexist(dir = file.path(project_dir, 
+                                                           config$dirs$this_project$trimmed_dir), 
+                                           sampleids = paste(metadata$ID, metadata$LibNumber, sep = "_")[mtbc$good],
+                                           filename_pattern = c(config$filename_patterns$fastq_patterns$trimmomatic, 
+                                                                config$filename_patterns$fastq_patterns$trimmomatic_nolibnum, 
+                                                                config$filename_patterns$fastq_patterns$trimmomatic_no_pair), 
+                                           step_name = step_name, 
+                                           check_exist = FALSE, true_path = FALSE)
+        for (f in files_to_delete)
+          io_file_remove(f)
         
-        for (f in (metadata$R1_trimmed[mtbc$good]))
-          io_file_remove(f)
-        for (f in (metadata$R2_trimmed[mtbc$good]))
-          io_file_remove(f)
         dirs_to_delete = dirs_to_delete[!basename(dirs_to_delete) == "Trimmed"]
         logger::log_info("The Trimmed files of samples that are not pure MTBC are NOT deleted.")
       }

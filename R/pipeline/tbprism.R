@@ -90,9 +90,16 @@ run_pipeline <- function(input_files_list = "input_files.txt",
   if (length(input_files_list) == 1 && file.exists(input_files_list) &&
       !grepl("\\.(fq|fastq)(\\.gz)?$", input_files_list)) {
     input_files = scan(input_files_list, what = "", quiet = TRUE)
+    if (!all(file.exists(input_files))) {
+      for (f in input_files[!file.exists(input_files)])
+        logger::log_warn(paste("No file", f))
+    }
+    input_files = input_files[file.exists(input_files)]
+    
   } else {
     input_files = input_files_list
   }
+    
 
   mtbseq_steps = io_read_table(
     file.path(pipeline_dir, "dependencies", "MTBseq_steps.tsv"))
