@@ -71,6 +71,24 @@ run_pipeline <- function(input_files_list = "input_files.txt",
     # fs::path_abs() does this correctly regardless of existence.
     project_dir = as.character(fs::path_abs(project_dir))
     config$dirs$this_project$project_dir = project_dir
+
+    # MTBseq (via io_run_mtbseq()) and the resistance step's Snakemake run
+    # (via io_run_snakemake()) both resolve their own working directory
+    # from the external process's inherited cwd, not from project_dir - so
+    # without this, they silently operate on whatever directory the R
+    # session itself happened to be started in (confirmed by reproduction:
+    # a fresh run launched from an unrelated directory created MTBseq's
+    # entire GATK_Bam/Mpileup/.../log-file tree there instead of in
+    # project_dir). project_dir may not exist yet here (new_seqrun is
+    # about to create it) - io_create_dirs() is the same idempotent
+    # "create if missing" call every step already uses for this, so this
+    # doesn't fight with what new_seqrun does right after. Restored via
+    # on.exit() so this function never leaves the caller's R session
+    # sitting in a different directory than it started in.
+    old_wd = getwd()
+    on.exit(setwd(old_wd), add = TRUE)
+    io_create_dirs(project_dir, NULL)
+    setwd(project_dir)
   }
 
   # Sys.info()[["user"]], not system("whoami"): this needs to name the
