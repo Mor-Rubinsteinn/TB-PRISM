@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "TB-PRISM"
+abstract: >-
+  Whole-genome sequencing analysis pipeline for Mycobacterium tuberculosis,
+  covering quality control, taxonomic read classification, mapping and
+  variant calling, WHO-catalogue-based drug resistance prediction, lineage
+  assignment, and transmission cluster detection against a growing local
+  database of previously sequenced samples. Originally developed for the
+  Israeli National Mycobacterium Reference Center.
+authors:
+  - family-names: "Rubinstein"
+    given-names: "Mor"
+    email: "morrub@gmail.com"
+version: 0.1.0
+date-released: "2026-09-10"
+repository-code: "https://github.com/Mor-Rubinsteinn/TB-PRISM"
+url: "https://github.com/Mor-Rubinsteinn/TB-PRISM"
+license: GPL-3.0
+keywords:
+  - tuberculosis
+  - whole-genome sequencing
+  - drug resistance
+  - bioinformatics
+  - genomic epidemiology
+  - Mycobacterium tuberculosis
