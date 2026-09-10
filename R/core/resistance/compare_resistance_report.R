@@ -283,7 +283,13 @@ compare_summary = function(dnew_res, dold_res) {
 #'   otherwise.
 #' @noRd
 equal_values = function(object1, object2) {
-  rownamesdiffstring = "Attributes: < Component “row.names”: Mean relative difference: [0-9+].+ >"
+  # all.equal()'s own diff message genuinely uses curly quotes (Unicode
+  # left/right double quotation marks) around 'row.names' - this must
+  # match that literal output, so it's written with \u escapes rather
+  # than raw Unicode to keep this file portable/ASCII-only (R CMD check
+  # flags non-ASCII source), without silently breaking the match by
+  # simplifying to ASCII quotes.
+  rownamesdiffstring = "Attributes: < Component \u201crow.names\u201d: Mean relative difference: [0-9+].+ >"
   x = all.equal(object1, object2)
   if (is.logical(x) && x) return(TRUE)
   if (is.character(x)) {

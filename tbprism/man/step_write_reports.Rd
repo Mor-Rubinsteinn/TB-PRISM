@@ -12,6 +12,8 @@ files in \verb{inst/dependencies/} (see \code{\link[=load_config]{load_config()}
 
 \item{pipeline_dir}{Path to the root of the tbprism package / pipeline
 installation, used to retrieve version information.}
+
+\item{project_dir}{Path to this sequencing run's project directory.}
 }
 \value{
 Invisibly returns the metadata \code{data.frame} with all assembled

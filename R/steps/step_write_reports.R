@@ -11,6 +11,7 @@
 #'   files in `inst/dependencies/` (see [load_config()]).
 #' @param pipeline_dir Path to the root of the tbprism package / pipeline
 #'   installation, used to retrieve version information.
+#' @param project_dir Path to this sequencing run's project directory.
 #'
 #' @return Invisibly returns the metadata `data.frame` with all assembled
 #'   report fields.

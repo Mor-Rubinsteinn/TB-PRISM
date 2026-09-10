@@ -98,7 +98,7 @@ run_pipeline <- function(input_files_list = "input_files.txt",
   # unnecessary subprocess spawn on every run_pipeline() call.
   me = tryCatch(expr = Sys.info()[["user"]], error = function(e) NULL)
 
-  f = io_list_input_files(paste0("TB-PRISM_", me, ".log"), pattern = "")
+  f = io_list_input_files(paste0("TB-PRISM_", me, ".log"), patterns = "")
   if (length(f) ==1 && file.exists(f))
     io_write_tsv(df = data.frame(x = rep("", 2)), filename = f,
                  col.names = F, append = T)

@@ -9,6 +9,8 @@ step_quality_trim(config, project_dir)
 \arguments{
 \item{config}{Named list of pipeline configuration loaded from the YAML
 files in \verb{inst/dependencies/} (see \code{\link[=load_config]{load_config()}}).}
+
+\item{project_dir}{Path to this sequencing run's project directory.}
 }
 \value{
 Invisibly returns the updated sample metadata \code{data.frame}.

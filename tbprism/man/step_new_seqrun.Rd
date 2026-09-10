@@ -12,6 +12,8 @@ this run.}
 
 \item{config}{Named list of pipeline configuration loaded from the YAML
 files in \verb{inst/dependencies/} (see \code{\link[=load_config]{load_config()}}).}
+
+\item{project_dir}{Path to this sequencing run's project directory.}
 }
 \value{
 Invisibly returns the sample metadata \code{data.frame}.

@@ -21,6 +21,8 @@ unattended unless the policy is set explicitly.}
 
 \item{temp_dirs}{Character vector of directory names (relative to the
 project directory) to delete. Defaults to \code{c("snakemake_logs", "Mpileup", "Bam", "Trimmed", "GATK_Bam")}.}
+
+\item{project_dir}{Path to this sequencing run's project directory.}
 }
 \value{
 Invisibly returns \code{NULL}.

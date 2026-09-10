@@ -246,7 +246,7 @@ write.newick = function(MST = NULL, distmat = NULL, filename = NULL) {
   }
   MSTnwk = collapse_node(node0, MST, distmat)
   MSTnwk = paste(MSTnwk, ";", sep = "")
-  io_write(MSTnwk, file = filename)
+  io_write(MSTnwk, filename = filename)
 }
 
 #' Build a minimum spanning tree from a distance matrix and write it as Newick

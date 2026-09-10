@@ -15,6 +15,7 @@
 #' @param temp_dirs Character vector of directory names (relative to the
 #'   project directory) to delete. Defaults to `c("snakemake_logs", "Mpileup",
 #'   "Bam", "Trimmed", "GATK_Bam")`.
+#' @param project_dir Path to this sequencing run's project directory.
 #'
 #' @return Invisibly returns `NULL`.
 #' @export

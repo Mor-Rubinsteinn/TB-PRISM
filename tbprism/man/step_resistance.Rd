@@ -11,6 +11,14 @@ step_resistance(config, snakemakefile, pipeline_dir, project_dir, mtbseq_steps)
 files in \verb{inst/dependencies/} (see \code{\link[=load_config]{load_config()}}).}
 
 \item{snakemakefile}{Path to the Snakefile used for variant calling.}
+
+\item{pipeline_dir}{Path to the root of the tbprism package / pipeline
+installation, used to retrieve version information.}
+
+\item{project_dir}{Path to this sequencing run's project directory.}
+
+\item{mtbseq_steps}{\code{data.frame} describing the ordered MTBseq steps and
+their expected output files, as read from \code{MTBseq_steps.tsv}.}
 }
 \value{
 Invisibly returns \code{NULL}.

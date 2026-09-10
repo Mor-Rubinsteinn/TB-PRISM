@@ -9,6 +9,8 @@ step_fastqc(config, project_dir)
 \arguments{
 \item{config}{Named list of pipeline configuration loaded from the YAML
 files in \verb{inst/dependencies/} (see \code{\link[=load_config]{load_config()}}).}
+
+\item{project_dir}{Path to this sequencing run's project directory.}
 }
 \value{
 Invisibly returns the path to the FastQC output directory.

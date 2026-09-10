@@ -16,6 +16,7 @@
 #'   runtime), as read from `draft_table.tsv`.
 #' @param mtbseq_steps `data.frame` describing the ordered MTBseq steps and
 #'   their expected output files, as read from `MTBseq_steps.tsv`.
+#' @param project_dir Path to this sequencing run's project directory.
 #'
 #' @return Invisibly returns `NULL`.
 #' @export

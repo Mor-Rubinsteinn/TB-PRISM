@@ -8,10 +8,11 @@
 #'
 #' @param config Named list of pipeline configuration loaded from the YAML
 #'   files in `inst/dependencies/` (see [load_config()]).
+#' @param project_dir Path to this sequencing run's project directory.
 #'
 #' @return Invisibly returns `NULL`.
 #' @export
-step_read_taxonomy <- function(config, 
+step_read_taxonomy <- function(config,
                                project_dir) {
   
   step_name = "Step: Read taxonomy (kraken2)"

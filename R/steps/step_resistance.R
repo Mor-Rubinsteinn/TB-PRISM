@@ -11,6 +11,11 @@
 #' @param config Named list of pipeline configuration loaded from the YAML
 #'   files in `inst/dependencies/` (see [load_config()]).
 #' @param snakemakefile Path to the Snakefile used for variant calling.
+#' @param pipeline_dir Path to the root of the tbprism package / pipeline
+#'   installation, used to retrieve version information.
+#' @param project_dir Path to this sequencing run's project directory.
+#' @param mtbseq_steps `data.frame` describing the ordered MTBseq steps and
+#'   their expected output files, as read from `MTBseq_steps.tsv`.
 #'
 #' @return Invisibly returns `NULL`.
 #' @export

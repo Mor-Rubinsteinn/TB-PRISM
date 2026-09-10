@@ -12,6 +12,8 @@ files in \verb{inst/dependencies/} (see \code{\link[=load_config]{load_config()}
 
 \item{mtbseq_steps}{\code{data.frame} describing the ordered MTBseq steps and
 their expected output files, as read from \code{MTBseq_steps.tsv}.}
+
+\item{project_dir}{Path to this sequencing run's project directory.}
 }
 \value{
 Invisibly returns \code{NULL}.
