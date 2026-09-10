@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/io/io_run_fastqc.R
+../../R/io/io_run_fastqc.R

@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/steps/step_resistance.R
+../../R/steps/step_resistance.R

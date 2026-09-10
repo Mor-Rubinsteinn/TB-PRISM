@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/core/resistance/gene_helpers.R
+../../R/core/resistance/gene_helpers.R

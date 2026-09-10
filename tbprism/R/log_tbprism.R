@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/log/log_tbprism.R
+../../R/log/log_tbprism.R

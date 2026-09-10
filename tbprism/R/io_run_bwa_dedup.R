@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/io/io_run_bwa_dedup.R
+../../R/io/io_run_bwa_dedup.R

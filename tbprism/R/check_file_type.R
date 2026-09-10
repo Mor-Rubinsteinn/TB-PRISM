@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/core/miscellaneous/check_file_type.R
+../../R/core/miscellaneous/check_file_type.R

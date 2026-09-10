@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/steps/step_quality_trim.R
+../../R/steps/step_quality_trim.R

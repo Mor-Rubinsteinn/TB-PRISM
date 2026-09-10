@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/io/io_run_snakemake.R
+../../R/io/io_run_snakemake.R

@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/core/resistance/drug_res_4_report.R
+../../R/core/resistance/drug_res_4_report.R

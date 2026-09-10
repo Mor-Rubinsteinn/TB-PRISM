@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/core/mtbseq/filter_by_cover.R
+../../R/core/mtbseq/filter_by_cover.R

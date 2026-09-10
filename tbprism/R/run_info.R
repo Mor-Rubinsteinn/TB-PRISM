@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/log/run_info.R
+../../R/log/run_info.R

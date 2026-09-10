@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/steps/step_MTBseq.R
+../../R/steps/step_MTBseq.R

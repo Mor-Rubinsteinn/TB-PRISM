@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/io/io_read_resistance.R
+../../R/io/io_read_resistance.R

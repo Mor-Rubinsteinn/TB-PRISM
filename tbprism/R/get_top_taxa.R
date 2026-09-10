@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/core/read_taxonomy/get_top_taxa.R
+../../R/core/read_taxonomy/get_top_taxa.R

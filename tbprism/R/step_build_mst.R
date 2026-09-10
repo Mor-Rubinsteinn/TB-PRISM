@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/steps/step_build_mst.R
+../../R/steps/step_build_mst.R

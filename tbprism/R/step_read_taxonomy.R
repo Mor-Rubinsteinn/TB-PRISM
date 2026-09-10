@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/steps/step_read_taxonomy.R
+../../R/steps/step_read_taxonomy.R

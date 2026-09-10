@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/core/miscellaneous/get_n_cores.R
+../../R/core/miscellaneous/get_n_cores.R

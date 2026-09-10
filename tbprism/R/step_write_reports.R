@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/steps/step_write_reports.R
+../../R/steps/step_write_reports.R

@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/steps/step_fastqc.R
+../../R/steps/step_fastqc.R

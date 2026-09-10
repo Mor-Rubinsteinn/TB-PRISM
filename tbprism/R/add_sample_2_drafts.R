@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/core/add_2_comperative_analysis/add_sample_2_drafts.R
+../../R/core/add_2_comperative_analysis/add_sample_2_drafts.R

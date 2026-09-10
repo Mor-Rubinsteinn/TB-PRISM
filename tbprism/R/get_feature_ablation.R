@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/core/resistance/get_feature_ablation.R
+../../R/core/resistance/get_feature_ablation.R

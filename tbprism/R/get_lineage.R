@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/core/reports/get_lineage.R
+../../R/core/reports/get_lineage.R

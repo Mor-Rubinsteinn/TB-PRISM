@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/io/io_run_kraken2.R
+../../R/io/io_run_kraken2.R

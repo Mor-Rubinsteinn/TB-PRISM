@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/core/resistance/find_mutations_in_mcatalog.R
+../../R/core/resistance/find_mutations_in_mcatalog.R

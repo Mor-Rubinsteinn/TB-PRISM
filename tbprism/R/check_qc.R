@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/core/mtbseq/check_qc.R
+../../R/core/mtbseq/check_qc.R

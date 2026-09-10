@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/core/read_taxonomy/ram_enough.R
+../../R/core/read_taxonomy/ram_enough.R

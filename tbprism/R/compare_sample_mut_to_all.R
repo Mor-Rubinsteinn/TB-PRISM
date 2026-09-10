@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/core/resistance/compare_sample_mut_to_all.R
+../../R/core/resistance/compare_sample_mut_to_all.R

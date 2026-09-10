@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/pipeline/step_registry.R
+../../R/pipeline/step_registry.R

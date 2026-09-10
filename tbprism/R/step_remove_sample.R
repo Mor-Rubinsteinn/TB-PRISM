@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/steps/step_remove_sample.R
+../../R/steps/step_remove_sample.R

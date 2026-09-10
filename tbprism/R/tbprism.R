@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/pipeline/tbprism.R
+../../R/pipeline/tbprism.R

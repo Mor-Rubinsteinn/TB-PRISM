@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/core/miscellaneous/fastq_in_dir.R
+../../R/core/miscellaneous/fastq_in_dir.R

@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/core/read_taxonomy/compare_kraken_results.R
+../../R/core/read_taxonomy/compare_kraken_results.R

@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/core/mtbseq/check_coveage_depth.R
+../../R/core/mtbseq/check_coveage_depth.R

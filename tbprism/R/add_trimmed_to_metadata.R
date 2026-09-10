@@ -1,1 +1,1 @@
-/data/home/mor/TB-PRISM/R/core/trimming/add_trimmed_to_metadata.R
+../../R/core/trimming/add_trimmed_to_metadata.R
