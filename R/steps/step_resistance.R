@@ -43,20 +43,22 @@
 # The reference allele and the alternative allele. These signatures are used to
 # identify mutations.
 #
-# For each sample, creating two vcf files, resulting with mutatations identified
-# relative to the reference genome, in resistance-relevant genomic regions.
+# For each sample, the Snakemake workflow creates one vcf file with every
+# mutation identified relative to the reference genome, in resistance-
+# relevant genomic regions, annotated with SNPeff. (An earlier design used
+# two vcf files per sample - one pre-filtered to "not yet in the catalog"
+# via bcftools isec, one with everything - but bcftools isec matches by
+# genomic position only, not the full position+ref+alt signature these
+# catalogs are keyed by, so it could silently exclude a sample's own
+# distinct mutation from the "new" file whenever the catalog already held
+# a different allele at that position. R's own exact-signature filtering
+# in find_new_mutations() does the real "is this new" decision correctly
+# on its own, so a single file covering everything is both simpler and
+# correct.)
 #
-# 1. A vcf file with mutations which do not appear in the catalog of mutations.
-# This vcf file is annotated with SNPeff which predicts the effect on the gene.
-# The mutations in this file lead to variants which are either present of absent
-# from the catalog of variants.
-#
-# 2. A vcf file with all mutations in resistance-relevant genomic regions,
-# including the mutations in the first file. These mutations are not annotated.
-#
-# Here, we first add the new mutations and variants from the first vcf files
-# to the catalog,
-# Than we create a resistance report for each sample, based on the second vcf files.
+# Here, we first add any genuinely new mutations and variants found in
+# this file to the catalog, then create a resistance report for each
+# sample based on the same file.
 #
 # ---------------------------------------------------------------------------
 # This is the decomposed version of step_resistance(): the same 16 numbered
@@ -86,10 +88,8 @@ step_resistance <- function(config,
   # 
   # Checking if variants were already found
   var_files = get_resistance_variant_files(project_dir, config, metadata,
-                                            snakemakefile, step_name, 
+                                            snakemakefile, step_name,
                                            mtbseq_steps[mtbseq_steps$TBstep == "TBrefine",])
-  newvar_files = var_files$newvar_files
-  allvar_files = var_files$allvar_files
 
   # 4. Create results directory
   druglist = c(config$drugs$first_line,
@@ -119,7 +119,7 @@ step_resistance <- function(config,
       local_mutfile = catalogs$local_mutfile,
       who_vcatalog = catalogs$who_vcatalog,
       who_mutations = catalogs$who_mutations,
-      newvar_files = newvar_files,
+      var_files = var_files,
       res_region = catalogs$res_region,
       druglist = druglist,
       h37rv = catalogs$h37rv,
@@ -130,7 +130,7 @@ step_resistance <- function(config,
   mcatalog = catalog_update$mcatalog
 
   # 7. For each sample, identifying the resistance mutations it has
-  mutations = find_sample_mutations(metadata, allvar_files, mcatalog,
+  mutations = find_sample_mutations(metadata, var_files, mcatalog,
                                     catalogs$res_region, catalogs$h37rv,
                                     config$parameters$nc)
 

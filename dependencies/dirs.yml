@@ -7,9 +7,7 @@ this_project:
   multiqc_dir: "multiqc_data"
   trimmed_dir: "Trimmed"
   read_taxonomy_dir: "Read_taxonomy"
-  resvar: 
-    new_resvar: "new_variants"
-    all_resvar: "all_samples_variants"
+  resvar: "res_region_variants"
   resistance: "Resistance"
   mtbseq_dir: "."
   report: "Reports"

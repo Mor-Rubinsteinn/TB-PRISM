@@ -1,8 +1,8 @@
-# In the previous step, the pipeline took the realigned GATK bam file crated by MTBseq, 
+# In the previous step, the pipeline took the realigned GATK bam file crated by MTBseq,
 # compared it to the reference genome in resistance relevant genomic regions only,
-# and identified mutations in resistance relevant genomic regions, that were are not 
-# included in the catalog of mutations. It next annotated them with SNPeff. 
-# The output of that step was an annotated vcf files.
+# identified every mutation there (regardless of whether it's already in the
+# catalog of mutations), and annotated all of them with SNPeff.
+# The output of that step was one annotated vcf file per sample.
 
 # This function finds new mutations to add to the catalog. The catalog contains 
 # variants, where each variant has a certain effect on the relevant gene, and a

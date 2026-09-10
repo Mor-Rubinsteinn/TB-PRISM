@@ -32,83 +32,62 @@ get_pending_resistance_samples = function(project_dir, config, res_dir,
   metadata
 }
 
-# 3. Finds this run's per-sample resistance-region variant vcf files
-# (new-mutations-only, and all-mutations), running the Snakemake
-# variant-calling workflow first if any are still missing.
+# 3. Finds this run's per-sample resistance-region variant vcf files (one
+# per sample, covering all mutations in resistance-relevant regions,
+# annotated with SnpEff), running the Snakemake variant-calling workflow
+# first if any are still missing.
 get_resistance_variant_files = function(project_dir, config, metadata,
-                                         snakemakefile, step_name, 
+                                         snakemakefile, step_name,
                                         mtbseq_steps) {
-  # Vcf files containing only new mutations in resistance relevant regions, annotated.
-  newvar_files = io_list_input_files(
+  var_files = io_list_input_files(
     file.path(project_dir,
-              config$dirs$this_project$resvar$new_resvar),
-    patterns = config$filename_patterns$resvar$newvar_pattern,
+              config$dirs$this_project$resvar),
+    patterns = config$filename_patterns$resvar$var_pattern,
     step_name = step_name)
 
   # Making sure each sample has exactly one file
-  newvar_files = sort_files_by_id(ID = metadata$ID,
-                                  filelist = newvar_files,
-                                  mustall = FALSE)
+  var_files = sort_files_by_id(ID = metadata$ID,
+                               filelist = var_files,
+                               mustall = FALSE)
 
-  # Vcf files containing all mutations in resistance relevant regions
-  allvar_files = io_list_input_files(
-    file.path(project_dir,
-              config$dirs$this_project$resvar$all_resvar),
-    patterns = config$filename_patterns$resvar$allvar_pattern,
-    step_name = step_name)
-
-  # Making sure each sample has exactly one file
-  allvar_files = sort_files_by_id(ID = metadata$ID,
-                                  filelist = allvar_files,
-                                  mustall = FALSE)
-
-  if (length(newvar_files) < nrow(metadata) | length(allvar_files) < nrow(metadata)) {
-    gatkbam_dir = file.path(project_dir, 
-                            config$dirs$this_project$mtbseq_dir, 
+  if (length(var_files) < nrow(metadata)) {
+    gatkbam_dir = file.path(project_dir,
+                            config$dirs$this_project$mtbseq_dir,
                             mtbseq_steps$dir)
      if (!dir.exists(gatkbam_dir)) {
-      msg = paste("You must run MTBseq step before Resistance step.", 
+      msg = paste("You must run MTBseq step before Resistance step.",
                   "Could not find MTBseq step", mtbseq_steps$dir, "directory")
       log_abort(step_name = step_name, msg = msg)
     }
 
     gatkbam_files = lapply(seq_len(nrow(metadata)), function(i) {
-      io_list_input_files(gatkbam_dir, 
+      io_list_input_files(gatkbam_dir,
                           patterns = mtbseq_steps$file_pattern |>
                             stringr::str_replace("<sampleid>", metadata$ID[i]) |>
-                            stringr::str_replace("<lib>", metadata$Lib[i]), 
+                            stringr::str_replace("<lib>", metadata$Lib[i]),
                           step_name = step_name)})
     missing = metadata$ID[sapply(gatkbam_files, length) ==0]
     if (length(missing) > 0) {
-      msg = paste("You must run MTBseq step before Resistance step.", 
+      msg = paste("You must run MTBseq step before Resistance step.",
                   "Could not find MTBseq GATK files for\n", paste(missing, collapse = "\n "))
       log_abort(step_name = step_name, msg = msg)
-      
+
     }
     io_run_snakemake(env = config$conda_env$snakemake,
                      snakefile = snakemakefile,
                      nc = config$parameters$nc)
 
-    newvar_files = io_list_input_files(
+    var_files = io_list_input_files(
       file.path(project_dir,
-                config$dirs$this_project$resvar$new_resvar),
-      patterns = config$filename_patterns$resvar$newvar_pattern,
+                config$dirs$this_project$resvar),
+      patterns = config$filename_patterns$resvar$var_pattern,
       step_name = step_name)
-    newvar_files = sort_files_by_id(ID = metadata$ID,
-                                    filelist = newvar_files,
-                                    mustall = TRUE)
-
-    allvar_files = io_list_input_files(
-      file.path(project_dir,
-                config$dirs$this_project$resvar$all_resvar),
-      patterns = config$filename_patterns$resvar$allvar_pattern,
-      step_name = step_name)
-    allvar_files = sort_files_by_id(ID = metadata$ID,
-                                    filelist = allvar_files,
-                                    mustall = TRUE)
+    var_files = sort_files_by_id(ID = metadata$ID,
+                                 filelist = var_files,
+                                 mustall = TRUE)
   }
 
-  list(newvar_files = newvar_files, allvar_files = allvar_files)
+  var_files
 }
 
 # 5. Reads the global (master_dir) resistance catalog files: the WHO
@@ -173,16 +152,19 @@ load_resistance_catalogs = function(config) {
   )
 }
 
-# 6. Adding new mutations to the local catalog. The new mutations are read
-# from annotated vcf files (the annotation was done with SNPeff): vcf files
-# of our samples, with mutations which do not appear in the catalog of
-# mutations. Must be called while holding a lock on the catalog directory -
-# see the comment at its call site in step_resistance() for why.
+# 6. Adding new mutations to the local catalog. var_files are per-sample
+# vcf files covering ALL mutations in resistance-relevant regions,
+# annotated with SnpEff - find_new_mutations() (called below, per file)
+# does its own exact position+ref+alt signature filtering against
+# old_signature to work out which of them are actually new; nothing here
+# needs to pre-filter to a "new mutations only" file. Must be called while
+# holding a lock on the catalog directory - see the comment at its call
+# site in step_resistance() for why.
 update_local_mutation_catalogs = function(local_vcatalog_file,
                                           local_mutfile,
                                           who_vcatalog,
                                           who_mutations,
-                                          newvar_files,
+                                          var_files,
                                           res_region,
                                           druglist,
                                           h37rv,
@@ -205,7 +187,7 @@ update_local_mutation_catalogs = function(local_vcatalog_file,
   newv_table <- vcatalog[0, ] # New mutations with variants not in the catalog of variants
   oldv_table <- vcatalog[0, ] # New mutations with variants already in the catalog of varaiants.
 
-  for (f in newvar_files) {
+  for (f in var_files) {
     logger::log_info("Reading ", basename(f), "\n")
     vcf = io_read_vcf(f)
     if (is.null(vcf)) next
@@ -267,11 +249,11 @@ update_local_mutation_catalogs = function(local_vcatalog_file,
 
 # 7. For each sample, reading its all-mutations vcf and finding which
 # mutations (from mcatalog) it has. Parallelized across samples.
-find_sample_mutations = function(metadata, allvar_files, mcatalog, res_region, h37rv, nc) {
+find_sample_mutations = function(metadata, var_files, mcatalog, res_region, h37rv, nc) {
   mutations = parallel::mclapply(metadata$ID, function(id) {
-    logger::log_info("Reading ", basename(allvar_files[id]), "\n")
+    logger::log_info("Reading ", basename(var_files[id]), "\n")
 
-    vcf = io_read_vcf(allvar_files[id], verbose = F)
+    vcf = io_read_vcf(var_files[id], verbose = F)
     vcfinfo = parse_vcfinfo(vcf)
 
     # For each sample, finding which mutations it has

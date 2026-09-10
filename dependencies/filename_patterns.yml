@@ -38,8 +38,7 @@ fastqc:
   
 kraken_report_pattern: "^([A-Za-z0-9]+)_report.tsv$"
 resvar:
-  newvar_pattern: "^([A-Za-z0-9]+).*_new_ann_filter.vcf$"
-  allvar_pattern: "^([A-Za-z0-9]+).*_norm.vcf$"
+  var_pattern: "^([A-Za-z0-9]+).*\\.vcf$"
 
 called_varaint: "gatk_position_variants_cf4_cr4_fr75_ph4_outmode000.tab$"
 called_uncovered: "gatk_position_uncovered_cf4_cr4_fr75_ph4_outmode000.tab$"
