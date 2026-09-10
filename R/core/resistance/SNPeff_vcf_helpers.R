@@ -396,7 +396,7 @@ correct_variant_type = function(a,
       }
     }
     a$HGVS.c[i] = paste("c.", pos, sep = "")
-    if (nchar(a$REF[i]) == 1) {
+    if (nchar(a$REF[i]) == nchar(a$ALT[i])) {
       if (res_region$Frame[j] >0 )
         a$HGVS.c[i] = paste(a$HGVS.c[i], a$REF[i], ">", a$ALT[i], sep = "") else
           a$HGVS.c[i] = paste(a$HGVS.c[i], 

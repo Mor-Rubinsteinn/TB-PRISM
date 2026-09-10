@@ -192,14 +192,16 @@ additional_rule_INH = function(drugsummary, drugmut, drug) {
 #' Additive-effect and single-mutation overrides for the moxifloxacin summary
 #'
 #' If `drugsummary` already indicates high-level resistance, returned
-#' unchanged. Otherwise: more than one grade-1/2 mutation is treated as
-#' having an additive effect implying high-level resistance (genetically
-#' linked low-level mutations); failing that, exactly one grade-1 mutation
-#' gives a low-level-resistance summary, and exactly one grade-2 mutation
-#' (with no grade-1 present) gives a "high probability for low level
-#' resistance" summary. Multiple resulting phrases are combined with
-#' `" and "` (with `"Mutation "` lowercased on the second and later
-#' phrases so the combined sentence reads naturally).
+#' unchanged. Otherwise, in order, the first of these that applies wins:
+#' more than one grade-1/2 mutation is treated as having an additive effect
+#' implying high-level resistance (genetically linked low-level mutations);
+#' failing that, exactly one grade-1 mutation gives a low-level-resistance
+#' summary; failing that, exactly one grade-2 mutation (with no grade-1
+#' present) gives a "high probability for low level resistance" summary.
+#' These are mutually exclusive resistance-level calls for the same drug,
+#' not phrases to combine - e.g. one grade-1 plus one grade-2 mutation
+#' (2 total) must resolve to the additive-effect high-level call only, not
+#' also the single-grade-1 low-level call.
 #'
 #' @param drugsummary The drug's current summary text (from
 #'   [top_mutation_conf()]).
@@ -211,20 +213,15 @@ additional_rule_INH = function(drugsummary, drugmut, drug) {
 additional_rule_MXF = function(drugsummary, drugmut, drug) {
   if (drugsummary == "Mutation conferring high level resistance")
     return(drugsummary)
-  x = character()
   if (length(grep("^(1|2))", drugmut$`Resistance confidence`)) > 1)
-    x = c(x, paste("Mutations with high probability for high level resistance",
-                   "; comment: Multiple, genetically linked low-level resistance mutations have",
-                   " additive effects and should be considered to confer high-level MXF resistance.", sep = ""))
+    return(paste("Mutations with high probability for high level resistance",
+                 "; comment: Multiple, genetically linked low-level resistance mutations have",
+                 " additive effects and should be considered to confer high-level MXF resistance.", sep = ""))
   if (length(grep("^1)", drugmut$`Resistance confidence`)) == 1)
-    x = c(x, "Mutation conferring low level resistance")
-  if (length(x) == 0 & length(grep("^2)", drugmut$`Resistance confidence`)) == 1)
-    x = "Mutation with high probability for low level resistance"
-  x = unique(x)
-  if (length(x) >1) {
-    x[-1] = gsub("Mutation ", "mutation", x[-1])
-  }
-  return(paste(x, collapse = " and "))
+    return("Mutation conferring low level resistance")
+  if (length(grep("^2)", drugmut$`Resistance confidence`)) == 1)
+    return("Mutation with high probability for low level resistance")
+  return(drugsummary)
 }
 
 #' Epistasis override: Rv0678 resistance mutations silenced by mmpL5 LoF

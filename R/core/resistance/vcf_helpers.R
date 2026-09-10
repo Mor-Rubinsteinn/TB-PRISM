@@ -175,6 +175,24 @@ split_consecutives = function(vcfinfo,
     j = j[!duplicated(res_region$GeneID[j])]
     if (length(j) ==0) next
     if (length(j) >= 1) {
+      if (length(j) > 1) {
+        jp = lapply(j, function(x) 
+          p[p >= res_region$From[x] & p <= res_region$To[x]])
+        dupp = unlist(jp)[duplicated(unlist(jp))]
+        while (length(dupp) > 0) {
+          upstream = grep("upstream", res_region$GeneName[j])
+          x = which(sapply(jp, function(x) any(dupp %in% x)))
+          if (any(x %in% upstream)) {
+            j = j[-max(intersect(x, upstream))]
+          } else {
+            j = j[-x[length(x)]]
+          }
+           jp = lapply(j, function(x) 
+            p[p >= res_region$From[x] & p <= res_region$To[x]])
+          dupp = unlist(jp)[duplicated(unlist(jp))]
+        }
+      }
+      
       for (k in j) {
         if (res_region$GeneName[k] %in% c("rrl", "rrs")) next
         pk = p[p >= res_region$From[k] & p <= res_region$To[k]]

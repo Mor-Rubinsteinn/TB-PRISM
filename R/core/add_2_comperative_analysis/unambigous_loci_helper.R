@@ -97,7 +97,12 @@ unambigous_loci = function(pt,
   # iterating over all rows.
   
   # Checking that the most abundant allele is A,C, G or T
-  maxcol = max.col(fwd[tocheck, ] + rev[tocheck, ]) # Which allele has highest cover
+  # drop = FALSE: fwd[tocheck, ]/rev[tocheck, ] silently drop to a plain
+  # vector (losing row/column structure) whenever tocheck has exactly one
+  # element - a completely ordinary case (one well-covered, multi-allele
+  # position in an otherwise clean sample) - which then breaks max.col()
+  # (needs a matrix) and rowSums() below (errors outright on a vector).
+  maxcol = max.col(fwd[tocheck, , drop = FALSE] + rev[tocheck, , drop = FALSE]) # Which allele has highest cover
   allele = colnames(fwd)[maxcol]
   good_snp = allele %in% c("As", "Cs", "Gs", "Ts")
 
@@ -106,8 +111,8 @@ unambigous_loci = function(pt,
 
   # Mininmum coverage of reverse allele
   good_snp = good_snp & rev[cbind(tocheck, maxcol)] >= mincovr
-  
-  freq = (fwd + rev)[cbind(tocheck, maxcol)] / rowSums((fwd+rev)[tocheck, ])
+
+  freq = (fwd + rev)[cbind(tocheck, maxcol)] / rowSums((fwd+rev)[tocheck, , drop = FALSE])
   good_snp = good_snp & freq >= minfreq
   
   unambigous[tocheck] = unambigous[tocheck] & good_snp

@@ -103,7 +103,11 @@ io_prune_backups = function(filename, max_backups) {
   }
   if ("n_files" %in% names(max_backups)) {
     if (nrow(dirinfo) > max_backups$n_files)
-      file.remove(dirinfo$path[max_backups$n_files:nrow(dirinfo)])
+      # +1: dirinfo is sorted newest-first, so index n_files is the
+      # n_files-th newest backup - the one this policy is meant to keep,
+      # not delete. Starting the removal range at n_files instead of
+      # n_files+1 deleted one backup too many, keeping only n_files-1.
+      file.remove(dirinfo$path[(max_backups$n_files + 1):nrow(dirinfo)])
   }
   invisible(NULL)
 }

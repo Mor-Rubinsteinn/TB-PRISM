@@ -233,6 +233,16 @@ update_local_mutation_catalogs = function(local_vcatalog_file,
   oldv_table = oldv_table[!duplicated(oldv_signature), ]
   newv_signature = get_mutation_signature(newv_table)
   newv_table = newv_table[!duplicated(newv_signature), ]
+  # Also dedup by variant, not just by nucleotide-level signature: two
+  # distinct samples processed in this same run can each introduce a
+  # different signature (position/ref/alt) that happens to resolve to the
+  # same new variant (e.g. two different codon changes both producing
+  # "rpoB Ser441Leu" for the first time) - signature-only dedup lets both
+  # rows through, silently violating the catalog's variant-uniqueness
+  # invariant (vcatalog is loaded above with
+  # vcatalog[!duplicated(vcatalog$variant), ], and lookups elsewhere like
+  # mutations_2_catalog()'s take the first match, assuming at most one).
+  newv_table = newv_table[!duplicated(newv_table$variant), ]
 
   # Updating the catalog of variants
   io_write_tsv(df = newv_table, filename = local_vcatalog_file,
@@ -343,9 +353,16 @@ summarize_sample_resistance = function(metadata, mutations, project_dir,
 # previous result on file in the master resistance archive, and - if there
 # are differences - decides (per config$parameters$update_policy$resistance)
 # which sample IDs should have their results written into the shared
-# archive. Returns the possibly-narrowed metadata and the list of IDs to
-# use for the two write steps that follow (steps 15-16).
-resolve_resistance_updates = function(metadata, 
+# archive. Returns only that (possibly narrowed) list of IDs, for the two
+# shared-archive write steps that follow (steps 15-16) - NOT a narrowed
+# metadata: every sample this run actually computed a resistance result
+# for still gets its own project-level report (step 14) regardless of
+# whether update policy excluded it from the shared archive, so narrowing
+# metadata here (an earlier version of this function did, and a caller
+# reused it for step 14 too) would silently drop that sample's report from
+# the project's own output and leave it looking permanently "pending" on
+# every future run of this project.
+resolve_resistance_updates = function(metadata,
                                       resistance, 
                                       all_res_dir, 
                                       config, 
@@ -390,10 +407,9 @@ resolve_resistance_updates = function(metadata,
     msg = c(msg, "\n", paste0(id, ":"), difflist[[id]])
     msg = paste(msg, collapse= "\n")
     logger::log_info(msg)
-    metadata = metadata[metadata$ID %in% ids,]
   }
 
-  list(ids = ids, metadata = metadata)
+  ids
 }
 
 # 14. Writes each sample's resistance report into this project's own

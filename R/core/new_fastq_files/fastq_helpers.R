@@ -48,14 +48,23 @@ parse_fastq_filenames <- function(filenames,
         is_read_marker = function(x) grepl("^(R?[12]|[12]P)$", x)
         lib = if (length(res) > 2 && !is_read_marker(res[3])) res[3] else ""
 
-        read_val <- if (grepl("R[12]", myfile)) {
-          sub("R", "", res[grep("^R?[12]$", res)])
-        } else if (grepl("[12]P", myfile)) {
-          sub("P", "", res[grep("^[12]P$", res)])
-        } else {
-          res[grep("^[12]$", res)]
-        }
-        
+        # Determined from what the regex actually captured (res), not by
+        # grepl()-ing the whole filename for "R[12]"/"[12]P": a sample ID
+        # or LibNumber that happens to contain that substring (e.g. an ID
+        # like "TB1P05") used to pick the wrong branch, and the "[12]P"
+        # branch in particular then required an exact "1P"/"2P" capture
+        # group that wasn't there for patterns like a bare-digit "sra"
+        # style, returning character(0) and crashing the whole batch.
+        # res[1] is the full match and res[2] is the ID (by construction
+        # never itself a read marker), so only later groups are checked;
+        # the last matching group is used in case more than one somehow
+        # qualifies.
+        marker_idx = which(is_read_marker(res))
+        marker_idx = marker_idx[marker_idx > 2]
+        if (length(marker_idx) == 0)
+          stop("Could not find a read (R1/R2) marker in filename: ", myfile)
+        read_val = gsub("[^12]", "", res[marker_idx[length(marker_idx)]])
+
         return(list(
           file = myfile,
           ID = id,

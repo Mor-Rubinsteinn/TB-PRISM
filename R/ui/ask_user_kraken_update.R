@@ -8,6 +8,14 @@
 #        all the difference.
 # Output: The table with kraken2 results from all runs. Sampless from the samples from
 #         current run are included according to user's choice.
+#
+# Uses rbind_by_name(), not plain rbind(), throughout: several branches
+# here combine an accumulator that can become a zero-row slice of
+# all_kraken with rows from new_kraken - the exact case update_all_kraken.R
+# (this function's sibling in the same "ask_user" kraken update-policy
+# call chain) was already fixed to guard against, since rbind() silently
+# adopts the second argument's column order/type with no validation
+# whenever the first is zero-row, even given identical column names.
 ask_user_kraken_update = function(all_kraken,
                                   new_kraken,
                                   kraken_compare) {
@@ -15,7 +23,7 @@ ask_user_kraken_update = function(all_kraken,
   # If non of the new samples have previous results, returning concatenation
   #  of both tables
   if (length(kraken_compare)== 0) {
-    return(rbind(all_kraken, new_kraken[!new_kraken$SampleID %in% all_kraken$SampleID, ]))
+    return(rbind_by_name(all_kraken, new_kraken[!new_kraken$SampleID %in% all_kraken$SampleID, ]))
   }
   
   kraken_step = "Read taxonomy (kraken2)"
@@ -31,8 +39,8 @@ ask_user_kraken_update = function(all_kraken,
   
   new_kraken = new_kraken[new_kraken$SampleID %in% diff_from_old, ]
   old_kraken = all_kraken[all_kraken$SampleID %in% diff_from_old, ]
-  all_kraken = rbind(all_kraken[!all_kraken$SampleID %in% diff_from_old, ], 
-                     new_kraken[new_kraken$SampleID %in% totaly_new,])
+  all_kraken = rbind_by_name(all_kraken[!all_kraken$SampleID %in% diff_from_old, ],
+                             new_kraken[new_kraken$SampleID %in% totaly_new,])
 
   if (nrow(new_kraken) == 0) return(all_kraken)
   kraken_compare = kraken_compare[ndiff>0]
@@ -66,8 +74,8 @@ ask_user_kraken_update = function(all_kraken,
     # chose for this sample to the table of final results
     for (id in names(kraken_compare)) {
       if (length(kraken_compare[id]) ==0 || nchar(kraken_compare[id]) == 0)
-        kraken = rbind(kraken, new_kraken[new_kraken$SampleID %in% id, ]) else
-          kraken = rbind(kraken, ask_user_kraken_update(
+        kraken = rbind_by_name(kraken, new_kraken[new_kraken$SampleID %in% id, ]) else
+          kraken = rbind_by_name(kraken, ask_user_kraken_update(
             all_kraken = old_kraken[old_kraken$SampleID == id,],
             new_kraken = new_kraken[new_kraken$SampleID == id,],
             kraken_compare = kraken_compare[id]
@@ -85,7 +93,7 @@ ask_user_kraken_update = function(all_kraken,
                                         kraken_compare = kraken_compare)
       } else {
         # Adding results only for samples that are not already in the table of all runs
-        return(rbind(all_kraken, new_kraken[!new_kraken$SampleID %in% all_kraken$SampleID, ]))
+        return(rbind_by_name(all_kraken, new_kraken[!new_kraken$SampleID %in% all_kraken$SampleID, ]))
       }
     }
     if (x == "Yes") {
@@ -100,7 +108,7 @@ ask_user_kraken_update = function(all_kraken,
       } else {
         # Deleting all previous samples that appear in the current run from the table
         # of all runs, and then adding all samples of the current run.
-        return(rbind(all_kraken[!all_kraken$SampleID %in% new_kraken$SampleID, ], new_kraken))
+        return(rbind_by_name(all_kraken[!all_kraken$SampleID %in% new_kraken$SampleID, ], new_kraken))
       }
     }
   }

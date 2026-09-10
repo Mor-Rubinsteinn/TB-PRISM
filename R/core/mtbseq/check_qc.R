@@ -23,10 +23,28 @@ check_qc = function(metadata,
                     fastq_patterns) {
   # 1. Checking if all samples have multiqc results
   logger::log_info("Checking if all samples have multiqc results")
+  # rapply(..., how = "replace"), not sub() directly on fastq_patterns:
+  # fastq_patterns is a named list, and one entry (trimmomatic_no_pair) is
+  # itself a 2-element vector - sub() on a list coerces it to a plain
+  # character vector first (dropping every name), and any list/vector
+  # element mangles into its deparsed literal text (e.g.
+  # "c(\"a\", \"b\")") rather than being processed element-wise. rapply()
+  # recurses into the structure and applies sub() to each actual pattern
+  # string, preserving names and nested vectors.
+  #
+  # fixed = TRUE is correct here (these pattern strings are regex source
+  # text, and the trailing "\\.(fq|fastq)(\\.gz)?$" needs removing as a
+  # literal substring, not interpreted as regex syntax itself) - but the
+  # substring to remove must include the trailing "?$", which the
+  # previous version omitted: sub() then matched and removed just the
+  # "\\.(fq|fastq)(\\.gz)" portion, leaving the "?$" behind immediately
+  # after the read-marker group (e.g. "...(R[12])?$" instead of
+  # "...(R[12])"), silently turning the read marker optional instead of
+  # dropping the now-redundant suffix entirely.
   qc_metadata = id_in_qc_stat(metadata,
                               qc_stat,
-                              patterns = sub("\\.(fq|fastq)(\\.gz)", "", 
-                                             fastq_patterns, fixed = TRUE)) 
+                              patterns = rapply(fastq_patterns, function(p)
+                                sub("\\.(fq|fastq)(\\.gz)?$", "", p, fixed = TRUE), how = "replace"))
   
   failed = rep("", nrow(metadata))
 

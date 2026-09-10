@@ -152,10 +152,12 @@ step_resistance <- function(config,
   # which samples' results should be written to the shared archive
   all_res_dir = normalizePath(file.path(config$dirs$master_dir,
                                     config$dirs$all$resistance))
-  update_result = resolve_resistance_updates(metadata, resistance, all_res_dir,
-                                             config, druglist)
-  ids = update_result$ids
-  metadata = update_result$metadata
+  # metadata is deliberately left as-is here (not narrowed to `ids`): every
+  # sample this run computed a resistance result for still gets its own
+  # project-level report below, regardless of whether update policy
+  # excluded it from the shared archive - see resolve_resistance_updates().
+  ids = resolve_resistance_updates(metadata, resistance, all_res_dir,
+                                   config, druglist)
 
   # 14. Writing resistance reports
   write_project_resistance_reports(metadata, resistance, res_dir, config,

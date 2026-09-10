@@ -110,6 +110,12 @@ step_MTBseq <- function(config,
                           stop("Invalid mtb_include_policy: ", mtb_include_policy)
     )
   } else samples2take = metadata$ID
+  
+  if (length(samples2take) ==0) {
+    logger::log_info("No samples to run MTBseq on.\n")
+    return(invisible())
+  }
+  
 
   # 7. Creating sampleid file
   metadata = metadata[metadata$ID %in% samples2take, ]

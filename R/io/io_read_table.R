@@ -29,8 +29,16 @@ io_read_table = function(filename, strip.apostrophe = T,
   na = is.na(df)
   if (any(na)) {
     na = which(na, arr.ind = T)
-    
-    flat_df = scan(file = filename, what = "\n", sep = "\n", quiet = T)
+
+    # skip (when the caller passed one through ... to read.delim() above)
+    # must be forwarded to this raw re-scan too - otherwise it includes
+    # the leading lines read.delim() itself skipped over, offsetting every
+    # row index below by the skip count and making this whole blank-cell
+    # fix-up inspect the wrong raw line (either leaving a genuinely-blank
+    # cell as NA, or wrongly turning an actually-NA cell into "").
+    extra_args = list(...)
+    skip = if ("skip" %in% names(extra_args)) extra_args$skip else 0
+    flat_df = scan(file = filename, what = "\n", sep = "\n", quiet = T, skip = skip)
     list_df = strsplit(flat_df, split = sep)
     x = sapply(list_df, function(x) suppressWarnings(all(x == names(df))))
     list_df = list_df[!x]

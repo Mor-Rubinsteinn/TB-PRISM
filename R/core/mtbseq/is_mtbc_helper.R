@@ -61,8 +61,19 @@ check_taxon = function(level, kraken_summary, cutoff) {
 #'   (character vector describing the shortfall, `""` where it passed).
 #' @noRd
 check_percent = function(level, kraken_summary, cutoff) {
-  percentage = kraken_summary[paste("1st", level, "percentage of fragments")]
-  good = as.vector(percentage >= cutoff[[1]])
+  percentage = kraken_summary[[paste("1st", level, "percentage of fragments")]]
+  # Explicit as.numeric() rather than trusting the column's stored type:
+  # this value round-trips through TSV files (io_write_tsv()/io_read_table())
+  # across separate pipeline runs, and get_top_taxa.R's own history shows
+  # it can silently end up character - comparing that against a numeric
+  # cutoff would become a lexicographic string comparison ("100" < "90").
+  # !is.na() first: a sample with zero hits at this taxonomic rank has a
+  # genuinely-NA percentage, which should fail the cutoff outright (0% of
+  # nothing is never >= a positive cutoff) rather than propagate NA
+  # through check_annotations()'s `&` into an ambiguous, non-TRUE/FALSE
+  # "good" for the whole sample.
+  percentage = as.numeric(percentage)
+  good = !is.na(percentage) & percentage >= cutoff[[1]]
   failed = rep("", length(good))
   failed[!good] = paste(names(cutoff), "lower than", cutoff[[1]], "percentage.") 
   return(list(good = good, failed = failed))

@@ -23,8 +23,18 @@ step_add_2_comparative_analysis = function(config, project_dir) {
   metadatafile = file.path(
     projectwd,
     config$filenames$mtbseq_sampleid)
+  
+  if (!file.exists(metadatafile)){
+    logger::log_info("No samples to add to comparative analysis\n")
+    return(invisible())
+  }
+  
   metadata = io_read_table(filename = metadatafile, header = FALSE)
   names(metadata)[1:2] = c("ID", "LibNumber")
+  if (nrow(metadata) < 1) {
+    logger::log_info("No samples to add to comparative analysis\n")
+    return(invisible())
+  }
 
 
   # 2. Filter samples by coverage depth median
@@ -40,6 +50,11 @@ step_add_2_comparative_analysis = function(config, project_dir) {
                              min_cover = config$parameters$cutoffs$min_cover,
                              include_policy = config$parameters$comparative_analysis_include_policy)
 
+  if (nrow(metadata) < 1) {
+    logger::log_info("No samples to add to comparative analysis\n")
+    return(invisible())
+  }
+  
   # 3. File created by MTBseq
   called_dir = normalizePath(file.path(projectwd,
                                        config$dirs$mtbseq$called))
@@ -67,19 +82,10 @@ step_add_2_comparative_analysis = function(config, project_dir) {
                                         ucfile = ucfiles))
 
   
-  # 4. Adding the new sample names to a file with all previous sample names
+  # 4. Check if these samples are already in comparative analysis
   ca_dir = normalizePath(
     file.path(
       config$dirs$master_dir, config$dirs$all$comperative_analysis$topdir))
-  sampleidall_file = file.path(ca_dir, config$filenames$all_sample_ids)
-  sampleIDall = io_read_table(filename = sampleidall_file,
-                              header = FALSE,
-                              col.names = names(metadata)[1:2])
-  sampleIDall = sampleIDall[!sampleIDall$ID %in% metadata$ID, ]
-  sampleIDall = rbind(sampleIDall, metadata[1:2])
-  io_write_tsv(df = sampleIDall, filename = sampleidall_file, col.names = F)
-  
-  # 5. Check if these samples are already in comparative analysis
   dirs_all = normalizePath(
     file.path(ca_dir,
               config$dirs$all$comperative_analysis$draftdirs$full_genome,
@@ -103,11 +109,11 @@ step_add_2_comparative_analysis = function(config, project_dir) {
     return(invisible())
   
 
-  # 6. Adding new samples to the 'Position_Tables' and 'Called' sub-directories,
+  # 5. Adding new samples to the 'Position_Tables' and 'Called' sub-directories,
   # and to the file of ambiguous positions in each draft directory.
   draftdirs = normalizePath(file.path(ca_dir,
                                       config$dirs$all$comperative_analysis$draftdirs))
-  
+
   n_cores = get_n_cores(config$parameters$nc)
   add_2_drafts(draftdirs = draftdirs,
                sampleID = metadata,
@@ -115,9 +121,29 @@ step_add_2_comparative_analysis = function(config, project_dir) {
                import_mode = config$parameters$import_mode,
                subdirs = c(postab_dir = config$dirs$mtbseq$position_table,
                            called_dir = config$dirs$mtbseq$called),
-               ambigous_file = config$filenames$ambigous_pos, 
+               ambigous_file = config$filenames$ambigous_pos,
                n_cores = n_cores
                )
+
+  # 6. Only now that add_2_drafts() has actually written every draft-level
+  # file for these samples, record them in the master "all sample IDs"
+  # list. Writing this earlier (as this step used to, right after step 3)
+  # let the list claim a sample was in comparative analysis even when
+  # something failed or aborted between there and here (a crash partway
+  # through add_2_drafts()'s per-sample loop, or already_in_ca_decide()
+  # calling stop() under the "quit" policy) - step_find_clusters() trusts
+  # this list to know which draft-level files to look for, so a sample
+  # listed here without its files actually written gets silently dropped
+  # from cluster detection (via a buried log_warn in
+  # sampleid_in_draftdir()), not loudly flagged, until an operator
+  # notices and reruns this step to completion.
+  sampleidall_file = file.path(ca_dir, config$filenames$all_sample_ids)
+  sampleIDall = io_read_table(filename = sampleidall_file,
+                              header = FALSE,
+                              col.names = names(metadata)[1:2])
+  sampleIDall = sampleIDall[!sampleIDall$ID %in% metadata$ID, ]
+  sampleIDall = rbind(sampleIDall, metadata[1:2])
+  io_write_tsv(df = sampleIDall, filename = sampleidall_file, col.names = F)
 
   logger::log_info("\n")
   return(invisible())

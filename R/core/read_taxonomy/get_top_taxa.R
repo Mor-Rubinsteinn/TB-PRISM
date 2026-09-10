@@ -28,7 +28,7 @@ get_top_taxon = function(report, taxonname, taxonsymbol, n=2) {
   # creating a data.frame of scientific names and percentages, 
   # sorted from most to least abundant in the sample  
   if (length(taxon) == 0) {
-    taxontable = data.frame(percentage = "", Nreads="", Scientific_Name="")
+    taxontable = data.frame(percentage = NA_real_, Nreads = NA_real_, Scientific_Name = "")
   } else {
     taxontable = t(as.data.frame(strsplit(taxon, split = "\t")))
     rownames(taxontable) = NULL
@@ -36,6 +36,16 @@ get_top_taxon = function(report, taxonname, taxonsymbol, n=2) {
     taxontable = taxontable[, c(1:2, 6), drop = F]
     colnames(taxontable) =  c("percentage", "Nreads", "Scientific_Name")
     taxontable = as.data.frame(taxontable)
+    # percentage stayed character here even though it's compared numerically
+    # downstream (is_mtbc_helper.R's check_percent()) - once this flows
+    # through io_read_table() (which fixes up genuinely-blank source cells
+    # back to "" even in a column read.delim() inferred as numeric), even
+    # ONE sample anywhere in the accumulated cross-run summary with no
+    # hits at this rank (using the "" placeholder above) turned the whole
+    # percentage column to character for every sample, forever, silently
+    # making the MTBC cutoff check a lexicographic string comparison
+    # ("100" < "90") instead of a numeric one.
+    taxontable$percentage = as.numeric(as.character(taxontable$percentage))
     taxontable$Nreads = as.numeric(as.character(taxontable$Nreads))
     taxontable <- taxontable |> # sorting
       dplyr::arrange(desc(Nreads))
