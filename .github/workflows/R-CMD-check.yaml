@@ -1,0 +1,51 @@
+# Runs `R CMD check` (build, install, and the testthat suite) against the
+# tbprism package on every push/PR to main. The package lives in tbprism/,
+# not the repo root, so setup-r-dependencies/check-r-package are both
+# pointed at that subdirectory.
+#
+# This only exercises what's testable without the external bioinformatics
+# tools the pipeline itself depends on (MTBseq, Kraken2, Trimmomatic,
+# Snakemake, bwa/samtools/bcftools/freebayes/snpeff, none of which are
+# installed here): the handful of tests that need a real external binary
+# (e.g. test-io_run_trimmomatic.R) already skip themselves via
+# skip_if_not(nzchar(Sys.which(...))) when it's absent, so this workflow
+# still exercises the rest of the suite plus the full package build/check.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+name: R-CMD-check
+
+permissions:
+  contents: read
+
+jobs:
+  R-CMD-check:
+    runs-on: ubuntu-latest
+    name: R CMD check (tbprism)
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      R_KEEP_PKG_SOURCE: yes
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: r-lib/actions/setup-pandoc@v2
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          working-directory: tbprism
+          extra-packages: any::rcmdcheck
+          needs: check
+
+      - uses: r-lib/actions/check-r-package@v2
+        with:
+          working-directory: tbprism
+          upload-snapshots: true
+          build_args: 'c("--no-manual")'
