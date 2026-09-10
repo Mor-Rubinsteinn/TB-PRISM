@@ -1,4 +1,4 @@
-master_dir: "/data/home/morrubin/TB_data/"
+master_dir: "/path/to/master_dir"
 sequencing_runs: "seqruns"
 this_project:
   project_dir: "."
