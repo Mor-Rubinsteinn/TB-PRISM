@@ -219,6 +219,108 @@ Each step can also be invoked individually (`step_fastqc()`,
 `step_resistance()`, etc.) — see `?run_pipeline` and the individual step
 docs for details.
 
+## Quickstart: validating your resistance-calling toolchain
+
+`demo_data/DEMO001_L1_R{1,2}.fq.gz` is a tiny (~1,100 read pairs, ~45KB
+gzipped each), synthetic paired-end read set — simulated from an 8kb window
+of the bundled H37Rv reference around *rpoB* (see
+`scripts/generate_demo_data.py`), with one deliberately injected mutation:
+*rpoB* p.Ser450Leu (`NC_000962.3:761154 TCG>CTT`), the WHO catalogue's
+grade-1 rifampicin-resistance variant. No other mutations are introduced,
+so the expected result is fully deterministic — exactly one variant, at
+exactly that position, graded as conferring rifampicin resistance.
+
+This doesn't require a Kraken2 database, MTBseq, or an already-configured
+`master_dir` — it's fully self-contained, and exercises the
+resistance-calling toolchain specifically (bwa, samtools, freebayes,
+bcftools, snpeff, Snakemake, and the WHO-catalogue matching in R), which is
+most of what a fresh install actually needs to get right:
+
+```bash
+# The Snakefile's bed_intersection rule looks for a resistance-regions BED
+# file two directories up from wherever it runs (matching where it sits
+# under a real master_dir - see snakefiles/Snakefile). This creates a
+# throwaway one, with only the *rpoB* region needed for this demo, so the
+# quickstart doesn't require your real master_dir to already exist.
+mkdir -p quickstart/resistance_catalog quickstart/seqruns/run/GATK_Bam
+printf 'M.tuberculosis_H37Rv\t759494\t767320\trpoB_upstream;rpoB;rpoC_upstream;rpoC\n' \
+  > quickstart/resistance_catalog/resistance_mtbseqname_50upstream.bed
+cd quickstart/seqruns/run
+
+# Align against the bundled reference (mirrors what the pipeline itself does
+# for real samples - see io_run_bwa_dedup())
+REF=$(Rscript -e 'cat(tbprism:::io_bundled_data_path("M._tuberculosis_H37Rv_2015-11-13.fasta"))')
+bwa index "$REF"   # skip if you've already indexed it
+bwa mem -R '@RG\tID:DEMO001_L1\tSM:DEMO001\tPL:Illumina\tLB:L1' "$REF" \
+    /path/to/TB-PRISM/demo_data/DEMO001_L1_R1.fq.gz /path/to/TB-PRISM/demo_data/DEMO001_L1_R2.fq.gz \
+  | samtools sort -o GATK_Bam/DEMO001_L1.sorted.bam -
+samtools rmdup GATK_Bam/DEMO001_L1.sorted.bam GATK_Bam/DEMO001_L1.gatk.bam
+# samtools index names its output <input>.bam.bai; MTBseq's own convention
+# (and what the Snakefile's rules expect) is <sample>.gatk.bai - rename,
+# don't skip this, or the next step fails with a MissingInputException.
+samtools index GATK_Bam/DEMO001_L1.gatk.bam
+mv GATK_Bam/DEMO001_L1.gatk.bam.bai GATK_Bam/DEMO001_L1.gatk.bai
+rm GATK_Bam/DEMO001_L1.sorted.bam
+```
+
+```r
+library(tbprism)
+Sys.setenv(TB_PRISM_DIR = "/path/to/TB-PRISM")
+
+ref_genome = tbprism:::io_bundled_data_path("M._tuberculosis_H37Rv_2015-11-13.fasta")
+tbprism:::io_run_snakemake(
+  env = "snakemake",
+  snakefile = "/path/to/TB-PRISM/snakefiles/Snakefile",
+  nc = 2,
+  ref_genome = normalizePath(ref_genome)
+)
+```
+
+Run from the directory containing `GATK_Bam/`. Once it finishes,
+`res_region_variants/DEMO001_L1.vcf` should have exactly one variant, at
+position 761154, `TCG>CTT`, annotated `rpoB p.Ser450Leu` — and matching it
+against the bundled WHO catalogue (`load_resistance_catalogs()` +
+`find_sample_mutations()`, the same functions `step_resistance()` itself
+uses) should resolve it to `WHO_16528`, graded "1) Assoc w R" for
+rifampicin. If all of that lines up, your resistance-calling toolchain is
+correctly installed.
+
+## Known limitations
+
+Worth checking here before filing an issue:
+
+- **Linux only.** Relies on `/dev/shm`, `system()`/POSIX shell semantics,
+  `file.symlink()`, and `parallel::mclapply()` (which forks — it silently
+  drops to a single core rather than erroring on Windows). Won't run on
+  Windows; hasn't been tested on macOS.
+- **MTBseq version/parameter sensitivity.** MTBseq's own quality-filter
+  parameters (`cf4_cr4_fr75_ph4` etc.) are baked into several
+  filename-matching patterns this pipeline uses to find MTBseq's output
+  (`dependencies/MTBseq_steps.tsv` / `filename_patterns.yml`). A different
+  MTBseq version or filter configuration needs those patterns updated to
+  match, or file-matching silently fails to find your output.
+- **`ask_user`-type policies need a real human.** Any `update_policy`/
+  `*_include_policy` set to an `ask_user*` value makes that step
+  interactive — it will hang forever if the pipeline is invoked from an
+  unattended batch job/scheduler. Set those to a non-interactive value
+  (`skip`/`replace`/`quit`) for automated use.
+- **Docker + resource limits**: Docker's default `/dev/shm` (64MB) is too
+  small to usefully RAM-stage a real Kraken2 database — set `--shm-size`
+  explicitly. `parallel::detectCores()`/`nproc` are not cgroup-aware inside
+  a container, so `parameters.yml`'s `nc: "available"` silently ignores a
+  `--cpus` limit — set `nc` to an explicit number instead. See
+  [Docker](#docker) above.
+- **Updating the bundled WHO catalogue** (a new edition, or a different
+  reference genome build) means preparing the reformatted table/VCF files
+  yourself and pointing `TB_PRISM_REFERENCE_DATA` at them — this repository
+  doesn't include a script to build them from the WHO's own publication
+  format.
+- **No CRAN release / no pre-built binaries.** Installing means building
+  several packages with native code (`vcfR`, `Biostrings`, `data.table`,
+  `fs`, ...) from source, which takes a few minutes and needs a working
+  compiler toolchain (see the [Docker](#docker) image if you'd rather not
+  deal with this directly).
+
 ## License
 
 GPL-3. See [`LICENSE`](LICENSE).
