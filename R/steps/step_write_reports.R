@@ -145,8 +145,7 @@ step_write_reports = function(config,
 
   # 9. General inforamtion
   # Reference genome:
-  reffile = normalizePath(
-    file.path(config$dirs$master_dir, config$filenames$ref_genome))
+  reffile = normalizePath(io_bundled_data_path(config$filenames$ref_genome))
   if (file.exists(reffile)) {
     reference = scan(reffile, what = "", n = 1, sep = "\n")
     reference = sub("^>", "", reference)

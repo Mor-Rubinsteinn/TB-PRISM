@@ -47,7 +47,11 @@ rule calling:
     output:
         '{sample}_raw.vcf'
     params:
-        reference = '../../M._tuberculosis_H37Rv_2015-11-13.fasta'
+        # Passed in via `snakemake --config ref_genome=<path>` (see
+        # io_run_snakemake()) rather than a '../../<filename>' relative path:
+        # the reference genome is bundled with the tbprism package now, not
+        # necessarily two directories up from wherever this runs.
+        reference = config["ref_genome"]
     log:
         'snakemake_logs/calling/{sample}.log'
     shell:
@@ -90,7 +94,11 @@ rule snp_normalization:
     output:
         '{sample}_norm.vcf'
     params:
-        reference = '../../M._tuberculosis_H37Rv_2015-11-13.fasta'
+        # Passed in via `snakemake --config ref_genome=<path>` (see
+        # io_run_snakemake()) rather than a '../../<filename>' relative path:
+        # the reference genome is bundled with the tbprism package now, not
+        # necessarily two directories up from wherever this runs.
+        reference = config["ref_genome"]
     log:
         'snakemake_logs/snp_normalization/{sample}.log'
     shell:

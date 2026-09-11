@@ -1,6 +1,6 @@
 # TB-PRISM
 
-**TB** Pipeline for **R**esistance Inference and **S**pread **M**onitoring
+**TB** **P**ipeline for **R**esistance Inference and **S**pread **M**onitoring
 
 An R pipeline for whole-genome sequencing analysis of *Mycobacterium
 tuberculosis*: quality control, taxonomic read classification, mapping and
@@ -58,21 +58,26 @@ The platform this was developed and tested on is Linux. It relies on
 rather than erroring on Windows), so it will not run on Windows and has not
 been tested on macOS.
 
-**Reference data**, which is *not* included in this repository and must be
-supplied under a `master_dir` you configure (see below):
+**Reference data**: the H37Rv reference genome FASTA and the [WHO catalogue
+of mutations associated with *M. tuberculosis* drug
+resistance](https://www.who.int/publications/i/item/9789240082410)
+(reformatted into the table/VCF files named under `resmut_catalg` in
+`dependencies/filenames.yml` as `whotable`/`whovcf`) ship with the package
+itself (`tbprism/inst/extdata/`, ~11MB total) — nothing to source or place
+yourself for these two. `TB_PRISM_REFERENCE_DATA` overrides the directory
+they're resolved from, if you need a newer WHO catalogue edition or a
+different reference build without waiting for a new package version.
 
-- The H37Rv reference genome FASTA (filename configured in
-  [`dependencies/filenames.yml`](dependencies/filenames.yml) as
-  `ref_genome`).
+The following, by contrast, are *not* included in this repository and must
+be supplied under a `master_dir` you configure (see below):
+
 - A [Kraken2 database](https://benlangmead.github.io/aws-indexes/k2) covering
   at least genus *Mycobacterium* (path configured as `kraken_db_path` in
-  [`dependencies/parameters.yml`](dependencies/parameters.yml)).
-- The [WHO catalogue of mutations associated with *M. tuberculosis* drug
-  resistance](https://www.who.int/publications/i/item/9789240082410),
-  reformatted into the table/VCF files named under `resmut_catalg` in
-  `dependencies/filenames.yml` (`whotable`, `whovcf`). This repository does
-  not include a script to build these from the WHO's own publication format —
-  you'll need to prepare them once for your installation.
+  [`dependencies/parameters.yml`](dependencies/parameters.yml); also prompted
+  for interactively on first use, or overridden via `TB_PRISM_KRAKEN_DB` —
+  see Configuration below). This one isn't bundled: real Kraken2 databases
+  run from several hundred MB to tens of GB, far past "not particularly
+  heavy."
 - A file of resistance-associated genomic regions (`resmut_catalg$regions`)
   and a BED file referenced by `snakefiles/Snakefile`
   (`resistance_catalog/resistance_mtbseqname_50upstream.bed`).
@@ -112,9 +117,11 @@ the sections above needs installing separately:
 docker build -t tbprism .
 ```
 
-Reference data (`master_dir`), each sequencing run's own directory
-(`project_dir`), and a Kraken2 database are real, potentially large,
-growing data — never baked into the image. Mount them at `docker run` time:
+The H37Rv reference genome and WHO catalogue are already in the image
+(bundled with the package, see Reference data above). `master_dir`, each
+sequencing run's own directory (`project_dir`), and a Kraken2 database are
+real, potentially large, growing data that isn't — mount them at `docker
+run` time:
 
 ```bash
 docker run --rm \
