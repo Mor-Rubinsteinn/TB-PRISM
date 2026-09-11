@@ -25,4 +25,12 @@ tracked files: \code{TB_PRISM_MASTER_DIR} overrides \code{dirs.yml}'s \code{mast
 and \code{TB_PRISM_KRAKEN_DB} overrides \code{parameters.yml}'s \code{kraken_db_path}.
 This mirrors how \code{\link[=run_pipeline]{run_pipeline()}}'s \code{pipeline_dir} argument is itself
 overridable via \code{TB_PRISM_DIR}.
+
+If \code{master_dir} is still \code{dirs.yml}'s tracked placeholder (or points at a
+directory that doesn't exist) and \code{TB_PRISM_MASTER_DIR} isn't set, an
+interactive session is prompted once for a real path (see
+\code{\link[=resolve_master_dir]{resolve_master_dir()}}), which is then saved to \verb{~/.Renviron} so future
+sessions pick it up automatically. A non-interactive session (Docker,
+CI, a batch job) has nobody to ask, so it aborts instead with a message
+naming \code{TB_PRISM_MASTER_DIR} as what to set.
 }

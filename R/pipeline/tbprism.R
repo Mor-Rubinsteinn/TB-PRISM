@@ -192,6 +192,14 @@ run_pipeline <- function(input_files_list = "input_files.txt",
 #' This mirrors how [run_pipeline()]'s `pipeline_dir` argument is itself
 #' overridable via `TB_PRISM_DIR`.
 #'
+#' If `master_dir` is still `dirs.yml`'s tracked placeholder (or points at a
+#' directory that doesn't exist) and `TB_PRISM_MASTER_DIR` isn't set, an
+#' interactive session is prompted once for a real path (see
+#' [resolve_master_dir()]), which is then saved to `~/.Renviron` so future
+#' sessions pick it up automatically. A non-interactive session (Docker,
+#' CI, a batch job) has nobody to ask, so it aborts instead with a message
+#' naming `TB_PRISM_MASTER_DIR` as what to set.
+#'
 #' @param pipeline_dir Path to the pipeline root directory. Defaults to the
 #'   installed package location.
 #'
@@ -208,12 +216,78 @@ load_config <- function(pipeline_dir = system.file(package = "tbprism")) {
   master_dir_override = Sys.getenv("TB_PRISM_MASTER_DIR", unset = NA)
   if (!is.na(master_dir_override))
     config$dirs$master_dir = master_dir_override
+  else
+    config$dirs$master_dir = resolve_master_dir(config$dirs$master_dir)
 
   kraken_db_override = Sys.getenv("TB_PRISM_KRAKEN_DB", unset = NA)
   if (!is.na(kraken_db_override))
     config$parameters$kraken_db_path = kraken_db_override
 
   config
+}
+
+# Prompts for and persists a real master_dir the first time load_config()
+# finds the tracked placeholder (or a path that doesn't exist on disk) with
+# no TB_PRISM_MASTER_DIR override already set - so a fresh install asks
+# once, interactively, where its persistent cross-run data store should
+# live, rather than requiring the user to find and edit dirs.yml or export
+# an environment variable themselves before anything works.
+#
+# Non-interactive sessions (Docker, CI, cron) have nobody to ask, so this
+# fails loudly instead with a message naming TB_PRISM_MASTER_DIR
+# specifically - checked here rather than left to ask_user()'s own
+# interactive() guard, whose generic "set the relevant policy parameter in
+# parameters.yml" message doesn't apply to this decision (there's no
+# parameters.yml entry for master_dir to point at) - rather than silently
+# proceeding with a placeholder path that would only surface as a
+# confusing error much later, the first time some step actually tries to
+# read or write under it.
+#
+# The chosen path is saved to ~/.Renviron (as TB_PRISM_MASTER_DIR=<path>)
+# so future sessions pick it up automatically without asking again, and is
+# also set for the current session via Sys.setenv() so it takes effect
+# immediately without needing a restart.
+#' @noRd
+resolve_master_dir = function(master_dir) {
+  needs_setup = identical(master_dir, "/path/to/master_dir") || !dir.exists(master_dir)
+  if (!needs_setup) return(master_dir)
+
+  if (!interactive())
+    log_abort(step_name = "Configuration", msg = paste0(
+      "master_dir is not configured (dependencies/dirs.yml still has its ",
+      "placeholder value, or points at a directory that doesn't exist), ",
+      "and this session is non-interactive so nobody can be asked to set ",
+      "it now. Set the TB_PRISM_MASTER_DIR environment variable to a real ",
+      "path before running non-interactively (Docker, CI, a batch job)."))
+
+  path = ask_user(
+    paste0(
+      "TB-PRISM needs a master_dir: the root of your persistent, ",
+      "cross-run data store (reference genome, resistance catalogs, the ",
+      "comparative-analysis sample pool, and the cumulative archive of ",
+      "every report ever produced). This directory is shared and grows ",
+      "indefinitely across every pipeline run - it is not per-project.\n\n",
+      "You're only asked this once; the answer is saved to ~/.Renviron.\n\n",
+      "Enter a path for master_dir:"),
+    step = "Configuration")
+
+  path = path.expand(path)
+  if (!dir.exists(path)) {
+    create = ask_user(paste(path, "does not exist yet. Create it?"),
+                      options = c("Yes", "No"), step = "Configuration")
+    if (identical(create, "No"))
+      log_abort(step_name = "Configuration", msg = "master_dir setup cancelled.")
+    dir.create(path, recursive = TRUE)
+  }
+
+  renviron = path.expand("~/.Renviron")
+  cat(paste0("\nTB_PRISM_MASTER_DIR=", path, "\n"), file = renviron, append = TRUE)
+  Sys.setenv(TB_PRISM_MASTER_DIR = path)
+  logger::log_info(paste0(
+    "Saved TB_PRISM_MASTER_DIR=", path, " to ", renviron,
+    " - future sessions will use it automatically."))
+
+  path
 }
 
 #' @importFrom utils capture.output read.delim read.table sessionInfo write.table
