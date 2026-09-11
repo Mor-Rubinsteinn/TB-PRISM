@@ -1,0 +1,15 @@
+# Split out from envs/tbprism-tools.yml: bioconda's trimmomatic build is
+# pinned to Python <=3.9 (confirmed via a real solver conflict - mamba
+# refused to install it alongside anything pinning a modern Python), so it
+# can't share an env with tools that want one.
+#
+# Used by io_run_trimmomatic() (always called with no `env=`, expecting
+# TrimmomaticPE directly on PATH) - so, like envs/tbprism-tools.yml, this
+# env must be ACTIVATED (or have its bin/ added to PATH), not run via
+# `conda run -n`.
+name: trimmomatic
+channels:
+  - bioconda
+  - conda-forge
+dependencies:
+  - trimmomatic=0.39

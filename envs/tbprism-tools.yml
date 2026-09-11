@@ -1,0 +1,43 @@
+# Unlike bioconda.yml/multiqc.yml/snakemake.yml (each invoked explicitly via
+# `conda run -n <env>` from dependencies/conda_env.yaml), the R code has no
+# `env=` mapping at all for these tools - io_run_fastqc(), io_run_kraken2()
+# call "fastqc"/"kraken2" directly, and the Snakefile's own shell: blocks
+# call bwa/samtools/bcftools/freebayes/tabix/bgzip/snpeff directly too. All
+# of them are expected to already be on PATH.
+#
+# So this env must be ACTIVATED (`conda activate tbprism-tools`), not run
+# via `conda run -n`, before starting R / running the pipeline - creating
+# it alone is not enough. Trimmomatic (io_run_trimmomatic() - also always
+# called with no `env=`) is deliberately NOT here: its bioconda build pins
+# Python <=3.9, which fights any env that also wants a modern Python for
+# something else - see envs/trimmomatic.yml, which needs the same
+# activate-onto-PATH treatment as this one.
+#
+# Deliberately unpinned: pinning these to the exact versions this machine
+# happens to have installed doesn't actually solve (confirmed via mamba
+# dry-run - e.g. samtools=1.13 needs an old ncurses that conflicts with a
+# modern Python), because those copies were never installed together as
+# one conda set in the first place (mostly apt, installed separately over
+# time). None of these versions are load-bearing the way MTBseq's
+# samtools 1.6 is (see envs/bioconda.yml) - nothing in the R code or the
+# Snakefile depends on a specific point version of any of these, so
+# letting the solver pick a modern, mutually-compatible set is both
+# correct and far more maintainable.
+#
+# snpeff still needs its Mycobacterium_tuberculosis_h37rv genome database
+# installed separately (`snpeff download Mycobacterium_tuberculosis_h37rv`)
+# and kraken2 needs a database built/downloaded separately (see README) -
+# neither ships with the conda package.
+name: tbprism-tools
+channels:
+  - bioconda
+  - conda-forge
+dependencies:
+  - kraken2
+  - fastqc
+  - bwa
+  - samtools
+  - bcftools
+  - freebayes
+  - htslib
+  - snpeff

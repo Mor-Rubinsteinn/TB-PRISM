@@ -1,0 +1,7 @@
+# Used by io_run_multiqc() (env = "multiqc") to aggregate FastQC reports.
+name: multiqc
+channels:
+  - bioconda
+  - conda-forge
+dependencies:
+  - multiqc=1.18

@@ -1,0 +1,14 @@
+# Used by io_run_snakemake() (env = "snakemake") to run the resistance-region
+# variant-calling workflow in snakefiles/Snakefile. Only Snakemake's own
+# orchestration layer goes here - the bioinformatics tools its shell: blocks
+# actually invoke (bwa, samtools, bcftools, freebayes, tabix/bgzip, snpeff)
+# are NOT installed into this env; Snakemake doesn't wrap those calls in
+# their own `conda run`, so they must already be on PATH when snakemake
+# itself runs (see envs/tbprism-tools.yml - that env must be *activated*,
+# not just created, before starting R/running the pipeline).
+name: snakemake
+channels:
+  - bioconda
+  - conda-forge
+dependencies:
+  - snakemake=8.11.3

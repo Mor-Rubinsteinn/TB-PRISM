@@ -1,0 +1,156 @@
+# TB-PRISM: bundles every external tool dependency (MTBseq, Kraken2,
+# Trimmomatic, FastQC, MultiQC, Snakemake + bwa/samtools/bcftools/freebayes/
+# snpeff, R itself) so nothing needs to be installed separately - only a
+# Kraken2 database, the H37Rv reference, and the WHO resistance catalog
+# (real data, not shippable in an image) need to be supplied at runtime.
+#
+# Two kinds of environment, matching dependencies/conda_env.yaml exactly:
+#  - base: everything the R code expects to find directly on PATH with no
+#    `conda run` wrapper at all (R itself, every R package dependency,
+#    kraken2, trimmomatic, fastqc, bwa/samtools/bcftools/freebayes/htslib,
+#    snpeff) - see io_run_fastqc()/io_run_kraken2()/io_run_trimmomatic()
+#    and the Snakefile's own shell: blocks, none of which pass an `env=`.
+#  - bioconda / multiqc / snakemake: named envs the R code invokes
+#    explicitly via `conda run -n <env>` (io_run_mtbseq(), io_run_multiqc(),
+#    io_run_snakemake()) - kept separate because they have real, deliberate
+#    version pins that would conflict with base (in particular, MTBseq
+#    needs samtools 1.6, which io_run_bwa_dedup()'s own docs record a real
+#    reproduced quirk against - base's newer samtools would silently break
+#    that, see envs/bioconda.yml).
+FROM continuumio/miniconda3:24.9.2-0
+
+# Build deps for R packages with native code (vcfR, Biostrings, data.table,
+# stringr, xml2, ...) - matches what's installed on the machine this was
+# developed/verified against. libuv is deliberately NOT here as
+# libuv1-dev: the conda-provided compiler toolchain used below only
+# searches conda's own include paths (-isystem /opt/conda/include), never
+# /usr/include, so an apt-installed libuv1-dev's headers are invisible to
+# it - confirmed directly (apt's uv.h present, pkg-config finding it fine,
+# and the R package `fs` still failing to compile with "uv.h: No such file
+# or directory"). It's installed via conda instead, below.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    libcurl4-openssl-dev \
+    libxml2-dev \
+    libssl-dev \
+    zlib1g-dev \
+    libbz2-dev \
+    liblzma-dev \
+    libglpk-dev \
+    git \
+    && rm -rf /var/lib/apt/lists/*
+
+# mamba, not conda, for every install below: conda's own ("classic") solver
+# is not just slower but can pathologically hang for hours on specs
+# touching the full bioconda+conda-forge history (reproduced directly while
+# developing this - a dry-run solve of envs/bioconda.yml alone ran 12+
+# hours with no progress before being killed). mamba's solver doesn't have
+# this failure mode.
+RUN conda install -n base -y -c conda-forge mamba && conda clean -afy
+
+# --- base env: R + everything expected directly on PATH ---
+# r-base=4.4 matches the R version (4.4.2) this pipeline has actually been
+# run and verified against this session. The rest are deliberately
+# unpinned (beyond python=3.12, needed for r-base itself): pinning them to
+# the exact versions installed on that machine doesn't solve here (that
+# machine's copies were installed separately over time, mostly via apt,
+# not as one co-installed conda set - confirmed via mamba dry-run: e.g.
+# samtools=1.13 needs an old ncurses that conflicts with a modern Python).
+# None of these versions are load-bearing the way MTBseq's samtools 1.6 is
+# (see the bioconda env note above) - nothing in the R code or the
+# Snakefile depends on a specific kraken2/fastqc/bwa/samtools/bcftools/
+# freebayes/htslib/snpeff point version, so letting mamba pick a modern,
+# mutually-compatible set is both correct and far more maintainable than
+# chasing exact reproduction of one machine's ad-hoc install history.
+#
+# trimmomatic is deliberately NOT here: its bioconda build is pinned to
+# Python <=3.9, which conflicts with base's Python 3.12 (confirmed by
+# mamba's own solver - "trimmomatic =0.39 requires python =* but there are
+# no viable options" once python=3.12 is also pinned) - the same class of
+# conflict as above, except unpinning trimmomatic itself doesn't help,
+# since every version of it shares that old-Python constraint. It gets its
+# own env below instead, with its bin/ added directly to PATH -
+# functionally the same "just resolvable on PATH, no conda run" contract
+# as everything else here, without dragging its old Python pin into base.
+RUN mamba install -n base -y -c conda-forge -c bioconda \
+    r-base=4.4 \
+    python=3.12 \
+    libuv \
+    kraken2 \
+    fastqc \
+    bwa \
+    samtools \
+    bcftools \
+    freebayes \
+    htslib \
+    snpeff \
+    && conda clean -afy
+
+# bioconda's snpeff package installs its launcher as `snpEff` (capital E) -
+# the Snakefile's `annotation` rule calls lowercase `snpeff` (confirmed via
+# `grep` against snakefiles/Snakefile), matching how this pipeline's own
+# reference machine has it installed (a differently-cased wrapper, not from
+# this conda package). A symlink is the right fix here, not editing the
+# Snakefile to chase one distributor's casing choice.
+RUN ln -s /opt/conda/bin/snpEff /opt/conda/bin/snpeff
+
+# --- bioconda / multiqc / snakemake envs, invoked via `conda run -n` ---
+COPY envs/bioconda.yml envs/multiqc.yml envs/snakemake.yml /tmp/envs/
+RUN mamba env create -f /tmp/envs/bioconda.yml \
+    && mamba env create -f /tmp/envs/multiqc.yml \
+    && mamba env create -f /tmp/envs/snakemake.yml \
+    && conda clean -afy
+
+# --- trimmomatic: isolated env (see note above), exposed on PATH ---
+RUN mamba create -n trimmomatic -y -c bioconda -c conda-forge trimmomatic=0.39 \
+    && conda clean -afy
+ENV PATH="/opt/conda/envs/trimmomatic/bin:${PATH}"
+
+# bioconda's trimmomatic package provides a single unified `trimmomatic`
+# launcher (PE/SE mode picked via its first CLI argument), not the
+# `TrimmomaticPE`/`TrimmomaticSE` pair the standalone Trimmomatic
+# distribution ships - which is what io_run_trimmomatic() actually invokes
+# (it calls "TrimmomaticPE" directly with no separate "PE" argument,
+# exactly matching the standalone distribution's own convention). This
+# wrapper reproduces that convention on top of the unified launcher,
+# mirroring what the standalone TrimmomaticPE script itself does
+# (`java -jar trimmomatic.jar PE "$@"`).
+RUN printf '#!/bin/sh\nexec trimmomatic PE "$@"\n' > /opt/conda/envs/trimmomatic/bin/TrimmomaticPE \
+    && chmod +x /opt/conda/envs/trimmomatic/bin/TrimmomaticPE
+
+# SnpEff's genome database isn't part of the conda package.
+RUN snpeff download -v Mycobacterium_tuberculosis_h37rv
+
+# --- tbprism itself ---
+ENV TB_PRISM_DIR=/opt/tbprism
+WORKDIR ${TB_PRISM_DIR}
+COPY . ${TB_PRISM_DIR}
+# BiocManager, not just remotes: Biostrings/ShortRead (tbprism's two
+# Bioconductor Imports, per DESCRIPTION's biocViews) aren't on CRAN, so
+# without BiocManager's repos configured, remotes::install_local()
+# silently only looks at CRAN and fails with "dependencies 'Biostrings',
+# 'fs', 'ShortRead' are not available" (reproduced directly) - README's
+# own install instructions never mention this because every machine this
+# was previously run/verified on already had it configured some other way
+# (e.g. an Rprofile), which a fresh image obviously doesn't.
+RUN Rscript -e 'install.packages(c("remotes", "BiocManager"), repos = "https://cloud.r-project.org"); \
+    options(repos = BiocManager::repositories()); \
+    remotes::install_local("tbprism", dependencies = TRUE, upgrade = "never")'
+
+# TB_PRISM_CONDA_BIN: base's own conda, always resolvable regardless of
+# whether a login shell would have sourced `conda init`'s PATH additions
+# (see io_run_external()'s docs on exactly this failure mode under RStudio
+# Server - the same fix applies here).
+ENV TB_PRISM_CONDA_BIN=/opt/conda/bin/conda
+
+# master_dir (the persistent, cross-run data store: reference genome,
+# resistance catalogs, comparative-analysis pool) and each run's
+# project_dir are real, growing data - never baked into the image. Mount
+# both at `docker run` time; TB_PRISM_MASTER_DIR is left unset here
+# deliberately so an unconfigured container fails loudly (see
+# dependencies/dirs.yml's own master_dir placeholder for the same
+# reasoning) rather than silently pointing nowhere.
+VOLUME ["/data/master_dir", "/data/project"]
+WORKDIR /data/project
+
+CMD ["/bin/bash"]

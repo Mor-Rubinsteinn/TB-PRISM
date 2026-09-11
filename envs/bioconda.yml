@@ -1,0 +1,20 @@
+# MTBseq's own environment. Also where io_run_bwa_dedup() runs bwa/samtools
+# (env = "bioconda" in R/io/io_run_bwa_dedup.R), deliberately matching
+# whatever bwa/samtools versions this MTBseq release itself expects - not
+# the newer bwa/samtools in envs/tbprism-tools.yml, which are for the
+# separate resistance Snakemake workflow. In particular, MTBseq 1.0.4 pulls
+# in samtools 1.6: io_run_bwa_dedup()'s own docs record a real,
+# reproduced-by-hand quirk on that exact samtools build (piping bwa mem
+# directly into samtools sort, never through an intermediate .sam file,
+# to avoid a trailing-blank-line EOF truncation bug) - pinning a newer
+# samtools here would silently invalidate that finding.
+#
+# MTBseq's own conda recipe pulls in the matching bwa/samtools/gatk3/
+# picard/python versions it was actually built and tested against, so
+# those are deliberately left unpinned here rather than guessed.
+name: bioconda
+channels:
+  - bioconda
+  - conda-forge
+dependencies:
+  - mtbseq=1.0.4
