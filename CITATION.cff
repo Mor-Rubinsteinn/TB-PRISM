@@ -13,8 +13,8 @@ authors:
   - family-names: "Rubinstein"
     given-names: "Mor"
     email: "morrub@gmail.com"
-version: 0.1.0
-date-released: "2026-09-10"
+version: 0.2.0
+date-released: "2026-09-11"
 repository-code: "https://github.com/Mor-Rubinsteinn/TB-PRISM"
 url: "https://github.com/Mor-Rubinsteinn/TB-PRISM"
 license: GPL-3.0

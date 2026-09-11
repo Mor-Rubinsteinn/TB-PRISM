@@ -1,6 +1,6 @@
 Package: tbprism
 Title: TB Pipeline for Resistance Inference and Spread Monitoring
-Version: 0.1.0
+Version: 0.2.0
 Authors@R: 
     person("Mor", "Rubinstein", , "morrub@gmail.com", role = c("aut", "cre"))
 Description: Whole-genome sequencing analysis pipeline for Mycobacterium 

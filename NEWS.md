@@ -1,3 +1,25 @@
+# tbprism 0.2.0
+
+* A `Dockerfile` bundles every external tool dependency (MTBseq, Kraken2,
+  Trimmomatic, FastQC, MultiQC, Snakemake + bwa/samtools/bcftools/freebayes/
+  snpeff, R itself, and the `tbprism` package) into one image, so nothing
+  needs installing separately - only real, growing data (`master_dir`,
+  `project_dir`, a Kraken2 database) is supplied at runtime via mounts.
+  `envs/*.yml` has the same tool set as standalone conda environment specs,
+  for anyone installing directly on a host instead.
+* `master_dir` and `kraken_db_path` are now prompted for interactively the
+  first time they're needed (if unconfigured), and the answer is saved to
+  `~/.Renviron` so future sessions pick it up automatically - a fresh
+  install no longer requires finding and editing tracked YAML files before
+  anything works. A non-interactive session (Docker, CI, a batch job) fails
+  immediately with a message naming the relevant environment variable,
+  rather than surfacing a confusing error deep inside some later step.
+* The H37Rv reference genome and the WHO catalogue of resistance mutations
+  now ship with the package itself (`tbprism/inst/extdata/`, ~11MB) instead
+  of being something every user has to separately source and place under
+  `master_dir`. `TB_PRISM_REFERENCE_DATA` overrides this, for a newer WHO
+  catalogue edition or a different reference build.
+
 # tbprism 0.1.0
 
 Initial public release.
