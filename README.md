@@ -94,7 +94,56 @@ remotes::install_local("tbprism", dependencies = TRUE)
 Then set up the conda environments referenced in `dependencies/conda_env.yaml`
 for whichever tools you run via `conda run` (MTBseq, MultiQC, Snakemake are
 notoriously version-sensitive — pin versions that are known to work together
-before relying on this in production).
+before relying on this in production). `envs/*.yml` has ready-made specs for
+these three (`conda env create -f envs/bioconda.yml`, etc.), plus
+`envs/tbprism-tools.yml` and `envs/trimmomatic.yml` for the remaining tools
+(Kraken2, FastQC, bwa, samtools, bcftools, freebayes, snpeff, Trimmomatic),
+which the pipeline expects directly on `PATH` rather than via `conda run` —
+activate those two before running R, rather than just creating them.
+
+## Docker
+
+A `Dockerfile` bundles every external tool dependency (MTBseq, Kraken2,
+Trimmomatic, FastQC, MultiQC, Snakemake + bwa/samtools/bcftools/freebayes/
+snpeff, R itself, and the `tbprism` package) into one image, so nothing in
+the sections above needs installing separately:
+
+```bash
+docker build -t tbprism .
+```
+
+Reference data (`master_dir`), each sequencing run's own directory
+(`project_dir`), and a Kraken2 database are real, potentially large,
+growing data — never baked into the image. Mount them at `docker run` time:
+
+```bash
+docker run --rm \
+  --shm-size=4g \
+  -v /path/to/master_dir:/data/master_dir \
+  -v /path/to/this/sequencing/run:/data/project \
+  -v /path/to/kraken2_db:/data/kraken2_db \
+  -e TB_PRISM_MASTER_DIR=/data/master_dir \
+  -e TB_PRISM_KRAKEN_DB=/data/kraken2_db \
+  tbprism \
+  Rscript -e 'library(tbprism); run_pipeline(input_files_list = "input_files.txt", project_dir = "/data/project")'
+```
+
+A bind-mounted directory isn't copied into the container — the container
+reads and writes the same files on the host (or network share) directly, so
+`master_dir` keeps growing at its real host path exactly as it would
+without Docker; nothing about it is reset or duplicated between runs.
+
+Two things to know if you run under resource limits:
+
+- **`--shm-size`**: Docker's default `/dev/shm` is 64MB, too small for
+  staging a real Kraken2 database in RAM (`io_copy_path_to_ram()` degrades
+  gracefully rather than crashing if it doesn't fit, but you lose the speed
+  benefit) — size it to comfortably fit your database.
+- **`--cpus`**: `parallel::detectCores()` and `nproc` are **not**
+  cgroup-aware in a container — a run under `--cpus=2` still reports every
+  core on the host, so `parameters.yml`'s `nc: "available"` will silently
+  request far more threads than the container is actually allotted. Set
+  `nc` to an explicit number matching your `--cpus` value instead.
 
 ## Configuration
 
@@ -104,11 +153,18 @@ list by `load_config()`:
 - **`dirs.yml`** — `master_dir` is the one absolute path you must set: the
   root of your persistent, cross-run data store (reference genome, resistance
   catalogs, the comparative-analysis sample pool, and the cumulative archive
-  of every resistance/kraken/cluster report ever produced). This directory is
+  of every resistance/kraken/cluster report ever produced). If it's still
+  unset when `load_config()` runs, an interactive session is prompted for it
+  once and the answer is saved to `~/.Renviron`; a non-interactive session
+  (a script, cron, Docker) aborts with a message naming `TB_PRISM_MASTER_DIR`
+  as what to set instead. This directory is
   shared and grows indefinitely across every pipeline run you ever execute —
   it is not per-project.
-- **`parameters.yml`** — tool paths (`kraken_db_path`), thresholds, and
-  update/inclusion policies for how the pipeline should handle samples that
+- **`parameters.yml`** — tool paths (`kraken_db_path`, prompted for and
+  persisted the same way as `master_dir` above if unset or not a real,
+  already-built Kraken2 database — `TB_PRISM_KRAKEN_DB` is the equivalent
+  override), thresholds, and update/inclusion policies for how the pipeline
+  should handle samples that
   disagree with previous results (`skip` / `replace` / `quit` /
   `ask_user`/`ask_user_all`/`ask_user_onebyone`, depending on the setting).
   Note that any policy set to `ask_user` makes that step interactive, which

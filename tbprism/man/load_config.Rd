@@ -28,9 +28,11 @@ overridable via \code{TB_PRISM_DIR}.
 
 If \code{master_dir} is still \code{dirs.yml}'s tracked placeholder (or points at a
 directory that doesn't exist) and \code{TB_PRISM_MASTER_DIR} isn't set, an
-interactive session is prompted once for a real path (see
-\code{\link[=resolve_master_dir]{resolve_master_dir()}}), which is then saved to \verb{~/.Renviron} so future
-sessions pick it up automatically. A non-interactive session (Docker,
-CI, a batch job) has nobody to ask, so it aborts instead with a message
-naming \code{TB_PRISM_MASTER_DIR} as what to set.
+interactive session is prompted once for a real path; the same happens
+for \code{kraken_db_path} if it's still \code{parameters.yml}'s placeholder or
+doesn't point at a real, already-built Kraken2 database and
+\code{TB_PRISM_KRAKEN_DB} isn't set. Either answer is saved to \verb{~/.Renviron} so
+future sessions pick it up automatically. A non-interactive session
+(Docker, CI, a batch job) has nobody to ask, so it aborts instead with a
+message naming the relevant environment variable as what to set.
 }

@@ -194,11 +194,13 @@ run_pipeline <- function(input_files_list = "input_files.txt",
 #'
 #' If `master_dir` is still `dirs.yml`'s tracked placeholder (or points at a
 #' directory that doesn't exist) and `TB_PRISM_MASTER_DIR` isn't set, an
-#' interactive session is prompted once for a real path (see
-#' [resolve_master_dir()]), which is then saved to `~/.Renviron` so future
-#' sessions pick it up automatically. A non-interactive session (Docker,
-#' CI, a batch job) has nobody to ask, so it aborts instead with a message
-#' naming `TB_PRISM_MASTER_DIR` as what to set.
+#' interactive session is prompted once for a real path; the same happens
+#' for `kraken_db_path` if it's still `parameters.yml`'s placeholder or
+#' doesn't point at a real, already-built Kraken2 database and
+#' `TB_PRISM_KRAKEN_DB` isn't set. Either answer is saved to `~/.Renviron` so
+#' future sessions pick it up automatically. A non-interactive session
+#' (Docker, CI, a batch job) has nobody to ask, so it aborts instead with a
+#' message naming the relevant environment variable as what to set.
 #'
 #' @param pipeline_dir Path to the pipeline root directory. Defaults to the
 #'   installed package location.
@@ -222,46 +224,83 @@ load_config <- function(pipeline_dir = system.file(package = "tbprism")) {
   kraken_db_override = Sys.getenv("TB_PRISM_KRAKEN_DB", unset = NA)
   if (!is.na(kraken_db_override))
     config$parameters$kraken_db_path = kraken_db_override
+  else
+    config$parameters$kraken_db_path = resolve_kraken_db_path(config$parameters$kraken_db_path)
 
   config
 }
 
-# Prompts for and persists a real master_dir the first time load_config()
-# finds the tracked placeholder (or a path that doesn't exist on disk) with
-# no TB_PRISM_MASTER_DIR override already set - so a fresh install asks
-# once, interactively, where its persistent cross-run data store should
-# live, rather than requiring the user to find and edit dirs.yml or export
-# an environment variable themselves before anything works.
+# Shared by resolve_master_dir() and resolve_kraken_db_path(): the first
+# time load_config() finds a config path still at its tracked placeholder
+# (or otherwise invalid, per `valid`) with no override env var already set,
+# prompts for a real one interactively and persists it to ~/.Renviron (as
+# `<env_var>=<path>`) so future sessions pick it up automatically without
+# asking again - rather than requiring the user to find and edit a tracked
+# YAML file or export an environment variable themselves before anything
+# works. Also sets the env var for the current session via Sys.setenv(), so
+# it takes effect immediately without needing a restart.
 #
 # Non-interactive sessions (Docker, CI, cron) have nobody to ask, so this
-# fails loudly instead with a message naming TB_PRISM_MASTER_DIR
-# specifically - checked here rather than left to ask_user()'s own
-# interactive() guard, whose generic "set the relevant policy parameter in
-# parameters.yml" message doesn't apply to this decision (there's no
-# parameters.yml entry for master_dir to point at) - rather than silently
-# proceeding with a placeholder path that would only surface as a
+# fails loudly instead with a message naming `env_var` specifically -
+# checked here rather than left to ask_user()'s own interactive() guard,
+# whose generic "set the relevant policy parameter in parameters.yml"
+# message doesn't name the actual variable to set - rather than silently
+# proceeding with a placeholder/invalid path that would only surface as a
 # confusing error much later, the first time some step actually tries to
-# read or write under it.
+# use it.
 #
-# The chosen path is saved to ~/.Renviron (as TB_PRISM_MASTER_DIR=<path>)
-# so future sessions pick it up automatically without asking again, and is
-# also set for the current session via Sys.setenv() so it takes effect
-# immediately without needing a restart.
-#' @noRd
-resolve_master_dir = function(master_dir) {
-  needs_setup = identical(master_dir, "/path/to/master_dir") || !dir.exists(master_dir)
-  if (!needs_setup) return(master_dir)
+# `create_if_missing`: master_dir is just a directory the pipeline writes
+# into, so an interactive session can be offered to create it on the spot.
+# kraken_db_path can't be "created" the same way - it has to already be a
+# real, pre-built Kraken2 database - so that offer is skipped for it, and
+# `valid` (checked again after the prompt) is what catches a path that
+# still isn't a real database.
+resolve_config_path = function(value, placeholder, env_var, prompt_msg,
+                               valid = dir.exists, create_if_missing = FALSE) {
+  needs_setup = identical(value, placeholder) || !valid(value)
+  if (!needs_setup) return(value)
 
   if (!interactive())
     log_abort(step_name = "Configuration", msg = paste0(
-      "master_dir is not configured (dependencies/dirs.yml still has its ",
-      "placeholder value, or points at a directory that doesn't exist), ",
-      "and this session is non-interactive so nobody can be asked to set ",
-      "it now. Set the TB_PRISM_MASTER_DIR environment variable to a real ",
-      "path before running non-interactively (Docker, CI, a batch job)."))
+      env_var, " is not configured (its tracked default is still a ",
+      "placeholder, or doesn't point at something valid), and this ",
+      "session is non-interactive so nobody can be asked to set it now. ",
+      "Set the ", env_var, " environment variable before running ",
+      "non-interactively (Docker, CI, a batch job)."))
 
-  path = ask_user(
-    paste0(
+  path = ask_user(prompt_msg, step = "Configuration")
+  path = path.expand(path)
+
+  if (create_if_missing && !dir.exists(path)) {
+    create = ask_user(paste(path, "does not exist yet. Create it?"),
+                      options = c("Yes", "No"), step = "Configuration")
+    if (identical(create, "No"))
+      log_abort(step_name = "Configuration", msg = paste(env_var, "setup cancelled."))
+    dir.create(path, recursive = TRUE)
+  }
+
+  if (!valid(path))
+    log_abort(step_name = "Configuration",
+             msg = paste(path, "does not look valid for", env_var))
+
+  renviron = path.expand("~/.Renviron")
+  cat(paste0("\n", env_var, "=", path, "\n"), file = renviron, append = TRUE)
+  env_arg = list(path)
+  names(env_arg) = env_var
+  do.call(Sys.setenv, env_arg)
+  logger::log_info(paste0(
+    "Saved ", env_var, "=", path, " to ", renviron,
+    " - future sessions will use it automatically."))
+
+  path
+}
+
+#' @noRd
+resolve_master_dir = function(master_dir) {
+  resolve_config_path(
+    master_dir, placeholder = "/path/to/master_dir",
+    env_var = "TB_PRISM_MASTER_DIR",
+    prompt_msg = paste0(
       "TB-PRISM needs a master_dir: the root of your persistent, ",
       "cross-run data store (reference genome, resistance catalogs, the ",
       "comparative-analysis sample pool, and the cumulative archive of ",
@@ -269,25 +308,26 @@ resolve_master_dir = function(master_dir) {
       "indefinitely across every pipeline run - it is not per-project.\n\n",
       "You're only asked this once; the answer is saved to ~/.Renviron.\n\n",
       "Enter a path for master_dir:"),
-    step = "Configuration")
+    valid = dir.exists, create_if_missing = TRUE)
+}
 
-  path = path.expand(path)
-  if (!dir.exists(path)) {
-    create = ask_user(paste(path, "does not exist yet. Create it?"),
-                      options = c("Yes", "No"), step = "Configuration")
-    if (identical(create, "No"))
-      log_abort(step_name = "Configuration", msg = "master_dir setup cancelled.")
-    dir.create(path, recursive = TRUE)
-  }
-
-  renviron = path.expand("~/.Renviron")
-  cat(paste0("\nTB_PRISM_MASTER_DIR=", path, "\n"), file = renviron, append = TRUE)
-  Sys.setenv(TB_PRISM_MASTER_DIR = path)
-  logger::log_info(paste0(
-    "Saved TB_PRISM_MASTER_DIR=", path, " to ", renviron,
-    " - future sessions will use it automatically."))
-
-  path
+# hash.k2d is the core Kraken2 database file (always present in a real,
+# built database) - checking for it specifically catches an empty/wrong
+# directory that dir.exists() alone would happily accept.
+#' @noRd
+resolve_kraken_db_path = function(kraken_db_path) {
+  resolve_config_path(
+    kraken_db_path, placeholder = "/path/to/kraken2_db",
+    env_var = "TB_PRISM_KRAKEN_DB",
+    prompt_msg = paste0(
+      "TB-PRISM needs a Kraken2 database: a directory already built with ",
+      "`kraken2-build` (or downloaded pre-built, e.g. from ",
+      "https://benlangmead.github.io/aws-indexes/k2), covering at least ",
+      "genus Mycobacterium.\n\n",
+      "You're only asked this once; the answer is saved to ~/.Renviron.\n\n",
+      "Enter the path to your Kraken2 database:"),
+    valid = function(path) file.exists(file.path(path, "hash.k2d")),
+    create_if_missing = FALSE)
 }
 
 #' @importFrom utils capture.output read.delim read.table sessionInfo write.table

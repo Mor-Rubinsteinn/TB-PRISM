@@ -15,7 +15,7 @@ trim_param:
   SLIDINGWINDOW_quality_cutoff: 15
   MINLEN: 50
 
-kraken_db_path: "/data/krakenDB/"
+kraken_db_path: "/path/to/kraken2_db"
 
 kraken_db_load: "memory_map"
 
