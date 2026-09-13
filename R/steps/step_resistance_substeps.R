@@ -92,6 +92,50 @@ get_resistance_variant_files = function(project_dir, config, metadata,
   var_files
 }
 
+# Creates local_catalog.tab/local.vcf/mutations_in_our_samples.tab (empty,
+# header-only) under catalog_dir, if any don't already exist yet - so a
+# fresh master_dir doesn't need these created by hand before the first
+# ever resistance run.
+#
+# local_catalog.tab's header is copied directly from the bundled WHO
+# variant table, and local.vcf's from the bundled WHO mutation VCF, rather
+# than hardcoded separately: their columns must line up exactly (the two
+# get rbind()'d together in update_local_mutation_catalogs()), and the
+# per-drug *_Conf_Grade column order in the real, historical catalog files
+# doesn't match dependencies/drugs.yml's own declaration order (confirmed
+# directly - RIF/INH/EMB/PZA/LFX/MXF/... vs. drugs.yml's
+# INH/RIF/PZA/EMB/MXF/LZD/...), so deriving it from drugs.yml instead would
+# silently create a column-order mismatch against the real WHO table.
+#' @noRd
+ensure_local_catalog_files = function(catalog_dir, config) {
+  local_vcatalog_file = file.path(catalog_dir, config$filenames$resmut_catalg$localtable)
+  if (!file.exists(local_vcatalog_file)) {
+    header = readLines(io_bundled_data_path(config$filenames$resmut_catalg$whotable), n = 1)
+    writeLines(header, local_vcatalog_file)
+    logger::log_info("Created empty local variant catalog: ", local_vcatalog_file)
+  }
+
+  local_mutfile = file.path(catalog_dir, config$filenames$resmut_catalg$localvcf)
+  if (!file.exists(local_mutfile)) {
+    con = gzfile(io_bundled_data_path(config$filenames$resmut_catalg$whovcf), "rt")
+    header_lines = character()
+    repeat {
+      line = readLines(con, n = 1)
+      if (length(line) == 0 || !startsWith(line, "#")) break
+      header_lines = c(header_lines, line)
+    }
+    close(con)
+    writeLines(header_lines, local_mutfile)
+    logger::log_info("Created empty local mutation catalog: ", local_mutfile)
+  }
+
+  sample_mut_file = file.path(catalog_dir, config$filenames$resmut_catalg$mutations2samples)
+  if (!file.exists(sample_mut_file)) {
+    writeLines("samplename\tmutation_id", sample_mut_file)
+    logger::log_info("Created empty sample-mutation table: ", sample_mut_file)
+  }
+}
+
 # 5. Reads the resistance catalog files: the WHO variant/mutation catalogs
 # and the reference genome (static reference data, bundled with the
 # package - see io_bundled_data_path()), the paths to the local
@@ -102,10 +146,22 @@ load_resistance_catalogs = function(config) {
   catalog_dir = normalizePath(
     file.path(config$dirs$master_dir, config$dirs$all$resmut_dir))
 
-  # A file with genomic regions associated with resistance
+  # A file with genomic regions associated with resistance - genuinely
+  # required, user-supplied data (which genes/coordinates matter) with no
+  # sensible default, unlike the three files ensure_local_catalog_files()
+  # bootstraps below - so this one is read (and allowed to fail loudly if
+  # missing) before catalog_dir is otherwise treated as existing.
   res_region = io_read_table(normalizePath(file.path(
     catalog_dir,
     config$filenames$resmut_catalg$regions)))
+
+  # The three "local" catalog files below all start empty and grow as
+  # samples are processed - unlike res_region above, there's no reason a
+  # user should have to create these by hand before their first run
+  # (previously, all three had to already exist or reading them - here, or
+  # inside update_local_mutation_catalogs() - crashed with a confusing,
+  # low-level "cannot open the connection" error).
+  ensure_local_catalog_files(catalog_dir, config)
 
   # Tables with variants and their association with resistance (static WHO
   # reference catalog - never written to by this function, so no lock
@@ -175,7 +231,17 @@ update_local_mutation_catalogs = function(local_vcatalog_file,
   vcatalog = rbind(who_vcatalog, local_vcatalog)
   vcatalog = vcatalog[!duplicated(vcatalog$variant), ]
 
-  local_vcf = io_read_vcf(local_mutfile)
+  # vcfR::read.vcfR() directly, not io_read_vcf(): a freshly-bootstrapped
+  # (or otherwise still-empty) local.vcf has a valid header but zero
+  # records, and io_read_vcf() deliberately returns bare NULL for that
+  # case (see its own docs) - which loses local_vcf@meta, needed again
+  # below, and breaks getFIX() on the next line outright (confirmed
+  # directly: "no slot of name 'group'..." - S4 dispatch failing on a
+  # non-vcfR NULL). getFIX() on the real vcfR object handles zero records
+  # fine on its own, producing the same 0-row/8-column CHROM/POS/ID/REF/
+  # ALT/QUAL/FILTER/INFO shape get_mutation_signature() below needs by
+  # name - no separate empty-data.frame fallback needed.
+  local_vcf = vcfR::read.vcfR(local_mutfile, verbose = FALSE)
   local_mutations = data.frame(vcfR::getFIX(local_vcf, getINFO = TRUE))
 
   # mutation signature for the mutations in the WHO catalog
