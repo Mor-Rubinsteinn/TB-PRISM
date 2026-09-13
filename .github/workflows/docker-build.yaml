@@ -1,0 +1,88 @@
+# Builds Dockerfile and runs a real smoke test inside the resulting image
+# (scripts/docker_smoke_test.sh) - not just checking that `docker build`
+# exits 0, which isn't the same as the image actually working: it
+# "succeeded" three separate times while developing this Dockerfile while
+# still being broken underneath (a missing binary, a misconfigured R repo,
+# a wrong launcher name) - each only surfaced by actually running the
+# image. The smoke test runs the same Quickstart demo documented in
+# README.md end-to-end and asserts its exact, deterministic expected
+# result.
+#
+# Only runs when something that could plausibly affect the image changes -
+# a full build with no cache takes 20+ minutes, so running it on every
+# unrelated commit would be wasteful - plus a weekly schedule to catch
+# upstream drift (bioconda/conda-forge channel changes) even when nothing
+# in the repo changed, and workflow_dispatch for on-demand runs.
+on:
+  push:
+    branches: [main]
+    paths: &docker-relevant-paths
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'envs/**'
+      - 'R/**'
+      - 'tbprism/**'
+      - 'snakefiles/**'
+      - 'demo_data/**'
+      - 'scripts/docker_smoke_test.sh'
+      - '.github/workflows/docker-build.yaml'
+  pull_request:
+    branches: [main]
+    paths: *docker-relevant-paths
+  schedule:
+    - cron: '0 5 * * 1'  # weekly, Monday 05:00 UTC
+  workflow_dispatch:
+
+name: docker-build
+
+permissions:
+  contents: read
+
+jobs:
+  docker-build:
+    runs-on: ubuntu-latest
+    # A from-scratch build (conda solves, R package compilation, the
+    # SnpEff genome download) took ~20-25 minutes while developing this -
+    # generous headroom over that, not a tight bound.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      # The built image is ~7.5GB, and GitHub-hosted runners only have
+      # ~14GB free by default (most of the nominal disk is preinstalled
+      # software this job never uses - .NET, Android SDK, GHC, ...) -
+      # intermediate build layers push actual usage well past the final
+      # image size, so without this a build here risks "no space left on
+      # device" partway through. This is a well-established pattern for
+      # exactly this situation, not specific to this repo.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo docker image prune -af
+          df -h /
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          tags: tbprism:ci
+          load: true
+          push: false
+          # Layer caching via the GitHub Actions cache backend - persists
+          # across workflow runs (unlike a fresh runner's local Docker
+          # cache, which starts empty every time). The Dockerfile
+          # deliberately installs R's dependencies from just
+          # tbprism/DESCRIPTION before copying the rest of the repo, so
+          # that slow, compilation-heavy layer only invalidates when the
+          # dependency list itself changes, not on every commit.
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test
+        # Single-quoted: $TB_PRISM_DIR must expand inside the container's
+        # own shell (where the image's ENV TB_PRISM_DIR is set), not the
+        # runner's - a double-quoted "${TB_PRISM_DIR}" here would expand
+        # against the runner's (unset, empty) environment instead.
+        run: docker run --rm tbprism:ci bash -c '$TB_PRISM_DIR/scripts/docker_smoke_test.sh'

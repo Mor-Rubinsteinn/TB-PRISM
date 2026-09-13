@@ -121,21 +121,36 @@ RUN printf '#!/bin/sh\nexec trimmomatic PE "$@"\n' > /opt/conda/envs/trimmomatic
 # SnpEff's genome database isn't part of the conda package.
 RUN snpeff download -v Mycobacterium_tuberculosis_h37rv
 
+# --- tbprism's R dependencies ---
+# Only DESCRIPTION is copied here (not the full repo) so this slow,
+# compilation-heavy layer (Biostrings, ShortRead, vcfR, data.table, fs, ...)
+# only re-runs when the dependency list itself changes - not on every
+# commit, which is what copying the whole repo first would cause (COPY .
+# below would invalidate every layer after it, this one included, on a
+# docs-only change).
+#
+# BiocManager, not just remotes: Biostrings/ShortRead (tbprism's two
+# Bioconductor Imports, per DESCRIPTION's biocViews) aren't on CRAN, so
+# without BiocManager's repos configured, remotes::install_deps()/
+# install_local() silently only look at CRAN and fail with "dependencies
+# 'Biostrings', 'fs', 'ShortRead' are not available" (reproduced directly)
+# - README's own install instructions never mention this because every
+# machine this was previously run/verified on already had it configured
+# some other way (e.g. an Rprofile), which a fresh image obviously doesn't.
+COPY tbprism/DESCRIPTION /tmp/tbprism-deps/DESCRIPTION
+RUN Rscript -e 'install.packages(c("remotes", "BiocManager"), repos = "https://cloud.r-project.org"); \
+    options(repos = BiocManager::repositories()); \
+    remotes::install_deps("/tmp/tbprism-deps", dependencies = TRUE)'
+
 # --- tbprism itself ---
+# dependencies = FALSE: already satisfied by the layer above, and skipping
+# the check here means a change to any file other than DESCRIPTION doesn't
+# pay the dependency-resolution cost again.
 ENV TB_PRISM_DIR=/opt/tbprism
 WORKDIR ${TB_PRISM_DIR}
 COPY . ${TB_PRISM_DIR}
-# BiocManager, not just remotes: Biostrings/ShortRead (tbprism's two
-# Bioconductor Imports, per DESCRIPTION's biocViews) aren't on CRAN, so
-# without BiocManager's repos configured, remotes::install_local()
-# silently only looks at CRAN and fails with "dependencies 'Biostrings',
-# 'fs', 'ShortRead' are not available" (reproduced directly) - README's
-# own install instructions never mention this because every machine this
-# was previously run/verified on already had it configured some other way
-# (e.g. an Rprofile), which a fresh image obviously doesn't.
-RUN Rscript -e 'install.packages(c("remotes", "BiocManager"), repos = "https://cloud.r-project.org"); \
-    options(repos = BiocManager::repositories()); \
-    remotes::install_local("tbprism", dependencies = TRUE, upgrade = "never")'
+RUN Rscript -e 'options(repos = BiocManager::repositories()); \
+    remotes::install_local("tbprism", dependencies = FALSE, upgrade = "never")'
 
 # TB_PRISM_CONDA_BIN: base's own conda, always resolvable regardless of
 # whether a login shell would have sourced `conda init`'s PATH additions
