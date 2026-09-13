@@ -2,6 +2,30 @@
 # dir.create() fails if the directory already exists, and that check-and-
 # create is atomic on POSIX filesystems, which makes it usable as a lock
 # without any extra package dependency.
+#
+# A lock can be permanently stranded by anything that kills the holding
+# process abruptly rather than through a normal R error unwind (an OOM
+# kill, `docker stop`, a container just exiting) - only a normal error
+# unwind runs io_with_lock()'s on.exit()-based release. Confirmed directly
+# (2026-09-13): a run failed with "No space left on device" copying a
+# Kraken2 database into a too-small /dev/shm while holding the lock on
+# Taxa_summary_all.tsv, and the container exiting abruptly left that lock
+# directory stranded on the host (it lives inside the bind-mounted
+# master_dir, so it outlives the --rm'd container) - blocking every
+# subsequent run, in a new container or otherwise, until removed by hand.
+#
+# io_acquire_lock() now records who created a lock and when, so a timeout
+# error can tell a human how old the lock actually is (a lock that's hours
+# old is obviously abandoned; a few seconds old might not be) instead of
+# just pointing at the directory with zero context. Auto-recovery
+# (treating an old-enough lock as abandoned rather than waiting/erroring)
+# is available via `max_age`, but stays opt-in per call site rather than a
+# blanket default: whether some number of seconds is "obviously too long"
+# genuinely depends on the operation (a full-genome MST comparison can
+# legitimately run far longer than a catalog update), and getting this
+# wrong risks two processes both believing they hold the lock at once -
+# which, unlike a stuck lock, can actually corrupt a shared catalog file.
+# Nothing calling io_with_lock() today opts into it.
 
 #' Acquire a cross-process lock by atomically creating a lock directory
 #'
@@ -9,9 +33,16 @@
 #' already exists, and that check-and-create is atomic on POSIX filesystems,
 #' so no extra locking package/dependency is needed. Polls every
 #' `poll_interval` seconds until the lock directory can be created, or
-#' errors out once `timeout` seconds have elapsed - the error message tells
-#' the user how to remove a stale lock directory manually if no other
-#' TB-PRISM run is actually active.
+#' errors out once `timeout` seconds have elapsed - the error message
+#' includes how old the existing lock actually is (and who created it, if
+#' that could be determined) to help a human decide with confidence
+#' whether it's safe to remove by hand.
+#'
+#' If `max_age` is finite, a lock already older than `max_age` seconds is
+#' treated as abandoned as soon as it's noticed (rather than waiting out
+#' the full `timeout`, or erroring): it's removed, with a warning naming
+#' its age and who created it, and acquisition proceeds normally. Off
+#' (`Inf`) by default - see the note above on why this is opt-in.
 #'
 #' @param lockfile Path used as the base name for the lock; the actual lock
 #'   directory created is `paste0(lockfile, ".lock")`.
@@ -19,17 +50,34 @@
 #'   and erroring (default `300`).
 #' @param poll_interval Time, in seconds, to sleep between retries (default
 #'   `0.5`).
+#' @param max_age Maximum age, in seconds, before an existing lock is
+#'   treated as abandoned rather than waited on (default `Inf`, i.e. never).
 #' @return The path of the created lock directory.
 #' @noRd
-io_acquire_lock = function(lockfile, timeout = 300, poll_interval = 0.5) {
+io_acquire_lock = function(lockfile, timeout = 300, poll_interval = 0.5, max_age = Inf) {
   lockdir = paste0(lockfile, ".lock")
   start = Sys.time()
   repeat {
-    if (dir.create(lockdir, showWarnings = FALSE)) return(lockdir)
+    if (dir.create(lockdir, showWarnings = FALSE)) {
+      io_write_lock_info(lockdir)
+      return(lockdir)
+    }
+
+    info = io_read_lock_info(lockdir)
+    age = io_lock_age(info)
+
+    if (is.finite(max_age) && !is.null(age) && age > max_age) {
+      logger::log_warn(paste0(
+        "Removing lock on ", lockfile, " (", io_describe_lock(info, age),
+        ") - older than max_age (", max_age, "s), treating it as abandoned."))
+      unlink(lockdir, recursive = TRUE)
+      next
+    }
+
     if (as.numeric(difftime(Sys.time(), start, units = "secs")) > timeout)
       stop("Could not acquire lock on ", lockfile, " within ", timeout,
-           " seconds. If no other TB-PRISM run is active, remove ",
-           lockdir, " manually and retry.")
+           " seconds (", io_describe_lock(info, age), "). If no other ",
+           "TB-PRISM run is active, remove ", lockdir, " manually and retry.")
     Sys.sleep(poll_interval)
   }
 }
@@ -43,6 +91,73 @@ io_acquire_lock = function(lockfile, timeout = 300, poll_interval = 0.5) {
 #' @noRd
 io_release_lock = function(lockdir) {
   unlink(lockdir, recursive = TRUE)
+}
+
+# Records who created a lock and when, purely for the timeout error
+# message's benefit - never read back to make an acquisition decision on
+# its own (only io_acquire_lock()'s max_age check does, and that's
+# opt-in). Plain "key: value" lines, not a structured format, so a lock
+# left behind can still be inspected/understood by a human with nothing
+# more than `cat` while deciding whether to remove it by hand.
+io_write_lock_info = function(lockdir) {
+  info = c(
+    paste("pid:", Sys.getpid()),
+    paste("hostname:", Sys.info()[["nodename"]]),
+    paste("acquired_at:", format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"))
+  )
+  writeLines(info, file.path(lockdir, "info"))
+}
+
+# Best-effort read of io_write_lock_info()'s file - NA (every field
+# individually) if it's missing (a lock from before this existed) or
+# unparseable, rather than erroring while trying to produce a better error
+# message for something else entirely.
+io_read_lock_info = function(lockdir) {
+  path = file.path(lockdir, "info")
+  fields = list(pid = NA_character_, hostname = NA_character_, acquired_at = NA)
+  if (!file.exists(path)) return(fields)
+  lines = tryCatch(readLines(path, warn = FALSE), error = function(e) character())
+  for (line in lines) {
+    kv = strsplit(line, ": ", fixed = TRUE)[[1]]
+    if (length(kv) != 2) next
+    if (kv[1] == "acquired_at")
+      fields$acquired_at = tryCatch(as.POSIXct(kv[2], format = "%Y-%m-%dT%H:%M:%S%z"),
+                                    error = function(e) NA)
+    else if (kv[1] %in% names(fields))
+      fields[[kv[1]]] = kv[2]
+  }
+  fields
+}
+
+# Age in seconds since a lock was acquired, or NULL if that isn't known
+# (info missing/unparseable) - distinct from NA so callers can tell
+# "unknown" apart from a genuine (if unlikely) zero-or-negative age.
+io_lock_age = function(info) {
+  if (is.null(info) || length(info$acquired_at) == 0 || is.na(info$acquired_at))
+    return(NULL)
+  as.numeric(difftime(Sys.time(), info$acquired_at, units = "secs"))
+}
+
+# Human-readable fragment for error/warning messages, e.g.
+# "created 6.2 hours ago by process 1234 on host abc123" - degrades
+# gracefully to whatever subset of that is actually known.
+io_describe_lock = function(info, age) {
+  parts = character()
+  if (!is.null(age))
+    parts = c(parts, paste("created", io_format_duration(age), "ago"))
+  who = character()
+  if (!is.na(info$pid)) who = c(who, paste("process", info$pid))
+  if (!is.na(info$hostname)) who = c(who, paste("host", info$hostname))
+  if (length(who) > 0) parts = c(parts, paste("by", paste(who, collapse = " on ")))
+  if (length(parts) == 0) return("no information available about who created it or when")
+  paste(parts, collapse = " ")
+}
+
+io_format_duration = function(seconds) {
+  if (seconds < 60) return(paste(round(seconds), "seconds"))
+  if (seconds < 3600) return(paste(round(seconds / 60, 1), "minutes"))
+  if (seconds < 86400) return(paste(round(seconds / 3600, 1), "hours"))
+  paste(round(seconds / 86400, 1), "days")
 }
 
 # Runs `fn` while holding an exclusive lock on `lockfile`. The lock is
@@ -62,10 +177,12 @@ io_release_lock = function(lockdir) {
 #' @param fn A zero-argument function to run while the lock is held.
 #' @param timeout Maximum time, in seconds, to wait to acquire the lock
 #'   before erroring (default `300`).
+#' @param max_age Passed through to [io_acquire_lock()]; opt-in, off
+#'   (`Inf`) by default.
 #' @return The return value of `fn()`.
 #' @noRd
-io_with_lock = function(lockfile, fn, timeout = 300) {
-  lockdir = io_acquire_lock(lockfile, timeout = timeout)
+io_with_lock = function(lockfile, fn, timeout = 300, max_age = Inf) {
+  lockdir = io_acquire_lock(lockfile, timeout = timeout, max_age = max_age)
   on.exit(io_release_lock(lockdir))
   fn()
 }
