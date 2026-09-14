@@ -118,22 +118,58 @@ docker build -t tbprism .
 ```
 
 The H37Rv reference genome and WHO catalogue are already in the image
-(bundled with the package, see Reference data above). `master_dir`, each
-sequencing run's own directory (`project_dir`), and a Kraken2 database are
-real, potentially large, growing data that isn't — mount them at `docker
-run` time:
+(bundled with the package, see Reference data above). `master_dir`, a
+Kraken2 database, and the directory your raw FASTQ files actually live in
+are real, potentially large, growing data that isn't — mount them at
+`docker run` time.
+
+**Mount every path at the same location inside the container as on the
+host** (`-v /real/host/path:/real/host/path`, not an aliased container-side
+path like `/data/master_dir`). This matters for two separate reasons:
+
+- Anything the container needs to read that lives *outside* whatever you
+  mount is invisible to it — including a raw-FASTQ source directory your
+  `input_files_list` references, or the target of a symlink pointing
+  outside a mounted directory. Mounting it at the same absolute path means
+  paths already written down elsewhere (an existing `input_files_list`, a
+  symlink) resolve correctly without editing anything.
+- `project_dir` (and other paths) get recorded as-given into cumulative,
+  cross-run files (`Sample_directory/sample_directory.tsv`,
+  `Taxa_summary_all/Taxa_summary_all.tsv`'s `dir` column, ...) — process
+  running inside a container has no way to know what a path "really" is on
+  the host, only what it was told. Alias it to `/data/project` and that
+  alias, not anything meaningful, is what ends up permanently recorded.
+
+`project_dir` also isn't mounted separately at all: it must be a
+subdirectory of `master_dir/seqruns/` (exactly two directories below
+`master_dir`), matching every other project's layout — the resistance
+step's Snakemake workflow locates `master_dir`'s resistance catalog via a
+relative path assuming exactly that depth. Since `master_dir` is already
+mounted, `project_dir` is visible for free as long as it's nested inside
+it; mounting it separately (especially at a different alias) breaks that
+assumption.
 
 ```bash
+MASTER_DIR=/path/to/master_dir       # real host path
+RUN_NAME=my_sequencing_run           # becomes $MASTER_DIR/seqruns/$RUN_NAME
+PROJECT_DIR="$MASTER_DIR/seqruns/$RUN_NAME"
+FASTQ_DIR=/path/to/raw/fastq_files   # wherever your input_files_list points
+
 docker run --rm \
-  --shm-size=4g \
-  -v /path/to/master_dir:/data/master_dir \
-  -v /path/to/this/sequencing/run:/data/project \
-  -v /path/to/kraken2_db:/data/kraken2_db \
-  -e TB_PRISM_MASTER_DIR=/data/master_dir \
-  -e TB_PRISM_KRAKEN_DB=/data/kraken2_db \
+  --shm-size=100g \
+  -v "$MASTER_DIR":"$MASTER_DIR" \
+  -v "$FASTQ_DIR":"$FASTQ_DIR":ro \
+  -v /path/to/kraken2_db:/path/to/kraken2_db \
+  -e TB_PRISM_MASTER_DIR="$MASTER_DIR" \
+  -e TB_PRISM_KRAKEN_DB=/path/to/kraken2_db \
   tbprism \
-  Rscript -e 'library(tbprism); run_pipeline(input_files_list = "input_files.txt", project_dir = "/data/project")'
+  Rscript -e "library(tbprism); run_pipeline(input_files_list = '$PROJECT_DIR/input_files.txt', project_dir = '$PROJECT_DIR')"
 ```
+
+(All `-v`/`-e` flags go *before* the image name (`tbprism`) — anything
+after it is passed to the container's own command, not to `docker run`
+itself. `:ro` mounts the FASTQ source read-only, since the container never
+needs to modify your raw sequencing data.)
 
 A bind-mounted directory isn't copied into the container — the container
 reads and writes the same files on the host (or network share) directly, so
@@ -142,10 +178,11 @@ without Docker; nothing about it is reset or duplicated between runs.
 
 Two things to know if you run under resource limits:
 
-- **`--shm-size`**: Docker's default `/dev/shm` is 64MB, too small for
+- **`--shm-size`**: Docker's default `/dev/shm` is 64MB, far too small for
   staging a real Kraken2 database in RAM (`io_copy_path_to_ram()` degrades
   gracefully rather than crashing if it doesn't fit, but you lose the speed
-  benefit) — size it to comfortably fit your database.
+  benefit) — size it well above your actual database's size (`du -sh` it
+  first if unsure), not just comfortably above 0.
 - **`--cpus`**: `parallel::detectCores()` and `nproc` are **not**
   cgroup-aware in a container — a run under `--cpus=2` still reports every
   core on the host, so `parameters.yml`'s `nc: "available"` will silently
