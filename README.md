@@ -114,7 +114,7 @@ snpeff, R itself, and the `tbprism` package) into one image, so nothing in
 the sections above needs installing separately:
 
 ```bash
-docker build -t tbprism .
+docker build -t tbprism:dev .
 ```
 
 The H37Rv reference genome and WHO catalogue are already in the image
@@ -153,16 +153,20 @@ assumption.
 MASTER_DIR=/path/to/master_dir       # real host path
 RUN_NAME=my_sequencing_run           # becomes $MASTER_DIR/seqruns/$RUN_NAME
 PROJECT_DIR="$MASTER_DIR/seqruns/$RUN_NAME"
-FASTQ_DIR=/path/to/raw/fastq_files   # wherever your input_files_list points
+FASTQ_DIR=/path/to/raw/fastq_files   # the directory your raw FASTQ files
+                                      # actually live in - NOT input_files_list
+                                      # itself, which already lives under
+                                      # $PROJECT_DIR and needs no separate mount
+KRAKEN_DB=/path/to/kraken2_db
 
 docker run --rm \
   --shm-size=100g \
   -v "$MASTER_DIR":"$MASTER_DIR" \
   -v "$FASTQ_DIR":"$FASTQ_DIR":ro \
-  -v /path/to/kraken2_db:/path/to/kraken2_db \
+  -v "$KRAKEN_DB":"$KRAKEN_DB" \
   -e TB_PRISM_MASTER_DIR="$MASTER_DIR" \
-  -e TB_PRISM_KRAKEN_DB=/path/to/kraken2_db \
-  tbprism \
+  -e TB_PRISM_KRAKEN_DB="$KRAKEN_DB" \
+  tbprism:dev \
   Rscript -e "library(tbprism); run_pipeline(input_files_list = '$PROJECT_DIR/input_files.txt', project_dir = '$PROJECT_DIR')"
 ```
 

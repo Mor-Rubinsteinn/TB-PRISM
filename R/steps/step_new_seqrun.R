@@ -19,9 +19,30 @@ step_new_seqrun <- function(input_files,
   step_name = "Step: New sequencing run"
 
   # 1. Validate inputs
-  input_files <- io_list_input_files(input_files, 
-                                     config$filename_patterns$fastq_patterns, 
+  input_files <- io_list_input_files(input_files,
+                                     config$filename_patterns$fastq_patterns,
                                      step_name = "New sequencing run")
+
+  # io_list_input_files() silently returns character(0) if every candidate
+  # file failed to match a valid FASTQ naming pattern or doesn't actually
+  # exist (run_pipeline() itself already warns "No file <path>" per
+  # missing entry in input_files_list before ever calling this) - without
+  # this check, an empty input_files reaches check_pair() (via
+  # get_sample_info() -> parse_fastq_filenames() below) and crashes with a
+  # confusing "subscript out of bounds" (table(character(0), character(0))
+  # has no columns to index into), instead of a message actually pointing
+  # at the real problem. Confirmed directly: this is exactly what happens
+  # when every file in input_files_list lives outside what's mounted into
+  # a Docker container (a real, easy mistake to make - see the README's
+  # Docker section).
+  if (length(input_files) == 0)
+    log_abort(step_name = step_name, msg = paste(
+      "No valid input FASTQ files found - every path in input_files_list",
+      "either doesn't exist or doesn't match a recognized FASTQ filename",
+      "pattern. If you're running in a container, check that the",
+      "directory the files actually live in is mounted (see the README's",
+      "Docker section) - a file existing on the host isn't enough if its",
+      "directory was never mounted in."))
 
   # 2. Build metadata
   metadata <-  get_sample_info(input_files, config$filename_patterns$fastq_patterns)
