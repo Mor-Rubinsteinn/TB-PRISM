@@ -52,3 +52,22 @@ io_read_table = function(filename, strip.apostrophe = T,
   
   return(df)
 }
+
+#' Read a delimited table, or `NULL` if it doesn't exist yet
+#'
+#' A thin wrapper around [io_read_table()] for global, cross-run summary
+#' files (e.g. `Taxa_summary_all.tsv`) that don't exist on a fresh install
+#' until the first run creates them - [io_read_table()] itself crashes with
+#' a low-level "cannot open the connection" error in that case. Downstream
+#' merge helpers for these files (e.g. `update_all_kraken()`) already treat
+#' `NULL` as "no previous results".
+#'
+#' @param filename Path to the delimited file to read.
+#' @param ... Additional arguments passed through to [io_read_table()].
+#' @return A data.frame with the file's contents, or `NULL` if `filename`
+#'   doesn't exist.
+#' @noRd
+io_read_table_or_null = function(filename, ...) {
+  if (!file.exists(filename)) return(NULL)
+  io_read_table(filename, ...)
+}

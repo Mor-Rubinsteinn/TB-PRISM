@@ -138,8 +138,14 @@ step_read_taxonomy <- function(config,
       config$filenames$kraken_summary$summary_all_file))
 
   io_with_lock(kraken_all_file, function() {
-    #   11.a.  Reading the file with kraken results from all sequencing runs
-    all_kraken = io_read_table(kraken_all_file)
+    #   11.a.  Reading the file with kraken results from all sequencing runs.
+    # On a fresh install this file doesn't exist yet - the lock's parent
+    # directory now gets created (see io_acquire_lock()), but that's just
+    # the directory, not the file itself. io_read_table_or_null() (not
+    # io_read_table()) tolerates that: compare_kraken_results() and
+    # update_all_kraken() already treat a NULL all_kraken as "no previous
+    # results" / "return new_kraken as-is".
+    all_kraken = io_read_table_or_null(kraken_all_file)
 
     #   11.b. Comparing previous results to current ones
     kraken_compare = compare_kraken_results(kraken = kraken_summary,
