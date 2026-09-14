@@ -56,6 +56,23 @@
 #' @noRd
 io_acquire_lock = function(lockfile, timeout = 300, poll_interval = 0.5, max_age = Inf) {
   lockdir = paste0(lockfile, ".lock")
+  # Several call sites lock a file under a master_dir subdirectory that
+  # may not exist yet on a fresh install (Taxa_summary_all/, the
+  # master-level Resistance/ archive, a Comparative_analysis draft
+  # level's Clusters/, ...). Without this, dir.create(lockdir) below
+  # fails on every single poll for a reason that has nothing to do with
+  # another process holding the lock - the parent directory doesn't
+  # exist at all - and this function can't tell that apart from "someone
+  # else has it", so it silently polls for the entire timeout and then
+  # reports a misleading "could not acquire lock" error with no hint that
+  # the real problem is a missing directory. Confirmed directly
+  # (2026-09-13): exactly this happened to Taxa_summary_all.tsv on a
+  # fresh master_dir - stuck for the full 300s, then a lock-timeout error
+  # that had nothing to do with a competing lock. Idempotent and safe
+  # even if another process creates the same directory at the same
+  # moment (showWarnings = FALSE; dir.create() no-ops on an
+  # already-existing directory).
+  dir.create(dirname(lockdir), recursive = TRUE, showWarnings = FALSE)
   start = Sys.time()
   repeat {
     if (dir.create(lockdir, showWarnings = FALSE)) {

@@ -12,6 +12,21 @@ test_that("io_with_lock releases the lock after fn succeeds", {
   expect_false(dir.exists(paste0(lockfile, ".lock")))
 })
 
+test_that("io_acquire_lock succeeds even when the lock's parent directory doesn't exist yet", {
+  # The actual regression: this used to fail every single poll (for a
+  # reason unrelated to another process holding the lock) and eventually
+  # time out with a misleading "could not acquire lock" error.
+  missing_dir = file.path(withr::local_tempdir(), "not_created_yet")
+  lockfile = file.path(missing_dir, "f")
+  expect_false(dir.exists(missing_dir))
+
+  lockdir = io_acquire_lock(lockfile, timeout = 2)
+  on.exit(unlink(lockdir, recursive = TRUE))
+
+  expect_true(dir.exists(missing_dir))
+  expect_true(dir.exists(lockdir))
+})
+
 test_that("io_with_lock releases the lock even if fn errors", {
   lockfile = file.path(withr::local_tempdir(), "f")
   expect_error(io_with_lock(lockfile, function() stop("boom")), "boom")
