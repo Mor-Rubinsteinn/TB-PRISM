@@ -80,10 +80,18 @@ be supplied under a `master_dir` you configure (see below):
   heavy."
 - A file of resistance-associated genomic regions (`resmut_catalg$regions`)
   and a BED file referenced by `snakefiles/Snakefile`
-  (`resistance_catalog/resistance_mtbseqname_50upstream.bed`).
-- Empty starting points for the *local* catalog that the pipeline grows over
-  time as it encounters new mutations (`resmut_catalg$localtable`,
-  `resmut_catalg$localvcf`) — these can start as empty/header-only files.
+  (`resistance_catalog/resistance_mtbseqname_50upstream.bed`). The *local*
+  mutation catalog files alongside it (`resmut_catalg$localtable`,
+  `resmut_catalg$localvcf`) don't need supplying — the pipeline creates
+  them, empty, on first use, then grows them over time.
+- A `SNP_positions_<level>.tab` file (one genomic position per line, no
+  header) in each non-`full_genome` comparative-analysis draft directory
+  under `master_dir/Comparative_analysis/` (`draft_lineage`,
+  `draft_300SNPs`, `draft_3500SNPs`, `draft_30kSNPs`, `draft_150kSNPs` —
+  see `dependencies/dirs.yml`'s `comperative_analysis.draftdirs`), listing
+  which positions that draft level restricts to. This is externally-curated
+  reference data with no sensible default; the comparative analysis step
+  aborts with a clear error naming the missing directory if it isn't there.
 
 ## Installation
 

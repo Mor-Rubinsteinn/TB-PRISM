@@ -64,17 +64,42 @@ add_2_drafts = function(draftdirs,
     mode = import_mode, 
     step_name = "Comparative analysis")
   
-  # Getting the genomic positions of each draft level. For each draft level, 
+  # Getting the genomic positions of each draft level. For each draft level,
   # we need to write Position_Table and Called files with only relevant
   # positions, in the directories of this draft
   draftdirs = setdiff(draftdirs, full_dir)
   snppos = lapply(draftdirs, function(draft) {
     snpposfile = io_list_input_files(input_files = draft,
-                                     patterns = snp_pos_pattern, 
+                                     patterns = snp_pos_pattern,
                                      step_name = "Comparative analysis")
+    # Unlike full_dir above (populated straight from this run's own
+    # samples), a draft level's set of included genomic positions is
+    # externally-curated reference data with no sensible default - it has
+    # to already be sitting in `draft` before this step can run. Without
+    # this check, a missing/never-yet-seeded draft directory crashed with
+    # a confusing, low-level "invalid 'description' argument" from deep
+    # inside read.delim() (io_read_table() called on a zero-length
+    # filename), instead of a message pointing at the real problem.
+    if (length(snpposfile) == 0)
+      log_abort(step_name = "Comparative analysis", msg = paste0(
+        "No SNP positions file (matching '", snp_pos_pattern, "') found in ",
+        draft, ". This draft level's set of included genomic positions ",
+        "must be placed there before samples can be added to it."))
     io_read_table(filename = snpposfile, header = F, col.names = "pos")[[1]]
   })
   names(snppos) = draftdirs
+
+  # Position_Tables/Called subdirectories, unlike full_dir's (auto-created
+  # by io_import_files() above), aren't created automatically anywhere -
+  # every write below goes through io_write_tsv(), which (unlike
+  # io_import_files()) doesn't create its destination directory. Create
+  # them once up front so a draft directory that so far holds only its
+  # required SNP-positions file doesn't crash on the first sample written
+  # to it.
+  for (draft in draftdirs) {
+    io_create_dirs(file.path(draft, subdirs["postab_dir"]))
+    io_create_dirs(file.path(draft, subdirs["called_dir"]))
+  }
   
   postab_colClasses = rep("integer", 21)
   postab_colClasses[3] = "character"

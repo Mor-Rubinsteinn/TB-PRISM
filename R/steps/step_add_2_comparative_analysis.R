@@ -84,13 +84,23 @@ step_add_2_comparative_analysis = function(config, project_dir) {
 
   
   # 4. Check if these samples are already in comparative analysis
-  ca_dir = normalizePath(
-    file.path(
-      config$dirs$master_dir, config$dirs$all$comperative_analysis$topdir))
+  ca_dir = file.path(
+      config$dirs$master_dir, config$dirs$all$comperative_analysis$topdir)
+  # Created here, not left to io_import_files()'s implicit mkdir inside
+  # add_2_drafts() below: check_if_already_in_ca() runs first and would
+  # otherwise normalizePath() a not-yet-existing path on a master_dir
+  # that's never had comparative analysis data added to it before.
+  io_create_dirs(ca_dir)
+  ca_dir = normalizePath(ca_dir)
+  # mustWork = FALSE: dirs_all's own subdirectories (full_genome/Called,
+  # full_genome/Position_Tables) may still not exist yet at this point -
+  # add_2_drafts() only creates them once it actually has samples to add -
+  # so resolving them here is best-effort, not a guarantee they exist.
   dirs_all = normalizePath(
     file.path(ca_dir,
               config$dirs$all$comperative_analysis$draftdirs$full_genome,
-              config$dirs$mtbseq[c("called", "position_table")]))
+              config$dirs$mtbseq[c("called", "position_table")]),
+    mustWork = FALSE)
 
   prev_dir = check_if_already_in_ca(metadata = metadata,
                                     dirs = dirs_all,
@@ -112,8 +122,13 @@ step_add_2_comparative_analysis = function(config, project_dir) {
 
   # 5. Adding new samples to the 'Position_Tables' and 'Called' sub-directories,
   # and to the file of ambiguous positions in each draft directory.
+  # mustWork = FALSE: a draft level's directory only exists once its
+  # required SNP-positions file has been placed there (see add_2_drafts()),
+  # which add_2_drafts() itself now checks and aborts clearly on if
+  # missing - normalizePath() shouldn't warn ahead of that check.
   draftdirs = normalizePath(file.path(ca_dir,
-                                      config$dirs$all$comperative_analysis$draftdirs))
+                                      config$dirs$all$comperative_analysis$draftdirs),
+                            mustWork = FALSE)
 
   n_cores = get_n_cores(config$parameters$nc)
   add_2_drafts(draftdirs = draftdirs,
