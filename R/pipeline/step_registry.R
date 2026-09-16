@@ -13,7 +13,7 @@
 #' @return Character vector of step names, in run order.
 #' @export
 default_steps = function() {
-  c("new_seqrun", "fastqc", "quality_trim", "read_taxonomy", "mtbseq",
+  c("new_seqrun", "fastqc", "quality_trim", "read_taxonomy", "map", "mtbseq",
     "comparative_analysis", "cluster_detection", "resistance",
     "write_reports", "delete_temp_dirs")
 }
@@ -43,7 +43,7 @@ step_groups = function() {
   list(
     full     = default_steps(),
     qc       = c("new_seqrun", "fastqc", "quality_trim", "read_taxonomy"),
-    mapping  = c("mtbseq"),
+    mapping  = c("map", "mtbseq"),
     analysis = c("comparative_analysis", "cluster_detection", "resistance"),
     reporting = c("write_reports", "delete_temp_dirs")
   )
@@ -56,6 +56,7 @@ step_display_names = function() {
     fastqc                = "FastQC",
     quality_trim          = "Quality trimming",
     read_taxonomy         = "Read taxonomy",
+    map                   = "Map to reference genome",
     mtbseq                = "MTBseq",
     comparative_analysis  = "Comparative analysis",
     cluster_detection     = "Cluster detection",

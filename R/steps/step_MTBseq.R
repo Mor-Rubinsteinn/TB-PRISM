@@ -190,45 +190,10 @@ step_MTBseq <- function(config,
       samples_this_batch = single_sample_step[single_sample_step$TBstep == TBstep, 1:2]
 
       if (TBstep %in% c("TBbwa", "TBrefine")) {
-        # TBbwa+TBrefine are replaced by our own bwa mem + dedup, skipping
-        # GATK3 indel realignment/BQSR/PrintReads (MTBseq's single slowest
-        # step) entirely rather than reimplementing it - validated against
-        # real samples to produce the same lineage calls, ~99.4% identical
-        # SNP calls, and (via the actual resistance Snakemake workflow,
-        # which calls with freebayes rather than MTBseq's own pileup-based
-        # caller) identical indel calls in resistance-relevant regions. Its
-        # output is written directly as "*.gatk.bam" in GATK_Bam/, so
-        # MTBseq picks up cleanly starting at TBpile below. See
-        # io_run_bwa_dedup().
-        batch_key = paste(samples_this_batch$ID, samples_this_batch$LibNumber)
-        batch_meta = metadata[paste(metadata$ID, metadata$LibNumber) %in% batch_key, ]
-        for (j in seq_len(nrow(batch_meta))) {
-          gatk_bam_path = io_run_bwa_dedup(id = batch_meta$ID[j], lib = batch_meta$LibNumber[j],
-                           r1 = batch_meta$R1_trimmed[j], r2 = batch_meta$R2_trimmed[j],
-                           ref = ref, output_dir = gatk_bam_dir,
-                           n_cores = get_n_cores(config$parameters$nc),
-                           step_name = step_name)
-
-          # TBstats (TBstats.pm) reads Bam/<id>_<lib>.bam directly via
-          # `samtools flagstat` for its "Total Reads"/"Mapped Reads" columns
-          # - a file TBbwa would normally have written, which we never do
-          # since io_run_bwa_dedup() replaces TBbwa+TBrefine both. Not a
-          # workaround: per TBbwa.pm, its own Bam/<id>_<lib>.bam is already
-          # the deduplicated, un-refined bam (rmdup output renamed into
-          # place, before TBrefine's separate GATK pass) - exactly what
-          # GATK_Bam/<id>_<lib>.gatk.bam already is here, since GATK
-          # refinement is precisely what this bypass skips. So the two are
-          # byte-for-byte identical; symlinking rather than recomputing is
-          # a faithful match, not a shortcut around a real difference.
-          full_id = paste(batch_meta$ID[j], batch_meta$LibNumber[j], sep = "_")
-          bam_path = file.path(bam_dir, paste0(full_id, ".bam"))
-          if (!file.exists(bam_path))
-            file.symlink(gatk_bam_path, bam_path)
-          if (!file.exists(paste0(bam_path, ".bai")))
-            file.symlink(paste0(gatk_bam_path, ".bai"), paste0(bam_path, ".bai"))
-        }
-        TBstep = "TBpile"
-      }
+        log_abort(step_name = step_name, msg = paste(
+          "Found no bam files for one or more samples. Reads need to be",
+          "mapped to the reference genome (step_map()) before running MTBseq."))
+       }
 
       # continue = TRUE (MTBseq's --continue) is required, not optional:
       # MTBseq's own main script hard-exits ("if ($continue == 0 && $step

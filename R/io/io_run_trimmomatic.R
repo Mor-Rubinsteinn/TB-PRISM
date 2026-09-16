@@ -1,4 +1,4 @@
-# Running Trimmomatic quality trimming
+#  Running Trimmomatic quality trimming
 #' Run TrimmomaticPE quality trimming for each paired-end sample, writing outputs atomically
 #'
 #' Restricts `sample_info` and `input_files` to rows/paths that mutually
@@ -16,11 +16,9 @@
 #' ([step_quality_trim()]) only verifies that the final files *exist*, not
 #' that they're complete - without the temp-then-rename pattern, a process
 #' killed mid-run would leave a truncated file directly at the final path,
-#' which would then be silently treated as done and never regenerated (a
-#' real, confirmed occurrence: MTBseq crashed on sample 13TBS0925 in the
-#' 2026-08-30 run because its trimmed files were exactly this kind of
-#' truncated leftover). On failure, the temp files are deleted and the
-#' pipeline aborts via [log_abort()].
+#' which would then be silently treated as done and never regenerated. 
+#' On failure, the temp files are deleted and the pipeline aborts via 
+#' [log_abort()].
 #'
 #' @param input_files Character vector of raw FASTQ file paths available as
 #'   input.

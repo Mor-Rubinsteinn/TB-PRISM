@@ -1,6 +1,6 @@
 TBstep	dir	file_type	file_pattern	tmp_file_pattern	comperative_analysis
 TBfull					
-TBbwa	Bam		<sampleid>_<lib>.bam$	<sampleid>_<lib>.sam$	
+TBbwa	Bam	bam	<sampleid>_<lib>.bam$	<sampleid>_<lib>.sam$	
 TBrefine	GATK_Bam	bam	<sampleid>_<lib>.gatk.bam$	<sampleid>_<lib>.realigned.bam$	
 TBpile	Mpileup		<sampleid>_<lib>.gatk.mpileup$		
 TBlist	Position_Tables	postab	<sampleid>_<lib>.gatk_position_table.tab	<sampleid>_<lib>.gatk_position_table.tab.tmp	input

@@ -154,8 +154,7 @@ io_run_mtbseq = function(TBstep = "TBfull",
 
     logger::log_warn(paste(res$output, collapse = "\n"))
     log_abort(step_name = "MTBseq",
-              msg = paste0("\n### Could not run ", res$cmd_str,
-                           ". Did you remember to activate the conda environment? ###\n"))
+              msg = paste0("\n### Could not run ", res$cmd_str," ###\n"))
   }
 
   return(res$cmd_str)
