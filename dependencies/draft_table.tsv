@@ -1,7 +1,7 @@
-draft_level	n_sites	dir	reference_name	window	maxdist	runtime_intercept	runtime_nsample	runtime_nsamples_square
-lineage	62	draft_lineage	SNPpositions_lineage_M._tuberculosis_H37Rv_2015-11-13	0	2	0.128514795	0.000222048	4.28839666666667e-05
-300SNPs	300	draft_300SNPs	SNPpositions300_M._tuberculosis_H37Rv_2015-11-13	0	12	0.13680085	0.000248289	4.28839666666667e-05
-3500SNPs	3500	draft_3500SNPs	SNPpositions3500_M._tuberculosis_H37Rv_2015-11-13	0	12	0.24821045	0.000601119	4.28839666666667e-05
-30kSNPs	30000	draft_30kSNPs	SNPpositions30k_M._tuberculosis_H37Rv_2015-11-13	0	12	1.17082121	0.00352299	4.28839666666667e-05
-150kSNPs	150000	draft_150kSNPs	SNPpositions150k_M._tuberculosis_H37Rv_2015-11-13	0	12	3.6222	0.0167602	4.28839666666667e-05
+draft_level	n_sites	dir	reference_name	window	maxdist	runtime_intercept	runtime_nsample	runtime_nsamples_square	snp_positions_file
+lineage	62	draft_lineage	SNPpositions_lineage_M._tuberculosis_H37Rv_2015-11-13	0	2	0.128514795	0.000222048	4.28839666666667e-05	SNP_positions_lineage.tab
+300SNPs	300	draft_300SNPs	SNPpositions300_M._tuberculosis_H37Rv_2015-11-13	0	12	0.13680085	0.000248289	4.28839666666667e-05	SNP_positions300.tab
+3500SNPs	3500	draft_3500SNPs	SNPpositions3500_M._tuberculosis_H37Rv_2015-11-13	0	12	0.24821045	0.000601119	4.28839666666667e-05	SNP_positions3500.tab
+30kSNPs	30000	draft_30kSNPs	SNPpositions30k_M._tuberculosis_H37Rv_2015-11-13	0	12	1.17082121	0.00352299	4.28839666666667e-05	SNP_positions30k.tab
+150kSNPs	150000	draft_150kSNPs	SNPpositions150k_M._tuberculosis_H37Rv_2015-11-13	0	12	3.6222	0.0167602	4.28839666666667e-05	SNP_positions150000.tab
 fullgenome	4411532	full_genome	M._tuberculosis_H37Rv_2015-11-13	NA	12	100	0.486627607	4.28839666666667e-05

@@ -4,11 +4,18 @@
 \alias{step_add_2_comparative_analysis}
 \title{Add samples to the comparative analysis pool}
 \usage{
-step_add_2_comparative_analysis(config, project_dir)
+step_add_2_comparative_analysis(config, draft_table, pipeline_dir, project_dir)
 }
 \arguments{
 \item{config}{Named list of pipeline configuration loaded from the YAML
 files in \verb{inst/dependencies/} (see \code{\link[=load_config]{load_config()}}).}
+
+\item{draft_table}{\code{data.frame} defining the draft levels and their
+parameters, as read from \code{draft_table.tsv} - in particular, its
+\code{snp_positions_file} column names each draft level's genomic-positions
+file under \verb{pipeline_dir/dependencies/}.}
+
+\item{pipeline_dir}{Path to the root of the tbprism installation.}
 
 \item{project_dir}{Path to this sequencing run's project directory.}
 }

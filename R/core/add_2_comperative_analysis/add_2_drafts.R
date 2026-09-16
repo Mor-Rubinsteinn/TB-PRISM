@@ -15,8 +15,11 @@
 #'   `LibNumber`, `postabfile` (path to the sample's full-genome position
 #'   table), `variantfile` (path to its called-variant file), and `ucfile`
 #'   (path to its uncovered-position file).
-#' @param snp_pos_pattern File-name pattern used to locate each draft
-#'   level's list of included genomic positions.
+#' @param snppos_files Named character vector, one absolute file path per
+#'   non-`full_genome` element of `draftdirs` (named by that draft dir's
+#'   path), giving that draft level's list of included genomic positions -
+#'   externally-curated reference data (see `dependencies/draft_table.tsv`'s
+#'   `snp_positions_file` column), not something under `draftdirs` itself.
 #' @param import_mode How to bring the full-genome files into the
 #'   comparative-analysis directory (e.g. copy vs. symlink); passed through
 #'   to [io_import_files()].
@@ -31,11 +34,11 @@
 #'   called for its side effect of writing files under `draftdirs`.
 #' @noRd
 add_2_drafts = function(draftdirs,
-                        sampleID, 
-                        snp_pos_pattern, 
-                        import_mode, 
-                        subdirs, 
-                        ambigous_file, 
+                        sampleID,
+                        snppos_files,
+                        import_mode,
+                        subdirs,
+                        ambigous_file,
                         n_cores = 1) {
   
   # Copying or making symbolic links for Position_Table and Called files from 
@@ -69,22 +72,20 @@ add_2_drafts = function(draftdirs,
   # positions, in the directories of this draft
   draftdirs = setdiff(draftdirs, full_dir)
   snppos = lapply(draftdirs, function(draft) {
-    snpposfile = io_list_input_files(input_files = draft,
-                                     patterns = snp_pos_pattern,
-                                     step_name = "Comparative analysis")
-    # Unlike full_dir above (populated straight from this run's own
-    # samples), a draft level's set of included genomic positions is
-    # externally-curated reference data with no sensible default - it has
-    # to already be sitting in `draft` before this step can run. Without
-    # this check, a missing/never-yet-seeded draft directory crashed with
-    # a confusing, low-level "invalid 'description' argument" from deep
-    # inside read.delim() (io_read_table() called on a zero-length
-    # filename), instead of a message pointing at the real problem.
-    if (length(snpposfile) == 0)
+    snpposfile = snppos_files[[draft]]
+    # A draft level's set of included genomic positions is
+    # externally-curated reference data with no sensible default (see
+    # dependencies/draft_table.tsv's snp_positions_file column and the
+    # matching files under dependencies/) - without this check, a missing
+    # one crashed with a confusing, low-level "invalid 'description'
+    # argument" from deep inside read.delim(), instead of a message
+    # pointing at the real problem.
+    if (is.null(snpposfile) || !file.exists(snpposfile))
       log_abort(step_name = "Comparative analysis", msg = paste0(
-        "No SNP positions file (matching '", snp_pos_pattern, "') found in ",
-        draft, ". This draft level's set of included genomic positions ",
-        "must be placed there before samples can be added to it."))
+        "SNP positions file ", snpposfile, " (for draft level ", draft,
+        ") is missing. This draft level's set of included genomic ",
+        "positions must be placed in dependencies/ before samples can be ",
+        "added to it."))
     io_read_table(filename = snpposfile, header = F, col.names = "pos")[[1]]
   })
   names(snppos) = draftdirs

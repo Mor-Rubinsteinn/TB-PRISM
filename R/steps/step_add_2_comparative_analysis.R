@@ -8,11 +8,16 @@
 #'
 #' @param config Named list of pipeline configuration loaded from the YAML
 #'   files in `inst/dependencies/` (see [load_config()]).
+#' @param draft_table `data.frame` defining the draft levels and their
+#'   parameters, as read from `draft_table.tsv` - in particular, its
+#'   `snp_positions_file` column names each draft level's genomic-positions
+#'   file under `pipeline_dir/dependencies/`.
+#' @param pipeline_dir Path to the root of the tbprism installation.
 #' @param project_dir Path to this sequencing run's project directory.
 #'
 #' @return Invisibly returns `NULL`.
 #' @export
-step_add_2_comparative_analysis = function(config, project_dir) {
+step_add_2_comparative_analysis = function(config, draft_table, pipeline_dir, project_dir) {
   
   step_name = "Step: Add samples to comparative analysis"
 
@@ -122,18 +127,28 @@ step_add_2_comparative_analysis = function(config, project_dir) {
 
   # 5. Adding new samples to the 'Position_Tables' and 'Called' sub-directories,
   # and to the file of ambiguous positions in each draft directory.
-  # mustWork = FALSE: a draft level's directory only exists once its
-  # required SNP-positions file has been placed there (see add_2_drafts()),
-  # which add_2_drafts() itself now checks and aborts clearly on if
-  # missing - normalizePath() shouldn't warn ahead of that check.
+  # mustWork = FALSE: a draft directory doesn't exist until add_2_drafts()
+  # below creates it (its Position_Tables/Called subdirectories are created
+  # there too) - normalizePath() shouldn't warn ahead of that.
   draftdirs = normalizePath(file.path(ca_dir,
                                       config$dirs$all$comperative_analysis$draftdirs),
                             mustWork = FALSE)
 
+  # Each non-full-genome draft level's set of included genomic positions is
+  # externally-curated reference data with no sensible default - canonical
+  # copies ship under pipeline_dir/dependencies/ (see draft_table.tsv's
+  # snp_positions_file column) and are read directly from there, rather
+  # than needing to be separately placed under every master_dir. The
+  # fullgenome row's snp_positions_file is blank (it isn't restricted to a
+  # position subset), which is what excludes it here.
+  draft_rows = draft_table[nzchar(draft_table$snp_positions_file), ]
+  snppos_files = file.path(pipeline_dir, "dependencies", draft_rows$snp_positions_file)
+  names(snppos_files) = normalizePath(file.path(ca_dir, draft_rows$dir), mustWork = FALSE)
+
   n_cores = get_n_cores(config$parameters$nc)
   add_2_drafts(draftdirs = draftdirs,
                sampleID = metadata,
-               snp_pos_pattern = config$filename_patterns$snp_positions,
+               snppos_files = snppos_files,
                import_mode = config$parameters$import_mode,
                subdirs = c(postab_dir = config$dirs$mtbseq$position_table,
                            called_dir = config$dirs$mtbseq$called),

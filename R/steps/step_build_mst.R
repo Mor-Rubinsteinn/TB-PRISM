@@ -47,6 +47,12 @@ step_build_mst = function(config, sample_ids_file, output_dir, pipeline_dir,
   draft_table$dir = normalizePath(file.path(ca_dir, draft_table$dir))
   mtbseq_steps = io_read_table(file.path(pipeline_dir, "dependencies", "MTBseq_steps.tsv"))
 
+  # Every draft level this step might compare against (including full
+  # genome, used unconditionally below) needs its reference genome
+  # installed in MTBseq's own var/ref/ first - see io_ensure_mtbseq_ref().
+  for (r in draft_table$reference_name)
+    io_ensure_mtbseq_ref(r, pipeline_dir = pipeline_dir)
+
   sample_id = resolve_sample_group(sample_ids_file, ca_dir, config, step_name)
   fg_row = draft_table[draft_table$draft_level == "fullgenome", ]
 

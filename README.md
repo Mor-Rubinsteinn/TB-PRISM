@@ -68,6 +68,18 @@ yourself for these two. `TB_PRISM_REFERENCE_DATA` overrides the directory
 they're resolved from, if you need a newer WHO catalogue edition or a
 different reference build without waiting for a new package version.
 
+Comparative analysis's tiered draft-level screening (lineage-informative
+positions, then increasingly large SNP subsets, then the full genome)
+similarly ships its own reference data under `dependencies/` (~6MB): each
+draft level's `SNP_positions_<level>.tab` genomic-position list, and a
+matching `<reference_name>.fasta`/`_genes.txt` reference genome pair for
+MTBseq's own comparative-analysis steps — both named per level in
+`dependencies/draft_table.tsv`. Each reference pair is copied into
+MTBseq's own `var/ref/` directory the first time that draft level is
+actually used (comparative analysis / cluster detection), so MTBseq's own
+installation directory needs to be writable the first time — a real
+constraint if MTBseq is installed system-wide under a different user.
+
 The following, by contrast, are *not* included in this repository and must
 be supplied under a `master_dir` you configure (see below):
 
@@ -84,14 +96,6 @@ be supplied under a `master_dir` you configure (see below):
   mutation catalog files alongside it (`resmut_catalg$localtable`,
   `resmut_catalg$localvcf`) don't need supplying — the pipeline creates
   them, empty, on first use, then grows them over time.
-- A `SNP_positions_<level>.tab` file (one genomic position per line, no
-  header) in each non-`full_genome` comparative-analysis draft directory
-  under `master_dir/Comparative_analysis/` (`draft_lineage`,
-  `draft_300SNPs`, `draft_3500SNPs`, `draft_30kSNPs`, `draft_150kSNPs` —
-  see `dependencies/dirs.yml`'s `comperative_analysis.draftdirs`), listing
-  which positions that draft level restricts to. This is externally-curated
-  reference data with no sensible default; the comparative analysis step
-  aborts with a clear error naming the missing directory if it isn't there.
 
 ## Installation
 

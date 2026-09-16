@@ -16,13 +16,15 @@
 #'   runtime), as read from `draft_table.tsv`.
 #' @param mtbseq_steps `data.frame` describing the ordered MTBseq steps and
 #'   their expected output files, as read from `MTBseq_steps.tsv`.
+#' @param pipeline_dir Path to the root of the tbprism installation.
 #' @param project_dir Path to this sequencing run's project directory.
 #'
 #' @return Invisibly returns `NULL`.
 #' @export
 step_find_clusters = function(config,
                               draft_table,
-                              mtbseq_steps, 
+                              mtbseq_steps,
+                              pipeline_dir,
                               project_dir
                               ) {
   
@@ -65,10 +67,14 @@ step_find_clusters = function(config,
     file.path(ca_dir, 
               draft_table$dir))
   
-  ca_mtbseq_dirs = 
+  ca_mtbseq_dirs =
     mtbseq_steps$dir[nchar(mtbseq_steps$comperative_analysis) >0]
-  for (d in draft_table$dir) {
-    io_create_dirs(mother_dir = d, subdirs =  ca_mtbseq_dirs)
+  for (i in seq_len(nrow(draft_table))) {
+    io_create_dirs(mother_dir = draft_table$dir[i], subdirs = ca_mtbseq_dirs)
+    # Every draft level (including full genome) is compared via MTBseq's
+    # own TBjoin step below, which needs its reference genome installed in
+    # MTBseq's own var/ref/ first - see io_ensure_mtbseq_ref().
+    io_ensure_mtbseq_ref(draft_table$reference_name[i], pipeline_dir = pipeline_dir)
   }
   
   #  Checking if any of the new samples are identical

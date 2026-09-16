@@ -4,8 +4,11 @@
 # level (draft_lineage, draft_300SNPs, ...) with a confusing, low-level
 # "invalid 'description' argument" - each draft level's SNP-positions file
 # (externally-curated reference data with no sensible default, unlike the
-# per-sample files this step writes) had never been placed there, and
-# io_read_table() was called on a zero-length filename as a result.
+# per-sample files this step writes) had never existed anywhere. Fixed by
+# reading these directly from dependencies/ (see draft_table.tsv's
+# snp_positions_file column and step_add_2_comparative_analysis.R) rather
+# than expecting them to be placed under master_dir at all - add_2_drafts()
+# now takes the already-resolved file paths as snppos_files.
 #
 # sampleID has 0 rows in every test below: add_2_drafts() runs its
 # draft-level checks (missing-SNP-positions abort, directory creation)
@@ -24,20 +27,21 @@ test_that("add_2_drafts aborts clearly when a draft level's SNP positions file i
   dir.create(full_dir, recursive = TRUE)
   draft_dir = file.path(ca_dir, "draft_lineage")
   dir.create(draft_dir)
+  missing_snppos_file = file.path(withr::local_tempdir(), "SNP_positions_lineage.tab")
 
   log = local_log_capture()
   expect_error(
     add_2_drafts(
       draftdirs = c(full_dir, draft_dir),
       sampleID = empty_sampleID,
-      snp_pos_pattern = "SNP_positions_?[A-Za-z0-9]+.tab",
+      snppos_files = setNames(missing_snppos_file, draft_dir),
       import_mode = "copy",
       subdirs = c(postab_dir = "Position_Tables", called_dir = "Called"),
       ambigous_file = "ambiguous.tab",
       n_cores = 1
     )
   )
-  expect_true(any(grepl("No SNP positions file", log())))
+  expect_true(any(grepl("is missing", log())))
   expect_true(any(grepl(draft_dir, log(), fixed = TRUE)))
 })
 
@@ -47,12 +51,13 @@ test_that("add_2_drafts creates a draft level's Position_Tables/Called subdirect
   dir.create(full_dir, recursive = TRUE)
   draft_dir = file.path(ca_dir, "draft_lineage")
   dir.create(draft_dir)
-  writeLines(as.character(1:10), file.path(draft_dir, "SNP_positions_lineage.tab"))
+  snppos_file = file.path(withr::local_tempdir(), "SNP_positions_lineage.tab")
+  writeLines(as.character(1:10), snppos_file)
 
   add_2_drafts(
     draftdirs = c(full_dir, draft_dir),
     sampleID = empty_sampleID,
-    snp_pos_pattern = "SNP_positions_?[A-Za-z0-9]+.tab",
+    snppos_files = setNames(snppos_file, draft_dir),
     import_mode = "copy",
     subdirs = c(postab_dir = "Position_Tables", called_dir = "Called"),
     ambigous_file = "ambiguous.tab",

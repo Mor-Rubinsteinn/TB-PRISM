@@ -46,8 +46,6 @@ pos_tab: "gatk_position_table.tab"
 
 multiqc_dir: "multiqc[0-9]*_data"
 
-snp_positions: "SNP_positions_?[A-Za-z0-9]+.tab"
-
 mtbseq_ca:
   groupfile: "_joint_cf4_cr4_fr75_ph4_samples[0-9]+_amended_u95_phylo_w.*groups$"
   matrixfile: "_joint_cf4_cr4_fr75_ph4_samples[0-9]+_amended_u95_phylo_w.*matrix$"

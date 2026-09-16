@@ -4,7 +4,13 @@
 \alias{step_find_clusters}
 \title{Find transmission clusters among sequenced samples}
 \usage{
-step_find_clusters(config, draft_table, mtbseq_steps, project_dir)
+step_find_clusters(
+  config,
+  draft_table,
+  mtbseq_steps,
+  pipeline_dir,
+  project_dir
+)
 }
 \arguments{
 \item{config}{Named list of pipeline configuration loaded from the YAML
@@ -16,6 +22,8 @@ runtime), as read from \code{draft_table.tsv}.}
 
 \item{mtbseq_steps}{\code{data.frame} describing the ordered MTBseq steps and
 their expected output files, as read from \code{MTBseq_steps.tsv}.}
+
+\item{pipeline_dir}{Path to the root of the tbprism installation.}
 
 \item{project_dir}{Path to this sequencing run's project directory.}
 }
