@@ -158,6 +158,22 @@ RUN Rscript -e 'options(repos = BiocManager::repositories()); \
 # Server - the same fix applies here).
 ENV TB_PRISM_CONDA_BIN=/opt/conda/bin/conda
 
+# Comparative analysis's draft-level reference genomes (dependencies/
+# draft_table.tsv's reference_name column) need to be installed into
+# MTBseq's own var/ref/ before comparative analysis/cluster detection can
+# use them - see io_ensure_mtbseq_ref(). Doing that here, once, at build
+# time while still root, means it never needs write access to var/ref/ at
+# runtime - relevant once `docker run --user "$(id -u):$(id -g)"` is used
+# (see README) so files the pipeline creates on a bind mount are owned by
+# the invoking host user rather than root. io_ensure_mtbseq_ref() itself
+# skips a reference already present (the base H37Rv one ships as part of
+# MTBseq's own conda package already, indexed for bwa/samtools - this
+# never touches that file, only the draft-level ones which don't).
+RUN Rscript -e ' \
+    library(tbprism); \
+    draft_table = tbprism:::io_read_table(file.path(Sys.getenv("TB_PRISM_DIR"), "dependencies", "draft_table.tsv")); \
+    for (r in draft_table$reference_name) tbprism:::io_ensure_mtbseq_ref(r, pipeline_dir = Sys.getenv("TB_PRISM_DIR"))'
+
 # master_dir (the persistent, cross-run data store: reference genome,
 # resistance catalogs, comparative-analysis pool) and each run's
 # project_dir are real, growing data - never baked into the image. Mount

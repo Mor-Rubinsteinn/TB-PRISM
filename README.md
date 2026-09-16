@@ -172,20 +172,36 @@ FASTQ_DIR=/path/to/raw/fastq_files   # the directory your raw FASTQ files
 KRAKEN_DB=/path/to/kraken2_db
 
 docker run --rm \
+  --user "$(id -u):$(id -g)" \
   --shm-size=100g \
   -v "$MASTER_DIR":"$MASTER_DIR" \
   -v "$FASTQ_DIR":"$FASTQ_DIR":ro \
   -v "$KRAKEN_DB":"$KRAKEN_DB" \
   -e TB_PRISM_MASTER_DIR="$MASTER_DIR" \
   -e TB_PRISM_KRAKEN_DB="$KRAKEN_DB" \
+  -e HOME=/tmp \
   tbprism:dev \
   Rscript -e "library(tbprism); run_pipeline(input_files_list = '$PROJECT_DIR/input_files.txt', project_dir = '$PROJECT_DIR')"
 ```
 
-(All `-v`/`-e` flags go *before* the image name (`tbprism`) — anything
-after it is passed to the container's own command, not to `docker run`
-itself. `:ro` mounts the FASTQ source read-only, since the container never
-needs to modify your raw sequencing data.)
+(All `-v`/`-e`/`--user` flags go *before* the image name (`tbprism`) —
+anything after it is passed to the container's own command, not to
+`docker run` itself. `:ro` mounts the FASTQ source read-only, since the
+container never needs to modify your raw sequencing data.)
+
+**`--user "$(id -u):$(id -g)"`**: without it, the container runs as root
+(the Dockerfile never switches user), and since a bind mount is just the
+same host files viewed from inside the container, every file the pipeline
+creates under `master_dir`/`project_dir` ends up owned by root on the host
+too — root in the container *is* UID 0 on the host, Docker doesn't remap
+it. Passing your own UID/GID makes the container write those files as you
+instead. The one side effect: that UID has no passwd entry inside the
+container, so `$HOME` won't resolve on its own — `-e HOME=/tmp` covers the
+one place that matters, `load_config()`'s interactive `master_dir`/Kraken
+DB prompts, which persist their answer to `~/.Renviron` on first use. You
+shouldn't actually hit that prompt here since `TB_PRISM_MASTER_DIR`/
+`TB_PRISM_KRAKEN_DB` are already passed explicitly above, but it's a cheap
+safeguard against a confusing failure if you ever do.
 
 A bind-mounted directory isn't copied into the container — the container
 reads and writes the same files on the host (or network share) directly, so
