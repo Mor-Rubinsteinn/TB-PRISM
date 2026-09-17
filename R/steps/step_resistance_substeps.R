@@ -148,8 +148,15 @@ ensure_local_catalog_files = function(catalog_dir, config, pipeline_dir) {
 # locked update_local_mutation_catalogs()), and the all-samples mutation
 # table.
 load_resistance_catalogs = function(config, pipeline_dir) {
-  catalog_dir = normalizePath(
-    file.path(config$dirs$master_dir, config$dirs$all$resmut_dir))
+  # Created here, not left as an implicit side effect of reading res_region
+  # from it (that read moved to dependencies/resistance_catalog/, a
+  # separate, bundled location, as of 487eca8) - without this,
+  # ensure_local_catalog_files() below crashed with a low-level "cannot
+  # open file" writing into a master_dir that's never had a resistance
+  # catalog directory created in it before.
+  catalog_dir = file.path(config$dirs$master_dir, config$dirs$all$resmut_dir)
+  io_create_dirs(catalog_dir)
+  catalog_dir = normalizePath(catalog_dir)
 
   # regions/whotable/whovcf are static, externally-curated reference data
   # with no sensible per-installation default - like the draft-level
