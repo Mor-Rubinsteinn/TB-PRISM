@@ -58,7 +58,7 @@ all_id_in_tbstat_tbstrain = function(filename, metadata) {
   df = io_read_table(filename)
   id_in_table = lapply(seq_len(nrow(metadata)), function(i) 
     which(df$SampleID == metadata$ID[i] & df$LibraryID == metadata$LibNumber[i]))
-  if (any(sapply(id_in_table, length)==0)) return(FALSE)
+  if (any(sapply(id_in_table, length) != 1)) return(FALSE)
   return(!any_empty(df))
 }
 

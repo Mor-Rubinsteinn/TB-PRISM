@@ -220,12 +220,32 @@ step_MTBseq <- function(config,
                           metadata = metadata,
                           mtbseq_steps = mtbseq_steps,
                           step_name = step_name)
+  # Unlike the per-sample steps above, TBstats/TBstrains each write one
+  # file shared across every sample ever processed in this mtbseq_dir -
+  # MTBseq appends into it rather than regenerating it from scratch, so an
+  # existing file left in place before a rerun (e.g. one that
+  # all_id_in_tbstat_tbstrain() has just flagged as not actually complete
+  # for every current sample) risks accumulating duplicate rows for a
+  # sample rather than getting a clean one. Removing it first forces
+  # MTBseq to write a fresh file.
   if ("TBstats" %in% missing_TBstep) {
+    old_stat_files = io_list_input_files(
+      file.path(mtbseq_dir,
+                mtbseq_steps$dir[mtbseq_steps$TBstep == "TBstats"]),
+      patterns = mtbseq_steps$file_pattern[mtbseq_steps$TBstep == "TBstats"],
+      step_name = step_name)
+    io_file_remove(old_stat_files)
     x = io_run_mtbseq(TBstep = "TBstats",
                       n_cores = get_n_cores(config$parameters$nc),
                       continue = TRUE)
   }
   if ("TBstrains" %in% missing_TBstep) {
+    old_stat_files = io_list_input_files(
+      file.path(mtbseq_dir,
+                mtbseq_steps$dir[mtbseq_steps$TBstep == "TBstrains"]),
+      patterns = mtbseq_steps$file_pattern[mtbseq_steps$TBstep == "TBstrains"],
+      step_name = step_name)
+    io_file_remove(old_stat_files)
     x = io_run_mtbseq(TBstep = "TBstrains",
                       n_cores = get_n_cores(config$parameters$nc),
                       continue = TRUE)
