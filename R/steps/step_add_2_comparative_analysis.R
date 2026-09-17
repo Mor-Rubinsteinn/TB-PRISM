@@ -87,7 +87,23 @@ step_add_2_comparative_analysis = function(config, draft_table, pipeline_dir, pr
                                         variantfile = variantfiles,
                                         ucfile = ucfiles))
 
-  
+  # Every sample eligible for comparative analysis at this point - kept
+  # separately from `metadata` below (which step 4 narrows further, down to
+  # just the samples add_2_drafts() still needs to write this run) because
+  # step 6 needs to record ALL of these in SampleID_ALL, not only the ones
+  # add_2_drafts() actually touches this run. A sample excluded from
+  # `metadata` at step 4 because it's already present from this exact
+  # project (see the "own project dir" check below) genuinely does have its
+  # draft-level files already written - check_if_already_in_ca() is what
+  # found them - so it's just as safe to record as one freshly written
+  # here. Without this, a sample whose files were written by an earlier run
+  # that crashed before reaching step 6 (or, before 6363684, that a fresh
+  # SampleID_ALL didn't exist at all) could stay permanently unrecorded:
+  # every later run would recognize its files as "already added" via this
+  # same "own project dir" check and skip straight past step 6 again,
+  # forever - confirmed this is exactly what happened on a real master_dir.
+  eligible_metadata = metadata
+
   # 4. Check if these samples are already in comparative analysis
   ca_dir = file.path(
       config$dirs$master_dir, config$dirs$all$comperative_analysis$topdir)
@@ -121,62 +137,68 @@ step_add_2_comparative_analysis = function(config, draft_table, pipeline_dir, pr
                                      prev_dir = prev_dir,
                                      already_in_ca = config$parameters$already_in_ca)
   }
-  if (nrow(metadata) == 0)
-    return(invisible())
-  
+  # Not an early return when metadata is now empty: every one of these
+  # samples was already reported above as present from this exact project
+  # (or handled by already_in_ca_decide()'s policy), so its draft-level
+  # files genuinely already exist - add_2_drafts() below has nothing left
+  # to do for it, but step 6 still needs to check it's recorded in
+  # SampleID_ALL (see the comment on eligible_metadata above).
+  if (nrow(metadata) > 0) {
+    # 5. Adding new samples to the 'Position_Tables' and 'Called' sub-directories,
+    # and to the file of ambiguous positions in each draft directory.
+    # mustWork = FALSE: a draft directory doesn't exist until add_2_drafts()
+    # below creates it (its Position_Tables/Called subdirectories are created
+    # there too) - normalizePath() shouldn't warn ahead of that.
+    draftdirs = normalizePath(file.path(ca_dir,
+                                        config$dirs$all$comperative_analysis$draftdirs),
+                              mustWork = FALSE)
 
-  # 5. Adding new samples to the 'Position_Tables' and 'Called' sub-directories,
-  # and to the file of ambiguous positions in each draft directory.
-  # mustWork = FALSE: a draft directory doesn't exist until add_2_drafts()
-  # below creates it (its Position_Tables/Called subdirectories are created
-  # there too) - normalizePath() shouldn't warn ahead of that.
-  draftdirs = normalizePath(file.path(ca_dir,
-                                      config$dirs$all$comperative_analysis$draftdirs),
-                            mustWork = FALSE)
+    # Each non-full-genome draft level's set of included genomic positions is
+    # externally-curated reference data with no sensible default - canonical
+    # copies ship under pipeline_dir/dependencies/draft_genomes/ (see
+    # draft_table.tsv's snp_positions_file column) and are read directly from
+    # there, rather than needing to be separately placed under every
+    # master_dir. The fullgenome row's snp_positions_file is blank (it isn't
+    # restricted to a position subset), which is what excludes it here.
+    draft_rows = draft_table[nzchar(draft_table$snp_positions_file), ]
+    snppos_files = file.path(pipeline_dir, "dependencies", "draft_genomes", draft_rows$snp_positions_file)
+    names(snppos_files) = normalizePath(file.path(ca_dir, draft_rows$dir), mustWork = FALSE)
 
-  # Each non-full-genome draft level's set of included genomic positions is
-  # externally-curated reference data with no sensible default - canonical
-  # copies ship under pipeline_dir/dependencies/draft_genomes/ (see
-  # draft_table.tsv's snp_positions_file column) and are read directly from
-  # there, rather than needing to be separately placed under every
-  # master_dir. The fullgenome row's snp_positions_file is blank (it isn't
-  # restricted to a position subset), which is what excludes it here.
-  draft_rows = draft_table[nzchar(draft_table$snp_positions_file), ]
-  snppos_files = file.path(pipeline_dir, "dependencies", "draft_genomes", draft_rows$snp_positions_file)
-  names(snppos_files) = normalizePath(file.path(ca_dir, draft_rows$dir), mustWork = FALSE)
+    n_cores = get_n_cores(config$parameters$nc)
+    add_2_drafts(draftdirs = draftdirs,
+                 sampleID = metadata,
+                 snppos_files = snppos_files,
+                 import_mode = config$parameters$import_mode,
+                 subdirs = c(postab_dir = config$dirs$mtbseq$position_table,
+                             called_dir = config$dirs$mtbseq$called),
+                 ambigous_file = config$filenames$ambigous_pos,
+                 n_cores = n_cores
+                 )
+  }
 
-  n_cores = get_n_cores(config$parameters$nc)
-  add_2_drafts(draftdirs = draftdirs,
-               sampleID = metadata,
-               snppos_files = snppos_files,
-               import_mode = config$parameters$import_mode,
-               subdirs = c(postab_dir = config$dirs$mtbseq$position_table,
-                           called_dir = config$dirs$mtbseq$called),
-               ambigous_file = config$filenames$ambigous_pos,
-               n_cores = n_cores
-               )
-
-  # 6. Only now that add_2_drafts() has actually written every draft-level
-  # file for these samples, record them in the master "all sample IDs"
-  # list. Writing this earlier (as this step used to, right after step 3)
-  # let the list claim a sample was in comparative analysis even when
-  # something failed or aborted between there and here (a crash partway
-  # through add_2_drafts()'s per-sample loop, or already_in_ca_decide()
-  # calling stop() under the "quit" policy) - step_find_clusters() trusts
-  # this list to know which draft-level files to look for, so a sample
-  # listed here without its files actually written gets silently dropped
-  # from cluster detection (via a buried log_warn in
-  # sampleid_in_draftdir()), not loudly flagged, until an operator
-  # notices and reruns this step to completion.
+  # 6. Recording every eligible sample (not just the ones add_2_drafts()
+  # touched this run - see eligible_metadata's own comment above) in the
+  # master "all sample IDs" list, now that their draft-level files are
+  # confirmed to exist either way. Writing this earlier (as this step used
+  # to, right after step 3) let the list claim a sample was in comparative
+  # analysis even when something failed or aborted between there and here
+  # (a crash partway through add_2_drafts()'s per-sample loop, or
+  # already_in_ca_decide() calling stop() under the "quit" policy, which
+  # still aborts the whole step before reaching here) - step_find_clusters()
+  # trusts this list to know which draft-level files to look for, so a
+  # sample listed here without its files actually written gets silently
+  # dropped from cluster detection (via a buried log_warn in
+  # sampleid_in_draftdir()), not loudly flagged, until an operator notices
+  # and reruns this step to completion.
   sampleidall_file = file.path(ca_dir, config$filenames$all_sample_ids)
   sampleIDall = io_read_table_or_null(filename = sampleidall_file,
                               header = FALSE,
-                              col.names = names(metadata)[1:2])
+                              col.names = names(eligible_metadata)[1:2])
   # Doesn't exist yet on a master_dir with nothing in comparative analysis
   # so far - not an error, just nothing to merge this run's samples into.
-  if (is.null(sampleIDall)) sampleIDall = metadata[0, 1:2]
-  sampleIDall = sampleIDall[!sampleIDall$ID %in% metadata$ID, ]
-  sampleIDall = rbind(sampleIDall, metadata[1:2])
+  if (is.null(sampleIDall)) sampleIDall = eligible_metadata[0, 1:2]
+  sampleIDall = sampleIDall[!sampleIDall$ID %in% eligible_metadata$ID, ]
+  sampleIDall = rbind(sampleIDall, eligible_metadata[1:2])
   io_write_tsv(df = sampleIDall, filename = sampleidall_file, col.names = F)
 
   logger::log_info("\n")
