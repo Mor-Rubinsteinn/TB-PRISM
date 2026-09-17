@@ -30,9 +30,15 @@ resolve_sample_group = function(sample_ids_file, ca_dir, config, step_name) {
   lines = scan(sample_ids_file, what = "", sep = "\n", quiet = TRUE)
   lines = lines[nzchar(lines)]
   sample_ids = vapply(strsplit(lines, split = "\t"), `[[`, character(1), 1)
-  sampleidall_file = normalizePath(file.path(ca_dir, config$filenames$all_sample_ids))
-  sample_id_all = io_read_table(filename = sampleidall_file, header = FALSE,
+  sampleidall_file = normalizePath(file.path(ca_dir, config$filenames$all_sample_ids),
+                                   mustWork = FALSE)
+  sample_id_all = io_read_table_or_null(filename = sampleidall_file, header = FALSE,
                                 col.names = c("id", "lib"))
+  # Doesn't exist yet if nothing has ever been added to comparative
+  # analysis - every requested sample_ids entry is then correctly reported
+  # as "not found" by the missing-samples check below.
+  if (is.null(sample_id_all))
+    sample_id_all = data.frame(id = character(), lib = character())
 
   missing = setdiff(sample_ids, sample_id_all$id)
   if (length(missing) > 0)

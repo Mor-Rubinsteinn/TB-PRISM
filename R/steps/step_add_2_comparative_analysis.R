@@ -169,9 +169,12 @@ step_add_2_comparative_analysis = function(config, draft_table, pipeline_dir, pr
   # sampleid_in_draftdir()), not loudly flagged, until an operator
   # notices and reruns this step to completion.
   sampleidall_file = file.path(ca_dir, config$filenames$all_sample_ids)
-  sampleIDall = io_read_table(filename = sampleidall_file,
+  sampleIDall = io_read_table_or_null(filename = sampleidall_file,
                               header = FALSE,
                               col.names = names(metadata)[1:2])
+  # Doesn't exist yet on a master_dir with nothing in comparative analysis
+  # so far - not an error, just nothing to merge this run's samples into.
+  if (is.null(sampleIDall)) sampleIDall = metadata[0, 1:2]
   sampleIDall = sampleIDall[!sampleIDall$ID %in% metadata$ID, ]
   sampleIDall = rbind(sampleIDall, metadata[1:2])
   io_write_tsv(df = sampleIDall, filename = sampleidall_file, col.names = F)

@@ -98,10 +98,17 @@ step_find_clusters = function(config,
   }
   
   
-  # 2. Getting a list of all samples that are putative cluster members. 
+  # 2. Getting a list of all samples that are putative cluster members.
   # Checking that the new samples appear in it
-  sampleidall_file = normalizePath(file.path(ca_dir, config$filenames$all_sample_ids))
-  sample_id_all = io_read_table(filename = sampleidall_file, header = F)
+  sampleidall_file = normalizePath(file.path(ca_dir, config$filenames$all_sample_ids),
+                                   mustWork = FALSE)
+  sample_id_all = io_read_table_or_null(filename = sampleidall_file, header = F)
+  # Doesn't exist yet if nothing has ever been added to comparative
+  # analysis - nothing to cluster against yet, not an error.
+  if (is.null(sample_id_all)) {
+    logger::log_info("No samples in comparative analysis yet - nothing to cluster.\n")
+    return(invisible())
+  }
   sample_id_all = sample_id_all[1:2]
   names(sample_id_all) = names(sample_id_new)
   sample_id_new = check_id_in_id_all(sample_id_new, sample_id_all)
