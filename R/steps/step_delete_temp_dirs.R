@@ -10,8 +10,11 @@
 #'   prompt below is skipped when `config$parameters$delete_temp_dirs_policy`
 #'   is `"auto_confirm"`, and deletion is skipped entirely when it is
 #'   `"skip"`; any other value (including unset) falls back to the
-#'   interactive prompt, which is why this step is a no-op when run
-#'   unattended unless the policy is set explicitly.
+#'   interactive prompt in an interactive session, or - since there's
+#'   nobody there to answer it - to leaving the directories in place (with
+#'   a logged explanation of how to change that) in a non-interactive one
+#'   (Docker, batch job, HPC queue), which is why this step is a no-op
+#'   when run unattended unless the policy is set explicitly.
 #' @param temp_dirs Character vector of directory names (relative to the
 #'   project directory) to delete. Defaults to `c("snakemake_logs", "Mpileup",
 #'   "Bam", "Trimmed", "GATK_Bam")`.
@@ -98,26 +101,45 @@ step_delete_temp_dirs <- function(config,
   msg = paste(msg, paste0("  ", dirs_to_delete, collapse = "\n"), "\n", sep = "\n")
   logger::log_info(msg)
 
-  # Deciding whether to proceed. In a non-interactive session (batch job,
-  # scheduler, HPC queue) readline() returns "" immediately without
-  # blocking, which used to make this step silently no-op on every
-  # unattended run. delete_temp_dirs_policy lets that be an explicit,
-  # configurable choice instead: "auto_confirm" deletes without asking,
+  # Deciding whether to proceed. delete_temp_dirs_policy makes this an
+  # explicit, configurable choice: "auto_confirm" deletes without asking,
   # "skip" always leaves the directories in place, and "ask_user" (or
-  # anything unset) keeps the original interactive prompt.
+  # anything unset/unrecognized) prompts interactively.
   policy = config$parameters$delete_temp_dirs_policy
   if (is.null(policy)) policy = "ask_user"
+
+  if (!policy %in% c("auto_confirm", "skip", "ask_user")) {
+    logger::log_warn(paste("Unknown delete_temp_dirs_policy:", policy,
+                           "- defaulting to ask_user"))
+    policy = "ask_user"
+  }
+
+  # A human isn't there to answer in a non-interactive session (Docker,
+  # batch job, HPC queue) - readline() itself doesn't block there, it just
+  # returns "" immediately, which used to look exactly like the user had
+  # been asked and said "no" (a silent "Deletion cancelled" with no
+  # indication why, confirmed directly to be exactly what a real Docker
+  # run produces). Falling back to leaving the directories in place - the
+  # safe choice for something this hard to undo - with a clear explanation
+  # of how to change that, rather than aborting the whole run over a
+  # disk-cleanup step that isn't load-bearing for pipeline correctness
+  # (unlike ask_user()'s other call sites, which do abort non-interactively
+  # - this one is deliberately more forgiving).
+  if (policy == "ask_user" && !interactive()) {
+    logger::log_warn(paste(
+      "delete_temp_dirs_policy is 'ask_user' (the default) but this",
+      "session is not interactive, so nobody can actually answer the",
+      "deletion prompt below - set it to 'auto_confirm' in parameters.yml",
+      "to delete these directories automatically instead, or to 'skip' to",
+      "leave them in place without this message. Leaving them in place",
+      "for now."))
+    policy = "skip"
+  }
 
   proceed = switch(policy,
     auto_confirm = TRUE,
     skip = FALSE,
     ask_user = {
-      answer <- readline(prompt = "Proceed? [y/N]: ")
-      tolower(answer) %in% c("y", "yes")
-    },
-    {
-      logger::log_warn(paste("Unknown delete_temp_dirs_policy:", policy,
-                             "- defaulting to ask_user"))
       answer <- readline(prompt = "Proceed? [y/N]: ")
       tolower(answer) %in% c("y", "yes")
     }
