@@ -1,0 +1,228 @@
+GeneID	GeneName	From	To	Frame	Drug	Product
+Rv1483	fabG1	1673440	1674183	1	INH	3-oxoacyl-ACP reductase FabG
+Rv1484	inhA	1674202	1675011	1	INH	NADH-dependent enoyl-[ACP] reductase
+Rv1908c	katG	2153889	2156111	-3	INH	catalase-peroxidase
+Rv1909c	furA	2156149	2156592	-1	INH	ferric uptake regulation protein FurA
+Rv2428	ahpC	2726193	2726780	3	INH	alkyl hydroperoxide reductase subunit AhpC
+Rv0667	rpoB	759807	763325	3	RIF	DNA-directed RNA polymerase subunit beta
+Rv3792	aftA	4237932	4239863	3	EMB	arabinofuranosyltransferase
+Rv3793	embC	4239863	4243147	2	EMB	arabinosyltransferase C
+Rv3794	embA	4243233	4246517	3	EMB	arabinosyltransferase A
+Rv3795	embB	4246514	4249810	2	EMB	arabinosyltransferase B
+Rv3806c	ubiA	4268925	4269833	-3	EMB	decaprenyl-phosphate phosphoribosyltransferase
+Rv2043c	pncA	2288681	2289241	-2	PZA	pyrazinamidase/nicotinamidase PncA
+Rv3596c	clpC1	4038158	4040704	-2	PZA	ATP-dependent protease ATP-binding subunit ClpC
+Rv3601c	panD	4043862	4044281	-3	PZA	aspartate 1-decarboxylase
+Rv0005	gyrB	5240	7267	2	FQ	DNA gyrase subunit B
+Rv0006	gyrA	7302	9818	3	FQ	DNA gyrase subunit A
+Rv0676c	mmpL5	775586	778480	-2	BDQ	transmembrane transport protein MmpL5
+Rv0677c	mmpS5	778477	778905	-1	BDQ	membrane protein MmpS5
+Rv0678	mmpR5	778990	779487	1	BDQ	MmpS5–MmpL5 efflux pump repressor
+Rv1305	atpE	1461045	1461290	3	BDQ	ATP synthase subunit C
+Rv2535c	pepQ	2859300	2860418	-3	BDQ	cytoplasmic peptidase PepQ
+Rv0701	rplC	800809	801462	1	LZD	50S ribosomal protein L3
+MTB000020	rrl	1473658	1476795	1	LZD	rRNA
+Rv0676c	mmpL5	775586	778480	-2	CFZ	transmembrane transport protein MmpL5
+Rv0677c	mmpS5	778477	778905	-1	CFZ	membrane protein MmpS5
+Rv0678	mmpR5	778990	779487	1	CFZ	MmpS5–MmpL5 efflux pump repressor
+Rv1979c	Rv1979c	2221719	2223164	-3	CFZ	permease
+Rv2535c	pepQ	2859300	2860418	-3	CFZ	cytoplasmic peptidase PepQ
+Rv0407	fgd1	490783	491793	1	DLM	F420-dependent glucose-6-phosphate dehydrogenase
+Rv3547	ddn	3986844	3987299	3	DLM	deazaflavin-dependent nitroreductase
+Rv1173	fbiC	1302931	1305501	1	DLM	FO synthase
+Rv2983	Rv2983	3339118	3339762	1	DLM	2-phospho-L-lactate guanylyltransferase
+Rv3261	fbiA	3640543	3641538	1	DLM	2-phospho-L-lactate transferase
+Rv3262	fbiB	3641535	3642881	3	DLM	coenzyme F420:L-glutamate ligase
+MTB000019	rrs	1471846	1473382	1	AMK	rRNA
+Rv2416c	eis	2714124	2715332	-3	AMK	enhanced intracellular survival protein
+Rv3197A	whiB7	3568401	3568679	-3	AMK	transcriptional regulator WhiB7
+Rv0682	rpsL	781560	781934	3	STM	30S ribosomal protein S12
+Rv1258c	Rv1258c	1406081	1407340	-2	STM	multidrug-efflux transporter
+MTB000019	rrs	1471846	1473382	1	STM	rRNA
+Rv3197A	whiB7	3568401	3568679	-3	STM	transcriptional regulator WhiB7
+Rv3919c	gid	4407528	4408202	-3	STM	rRNA small subunit methyltransferase G
+Rv0486	mshA	575348	576790	2	ETO	D-inositol 3-phosphate glycosyltransferase
+Rv1483	fabG1	1673440	1674183	1	ETO	3-oxoacyl-ACP reductase FabG
+Rv1484	inhA	1674202	1675011	1	ETO	NADH-dependent enoyl-[ACP] reductase
+Rv3854c	ethA	4326004	4327473	-1	ETO	monooxygenase EthA
+MTB000019	rrs	1471846	1473382	1	KAN	rRNA
+Rv2416c	eis	2714124	2715332	-3	KAN	enhanced intracellular survival protein
+Rv3197A	whiB7	3568401	3568679	-3	KAN	transcriptional regulator WhiB7
+MTB000019	rrs	1471846	1473382	1	CAP	rRNA
+Rv1694	tlyA	1917940	1918746	1	CAP	16S/23S rRNA (cytidine-2'-O)-methyltransferase TlyA
+Rv0001	dnaA	1	1524	1	INH	chromosomal replication initiator protein DnaA
+Rv0010c	Rv0010c	13133	13558	-2	INH	membrane protein
+Rv0486	mshA	575348	576790	2	INH	D-inositol 3-phosphate glycosyltransferase
+Rv0635	hadA	731930	732406	2	INH	(3R)-hydroxyacyl-ACP dehydratase subunit HadA
+Rv1129c	Rv1129c	1253074	1254534	-1	INH	transcriptional regulator
+Rv1258c	Rv1258c	1406081	1407340	-2	INH	multidrug-efflux transporter
+Rv1854c	ndh	2101651	2103042	-1	INH	NADH dehydrogenase
+Rv2752c	Rv2752c	3064515	3066191	-3	INH	ribonuclease J
+Rv3696c	glpK	4138202	4139755	-2	INH	glycerol kinase
+Rv0639	nusG	734254	734970	1	RIF	transcription termination/antitermination protein NusG
+Rv0668	rpoC	763370	767320	2	RIF	DNA-directed RNA polymerase subunit beta'
+Rv1129c	Rv1129c	1253074	1254534	-1	RIF	transcriptional regulator
+Rv2477c	Rv2477c	2782366	2784042	-1	RIF	macrolide ABC transporter ATP-binding protein
+Rv2752c	Rv2752c	3064515	3066191	-3	RIF	ribonuclease J
+Rv3244c	lpqB	3623159	3624910	-2	RIF	lipoprotein LpqB
+Rv3245c	mtrB	3624910	3626613	-1	RIF	two component sensory histidine kinase MtrB
+Rv3246c	mtrA	3626663	3627349	-2	RIF	two component DNA-binding response regulator MtrA
+Rv3457c	rpoA	3877464	3878507	-3	RIF	DNA-directed RNA polymerase subunit alpha
+Rv3696c	glpK	4138202	4139755	-2	RIF	glycerol kinase
+Rv1267c	embR	1416181	1417347	-1	EMB	transcriptional regulator EmbR
+Rv2477c	Rv2477c	2782366	2784042	-1	EMB	macrolide ABC transporter ATP-binding protein
+Rv2752c	Rv2752c	3064515	3066191	-3	EMB	ribonuclease J
+Rv3696c	glpK	4138202	4139755	-2	EMB	glycerol kinase
+Rv3805c	aftB	4266953	4268836	-2	EMB	terminal beta-(1->2)-arabinofuranosyltransferase
+Rv1258c	Rv1258c	1406081	1407340	-2	PZA	multidrug-efflux transporter
+Rv1630	rpsA	1833542	1834987	2	PZA	30S ribosomal protein S1
+Rv1221	sigE	1364413	1365186	1	PZA	ECF RNA polymerase sigma factor SigE
+Rv1918c	PPE35	2167649	2170612	-2	PZA	PPE family protein PPE35
+Rv3236c	Rv3236c	3611959	3613116	-1	PZA	integral membrane transport protein
+Rv1129c	Rv1129c	1253074	1254534	-1	FQ	transcriptional regulator
+Rv2477c	Rv2477c	2782366	2784042	-1	FQ	macrolide ABC transporter ATP-binding protein
+Rv2752c	Rv2752c	3064515	3066191	-3	FQ	ribonuclease J
+Rv3696c	glpK	4138202	4139755	-2	FQ	glycerol kinase
+Rv1979c	Rv1979c	2221719	2223164	-3	BDQ	permease
+Rv3244c	lpqB	3623159	3624910	-2	BDQ	lipoprotein LpqB
+Rv3245c	mtrB	3624910	3626613	-1	BDQ	two component sensory histidine kinase MtrB
+Rv3246c	mtrA	3626663	3627349	-2	BDQ	two component DNA-binding response regulator MtrA
+Rv1644	tsnR	1853606	1854388	2	LZD	23S rRNA methyltransferase TsnR
+Rv0407	fgd1	490783	491793	1	CFZ	F420-dependent glucose-6-phosphate dehydrogenase
+Rv1173	fbiC	1302931	1305501	1	CFZ	FO synthase
+Rv2983	Rv2983	3339118	3339762	1	CFZ	2-phospho-L-lactate guanylyltransferase
+Rv3261	fbiA	3640543	3641538	1	CFZ	2-phospho-L-lactate transferase
+Rv3262	fbiB	3641535	3642881	3	CFZ	coenzyme F420:L-glutamate ligase
+Rv1854c	ndh	2101651	2103042	-1	DLM	NADH dehydrogenase
+Rv0529	ccsA	619891	620865	1	AMK	cytochrome C-type biogenesis protein CcsA
+Rv1819c	bacA	2062809	2064728	-3	AMK	vitamin B12 transport ATP-binding protein BacA
+Rv2477c	Rv2477c	2782366	2784042	-1	AMK	macrolide ABC transporter ATP-binding protein
+Rv3862c	whiB6	4338171	4338521	-3	AMK	transcriptional regulator WhiB6
+Rv1819c	bacA	2062809	2064728	-3	STM	vitamin B12 transport ATP-binding protein BacA
+Rv2477c	Rv2477c	2782366	2784042	-1	STM	macrolide ABC transporter ATP-binding protein
+Rv3696c	glpK	4138202	4139755	-2	STM	glycerol kinase
+Rv0565c	Rv0565c	656010	657470	-3	ETO	monooxygenase
+Rv1854c	ndh	2101651	2103042	-1	ETO	NADH dehydrogenase
+Rv3083	Rv3083	3448504	3449991	1	ETO	FAD-containing monooxygenase MymA
+Rv3855	ethR	4327549	4328199	1	ETO	HTH-type transcriptional repressor EthR
+Rv0529	ccsA	619891	620865	1	KAN	cytochrome C-type biogenesis protein CcsA
+Rv1819c	bacA	2062809	2064728	-3	KAN	vitamin B12 transport ATP-binding protein BacA
+Rv2477c	Rv2477c	2782366	2784042	-1	KAN	macrolide ABC transporter ATP-binding protein
+Rv3862c	whiB6	4338171	4338521	-3	KAN	transcriptional regulator WhiB6
+Rv0529	ccsA	619891	620865	1	CAP	cytochrome C-type biogenesis protein CcsA
+MTB000020	rrl	1473658	1476795	1	CAP	rRNA
+Rv1819c	bacA	2062809	2064728	-3	CAP	vitamin B12 transport ATP-binding protein BacA
+Rv2680	Rv2680	2996105	2996737	2	CAP	hypothetical protein
+Rv2681	Rv2681	2996739	2998055	3	CAP	hypothetical protein
+Rv3862c	whiB6	4338171	4338521	-3	CAP	transcriptional regulator WhiB6
+Rv3805c_upstream	aftB_upstream	4268837	4268965	-2	EMB	terminal beta-(1->2)-arabinofuranosyltransferase
+Rv2428_upstream	ahpC_upstream	2726100	2726192	3	INH	alkyl hydroperoxide reductase subunit AhpC
+Rv1305_upstream	atpE_upstream	1460994	1461044	3	BDQ	ATP synthase subunit C
+Rv1819c_upstream	bacA_upstream	2064729	2064809	-3	AMK	vitamin B12 transport ATP-binding protein BacA
+Rv1819c_upstream	bacA_upstream	2064729	2064809	-3	STM	vitamin B12 transport ATP-binding protein BacA
+Rv1819c_upstream	bacA_upstream	2064729	2064809	-3	KAN	vitamin B12 transport ATP-binding protein BacA
+Rv1819c_upstream	bacA_upstream	2064729	2064809	-3	CAP	vitamin B12 transport ATP-binding protein BacA
+Rv0529_upstream	ccsA_upstream	619700	619890	1	AMK	cytochrome C-type biogenesis protein CcsA
+Rv0529_upstream	ccsA_upstream	619700	619890	1	KAN	cytochrome C-type biogenesis protein CcsA
+Rv0529_upstream	ccsA_upstream	619700	619890	1	CAP	cytochrome C-type biogenesis protein CcsA
+Rv3596c_upstream	clpC1_upstream	4040705	4040810	-2	PZA	ATP-dependent protease ATP-binding subunit ClpC
+Rv3547_upstream	ddn_upstream	3986793	3986843	3	DLM	deazaflavin-dependent nitroreductase
+Rv0001_upstream	dnaA_upstream	4411219	4411532	1	INH	chromosomal replication initiator protein DnaA
+Rv2416c_upstream	eis_upstream	2715333	2715416	-3	AMK	enhanced intracellular survival protein
+Rv2416c_upstream	eis_upstream	2715333	2715416	-3	KAN	enhanced intracellular survival protein
+Rv3794_upstream	embA_upstream	4243147	4243232	3	EMB	arabinosyltransferase A
+Rv3793_upstream	embC_upstream	4237881	4239862	2	EMB	arabinosyltransferase C
+Rv1267c_upstream	embR_upstream	1417348	1417450	-1	EMB	transcriptional regulator EmbR
+Rv3854c_upstream	ethA_upstream	4327474	4327524	-1	ETO	monooxygenase EthA
+Rv3855_upstream	ethR_upstream	4327523	4327548	1	ETO	HTH-type transcriptional repressor EthR
+Rv3261_upstream	fbiA_upstream	3640405	3640542	1	DLM	2-phospho-L-lactate transferase
+Rv3261_upstream	fbiA_upstream	3640405	3640542	1	CFZ	2-phospho-L-lactate transferase
+Rv1173_upstream	fbiC_upstream	1302804	1302930	1	DLM	FO synthase
+Rv1173_upstream	fbiC_upstream	1302804	1302930	1	CFZ	FO synthase
+Rv0407_upstream	fgd1_upstream	490732	490782	1	DLM	F420-dependent glucose-6-phosphate dehydrogenase
+Rv0407_upstream	fgd1_upstream	490732	490782	1	CFZ	F420-dependent glucose-6-phosphate dehydrogenase
+Rv3919c_upstream	gid_upstream	4408203	4408281	-3	STM	rRNA small subunit methyltransferase G
+Rv3696c_upstream	glpK_upstream	4139756	4139807	-2	INH	glycerol kinase
+Rv3696c_upstream	glpK_upstream	4139756	4139807	-2	RIF	glycerol kinase
+Rv3696c_upstream	glpK_upstream	4139756	4139807	-2	EMB	glycerol kinase
+Rv3696c_upstream	glpK_upstream	4139756	4139807	-2	FQ	glycerol kinase
+Rv3696c_upstream	glpK_upstream	4139756	4139807	-2	STM	glycerol kinase
+Rv0006_upstream	gyrA_upstream	7267	7301	3	FQ	DNA gyrase subunit A
+Rv0005_upstream	gyrB_upstream	5132	5239	2	FQ	DNA gyrase subunit B
+Rv0635_upstream	hadA_upstream	731879	731929	2	INH	(3R)-hydroxyacyl-ACP dehydratase subunit HadA
+Rv1484_upstream	inhA_upstream	1673389	1674201	1	INH	NADH-dependent enoyl-[ACP] reductase
+Rv1484_upstream	inhA_upstream	1673389	1674201	1	ETO	NADH-dependent enoyl-[ACP] reductase
+Rv1908c_upstream	katG_upstream	2156112	2156643	-3	INH	catalase-peroxidase
+Rv0677c_upstream	mmpS5_upstream	778906	778990	-1	BDQ	membrane protein MmpS5
+Rv0677c_upstream	mmpS5_upstream	778906	778990	-1	CFZ	membrane protein MmpS5
+Rv0486_upstream	mshA_upstream	574679	575347	2	ETO	D-inositol 3-phosphate glycosyltransferase
+Rv0486_upstream	mshA_upstream	574679	575347	2	INH	D-inositol 3-phosphate glycosyltransferase
+Rv3246c_upstream	mtrA_upstream	3627350	3627725	-2	RIF	two component DNA-binding response regulator MtrA
+Rv3246c_upstream	mtrA_upstream	3627350	3627725	-2	BDQ	two component DNA-binding response regulator MtrA
+Rv3245c_upstream	mtrB_upstream	3626614	3626663	-1	RIF	two component sensory histidine kinase MtrB
+Rv3245c_upstream	mtrB_upstream	3626614	3626663	-1	BDQ	two component sensory histidine kinase MtrB
+Rv1854c_upstream	ndh_upstream	2103043	2103138	-1	INH	NADH dehydrogenase
+Rv1854c_upstream	ndh_upstream	2103043	2103138	-1	DLM	NADH dehydrogenase
+Rv1854c_upstream	ndh_upstream	2103043	2103138	-1	ETO	NADH dehydrogenase
+Rv0639_upstream	nusG_upstream	734053	734253	1	RIF	transcription termination/antitermination protein NusG
+Rv3601c_upstream_1	panD_upstream_1	4044282	4044332	-3	PZA	aspartate 1-decarboxylase
+Rv3601c_upstream_2	panD_upstream_2	4046119	4046230	-3	PZA	aspartate 1-decarboxylase
+Rv2535c_upstream	pepQ_upstream	2860419	2860469	-3	BDQ	cytoplasmic peptidase PepQ
+Rv2535c_upstream	pepQ_upstream	2860419	2860469	-3	CFZ	cytoplasmic peptidase PepQ
+Rv2043c_upstream	pncA_upstream	2289242	2289292	-2	PZA	pyrazinamidase/nicotinamidase PncA
+Rv1918c_upstream	PPE35_upstream	2170613	2170734	-2	PZA	PPE family protein PPE35
+Rv0701_upstream_1	rplC_upstream_1	800758	800808	1	LZD	50S ribosomal protein L3
+Rv0701_upstream_2	rplC_upstream_2	800306	800486	1	LZD	50S ribosomal protein L3
+Rv3457c_upstream	rpoA_upstream	3878508	3879043	-3	RIF	DNA-directed RNA polymerase subunit alpha
+Rv0667_upstream	rpoB_upstream	759544	759806	3	RIF	DNA-directed RNA polymerase subunit beta
+Rv0668_upstream	rpoC_upstream	763325	763369	2	RIF	DNA-directed RNA polymerase subunit beta'
+Rv1630_upstream	rpsA_upstream	1833442	1833541	2	PZA	30S ribosomal protein S1
+Rv0682_upstream	rpsL_upstream	781326	781559	3	STM	30S ribosomal protein S12
+MTB000020_upstream	rrl_upstream	1473607	1473657	1	LZD	rRNA
+MTB000020_upstream	rrl_upstream	1473607	1473657	1	CAP	rRNA
+MTB000019_upstream	rrs_upstream	1471695	1471845	1	AMK	rRNA
+MTB000019_upstream	rrs_upstream	1471695	1471845	1	STM	rRNA
+MTB000019_upstream	rrs_upstream	1471695	1471845	1	KAN	rRNA
+MTB000019_upstream	rrs_upstream	1471695	1471845	1	CAP	rRNA
+Rv0010c_upstream	Rv0010c_upstream	13559	13714	-2	INH	membrane protein
+Rv0565c_upstream	Rv0565c_upstream	657471	657548	-3	ETO	monooxygenase
+Rv1129c_upstream	Rv1129c_upstream	1254535	1254585	-1	INH	transcriptional regulator
+Rv1129c_upstream	Rv1129c_upstream	1254535	1254585	-1	RIF	transcriptional regulator
+Rv1129c_upstream	Rv1129c_upstream	1254535	1254585	-1	FQ	transcriptional regulator
+Rv1258c_upstream	Rv1258c_upstream	1407341	1407398	-2	STM	multidrug-efflux transporter
+Rv1258c_upstream	Rv1258c_upstream	1407341	1407398	-2	INH	multidrug-efflux transporter
+Rv1258c_upstream	Rv1258c_upstream	1407341	1407398	-2	PZA	multidrug-efflux transporter
+Rv1979c_upstream	Rv1979c_upstream	2223165	2223634	-3	CFZ	permease
+Rv1979c_upstream	Rv1979c_upstream	2223165	2223634	-3	BDQ	permease
+Rv2477c_upstream	Rv2477c_upstream	2784043	2784130	-1	RIF	macrolide ABC transporter ATP-binding protein
+Rv2477c_upstream	Rv2477c_upstream	2784043	2784130	-1	EMB	macrolide ABC transporter ATP-binding protein
+Rv2477c_upstream	Rv2477c_upstream	2784043	2784130	-1	FQ	macrolide ABC transporter ATP-binding protein
+Rv2477c_upstream	Rv2477c_upstream	2784043	2784130	-1	AMK	macrolide ABC transporter ATP-binding protein
+Rv2477c_upstream	Rv2477c_upstream	2784043	2784130	-1	STM	macrolide ABC transporter ATP-binding protein
+Rv2477c_upstream	Rv2477c_upstream	2784043	2784130	-1	KAN	macrolide ABC transporter ATP-binding protein
+Rv2680_upstream	Rv2680_upstream	2995952	2996104	2	CAP	hypothetical protein
+Rv2681_upstream	Rv2681_upstream	2996737	2996738	3	CAP	hypothetical protein
+Rv2752c_upstream_1	Rv2752c_upstream_1	3066192	3066242	-3	INH	ribonuclease J
+Rv2752c_upstream_1	Rv2752c_upstream_1	3066192	3066242	-3	RIF	ribonuclease J
+Rv2752c_upstream_1	Rv2752c_upstream_1	3066192	3066242	-3	EMB	ribonuclease J
+Rv2752c_upstream_1	Rv2752c_upstream_1	3066192	3066242	-3	FQ	ribonuclease J
+Rv2752c_upstream_2	Rv2752c_upstream_2	3067125	3067175	-3	INH	ribonuclease J
+Rv2752c_upstream_2	Rv2752c_upstream_2	3067125	3067175	-3	RIF	ribonuclease J
+Rv2752c_upstream_2	Rv2752c_upstream_2	3067125	3067175	-3	EMB	ribonuclease J
+Rv2752c_upstream_2	Rv2752c_upstream_2	3067125	3067175	-3	FQ	ribonuclease J
+Rv2983_upstream	Rv2983_upstream	3339067	3339117	1	DLM	2-phospho-L-lactate guanylyltransferase
+Rv2983_upstream	Rv2983_upstream	3339067	3339117	1	CFZ	2-phospho-L-lactate guanylyltransferase
+Rv3083_upstream	Rv3083_upstream	3448453	3448503	1	ETO	FAD-containing monooxygenase MymA
+Rv3236c_upstream_1	Rv3236c_upstream_1	3613117	3613167	-1	PZA	integral membrane transport protein
+Rv3236c_upstream_2	Rv3236c_upstream_2	3613604	3613654	-1	PZA	integral membrane transport protein
+Rv1221_upstream	sigE_upstream	1364362	1364412	1	PZA	ECF RNA polymerase sigma factor SigE
+Rv1694_upstream_1	tlyA_upstream_1	1917889	1917939	1	CAP	16S/23S rRNA (cytidine-2'-O)-methyltransferase TlyA
+Rv1694_upstream_2	tlyA_upstream_2	1917704	1917755	1	CAP	16S/23S rRNA (cytidine-2'-O)-methyltransferase TlyA
+Rv1644_upstream	tsnR_upstream	1853555	1853605	2	LZD	23S rRNA methyltransferase TsnR
+Rv3806c_upstream	ubiA_upstream	4269834	4269884	-3	EMB	decaprenyl-phosphate phosphoribosyltransferase
+Rv3862c_upstream	whiB6_upstream	4338522	4338647	-3	AMK	transcriptional regulator WhiB6
+Rv3862c_upstream	whiB6_upstream	4338522	4338647	-3	KAN	transcriptional regulator WhiB6
+Rv3862c_upstream	whiB6_upstream	4338522	4338647	-3	CAP	transcriptional regulator WhiB6
+Rv3197A_upstream	whiB7_upstream	3568680	3569083	-3	AMK	transcriptional regulator WhiB7
+Rv3197A_upstream	whiB7_upstream	3568680	3569083	-3	STM	transcriptional regulator WhiB7
+Rv3197A_upstream	whiB7_upstream	3568680	3569083	-3	KAN	transcriptional regulator WhiB7

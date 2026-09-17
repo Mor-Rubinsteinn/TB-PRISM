@@ -38,7 +38,7 @@ get_pending_resistance_samples = function(project_dir, config, res_dir,
 # first if any are still missing.
 get_resistance_variant_files = function(project_dir, config, metadata,
                                          snakemakefile, step_name,
-                                        mtbseq_steps) {
+                                        mtbseq_steps, pipeline_dir) {
   var_files = io_list_input_files(
     file.path(project_dir,
               config$dirs$this_project$resvar),
@@ -77,7 +77,10 @@ get_resistance_variant_files = function(project_dir, config, metadata,
                      snakefile = snakemakefile,
                      nc = config$parameters$nc,
                      ref_genome = normalizePath(
-                       io_bundled_data_path(config$filenames$ref_genome)))
+                       io_bundled_data_path(config$filenames$ref_genome)),
+                     bedfile = normalizePath(file.path(
+                       pipeline_dir, "dependencies", "resistance_catalog",
+                       config$filenames$resmut_catalg$bedfile)))
 
     var_files = io_list_input_files(
       file.path(project_dir,
@@ -107,17 +110,18 @@ get_resistance_variant_files = function(project_dir, config, metadata,
 # INH/RIF/PZA/EMB/MXF/LZD/...), so deriving it from drugs.yml instead would
 # silently create a column-order mismatch against the real WHO table.
 #' @noRd
-ensure_local_catalog_files = function(catalog_dir, config) {
+ensure_local_catalog_files = function(catalog_dir, config, pipeline_dir) {
+  bundled_catalog_dir = file.path(pipeline_dir, "dependencies", "resistance_catalog")
   local_vcatalog_file = file.path(catalog_dir, config$filenames$resmut_catalg$localtable)
   if (!file.exists(local_vcatalog_file)) {
-    header = readLines(io_bundled_data_path(config$filenames$resmut_catalg$whotable), n = 1)
+    header = readLines(file.path(bundled_catalog_dir, config$filenames$resmut_catalg$whotable), n = 1)
     writeLines(header, local_vcatalog_file)
     logger::log_info("Created empty local variant catalog: ", local_vcatalog_file)
   }
 
   local_mutfile = file.path(catalog_dir, config$filenames$resmut_catalg$localvcf)
   if (!file.exists(local_mutfile)) {
-    con = gzfile(io_bundled_data_path(config$filenames$resmut_catalg$whovcf), "rt")
+    con = gzfile(file.path(bundled_catalog_dir, config$filenames$resmut_catalg$whovcf), "rt")
     header_lines = character()
     repeat {
       line = readLines(con, n = 1)
@@ -137,22 +141,24 @@ ensure_local_catalog_files = function(catalog_dir, config) {
 }
 
 # 5. Reads the resistance catalog files: the WHO variant/mutation catalogs
-# and the reference genome (static reference data, bundled with the
-# package - see io_bundled_data_path()), the paths to the local
-# variant/mutation catalogs under master_dir (grown over time from
-# previously-sequenced samples - read later, inside the locked
-# update_local_mutation_catalogs()), and the all-samples mutation table.
-load_resistance_catalogs = function(config) {
+# and the genomic-regions file (static reference data, bundled under
+# dependencies/resistance_catalog/ - see load_config()'s pipeline_dir),
+# the paths to the local variant/mutation catalogs under master_dir (grown
+# over time from previously-sequenced samples - read later, inside the
+# locked update_local_mutation_catalogs()), and the all-samples mutation
+# table.
+load_resistance_catalogs = function(config, pipeline_dir) {
   catalog_dir = normalizePath(
     file.path(config$dirs$master_dir, config$dirs$all$resmut_dir))
 
-  # A file with genomic regions associated with resistance - genuinely
-  # required, user-supplied data (which genes/coordinates matter) with no
-  # sensible default, unlike the three files ensure_local_catalog_files()
-  # bootstraps below - so this one is read (and allowed to fail loudly if
-  # missing) before catalog_dir is otherwise treated as existing.
+  # regions/whotable/whovcf are static, externally-curated reference data
+  # with no sensible per-installation default - like the draft-level
+  # reference genomes (see io_ensure_mtbseq_ref()), canonical copies ship
+  # under dependencies/resistance_catalog/ rather than needing separate
+  # setup under every master_dir.
+  bundled_catalog_dir = file.path(pipeline_dir, "dependencies", "resistance_catalog")
   res_region = io_read_table(normalizePath(file.path(
-    catalog_dir,
+    bundled_catalog_dir,
     config$filenames$resmut_catalg$regions)))
 
   # The three "local" catalog files below all start empty and grow as
@@ -161,13 +167,13 @@ load_resistance_catalogs = function(config) {
   # (previously, all three had to already exist or reading them - here, or
   # inside update_local_mutation_catalogs() - crashed with a confusing,
   # low-level "cannot open the connection" error).
-  ensure_local_catalog_files(catalog_dir, config)
+  ensure_local_catalog_files(catalog_dir, config, pipeline_dir)
 
   # Tables with variants and their association with resistance (static WHO
   # reference catalog - never written to by this function, so no lock
   # needed to read it).
   who_vcatalog = io_read_table(normalizePath(
-    io_bundled_data_path(config$filenames$resmut_catalg$whotable)))
+    file.path(bundled_catalog_dir, config$filenames$resmut_catalg$whotable)))
   who_vcatalog = mut_table_uniform_names(who_vcatalog)
 
   local_vcatalog_file = normalizePath(file.path(
@@ -178,7 +184,7 @@ load_resistance_catalogs = function(config) {
   # (Seveal mutations can be associated with one variance. For example, several SNPs
   # can cause the same amino-acid change).
   who_mutfile = normalizePath(
-    io_bundled_data_path(config$filenames$resmut_catalg$whovcf))
+    file.path(bundled_catalog_dir, config$filenames$resmut_catalg$whovcf))
   who_vcf = io_read_vcf(who_mutfile)
   who_mutations = data.frame(vcfR::getFIX(who_vcf, getINFO = TRUE))
 

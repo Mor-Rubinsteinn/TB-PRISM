@@ -58,29 +58,39 @@ The platform this was developed and tested on is Linux. It relies on
 rather than erroring on Windows), so it will not run on Windows and has not
 been tested on macOS.
 
-**Reference data**: the H37Rv reference genome FASTA and the [WHO catalogue
-of mutations associated with *M. tuberculosis* drug
-resistance](https://www.who.int/publications/i/item/9789240082410)
+**Reference data**: the H37Rv reference genome FASTA ships inside the
+package itself (`tbprism/inst/extdata/`, canonical copy at
+`reference_data/` in the repo root, ~4.4MB) — nothing to source or place
+yourself for it. `TB_PRISM_REFERENCE_DATA` overrides the directory it's
+resolved from, if you need a different reference build without waiting
+for a new package version.
+
+The resistance catalog - the [WHO catalogue of mutations associated with
+*M. tuberculosis* drug resistance](https://www.who.int/publications/i/item/9789240082410)
 (reformatted into the table/VCF files named under `resmut_catalg` in
-`dependencies/filenames.yml` as `whotable`/`whovcf`) ship with the package
-itself (`tbprism/inst/extdata/`, ~11MB total) — nothing to source or place
-yourself for these two. `TB_PRISM_REFERENCE_DATA` overrides the directory
-they're resolved from, if you need a newer WHO catalogue edition or a
-different reference build without waiting for a new package version.
+`dependencies/filenames.yml` as `whotable`/`whovcf`), the genomic regions
+it applies to (`resmut_catalg$regions`), and the matching BED file
+`snakefiles/Snakefile`'s `bed_intersection` rule filters against
+(`resmut_catalg$bedfile`) - similarly ships under
+`dependencies/resistance_catalog/` (~6.5MB), rather than needing separate
+setup under every `master_dir`. The *local* mutation catalog files
+alongside it under `master_dir` (`resmut_catalg$localtable`,
+`resmut_catalg$localvcf`) don't need supplying either — the pipeline
+creates them, empty, on first use, then grows them over time.
 
 Comparative analysis's tiered draft-level screening (lineage-informative
 positions, then increasingly large SNP subsets, then the full genome)
-similarly ships its own reference data under `dependencies/` (~6MB): each
-draft level's `SNP_positions_<level>.tab` genomic-position list, and a
-matching `<reference_name>.fasta`/`_genes.txt` reference genome pair for
-MTBseq's own comparative-analysis steps — both named per level in
-`dependencies/draft_table.tsv`. Each reference pair is copied into
-MTBseq's own `var/ref/` directory the first time that draft level is
+similarly ships its own reference data under `dependencies/draft_genomes/`
+(~1.6MB): each draft level's `SNP_positions_<level>.tab` genomic-position
+list, and a matching `<reference_name>.fasta`/`_genes.txt` reference
+genome pair for MTBseq's own comparative-analysis steps — both named per
+level in `dependencies/draft_table.tsv`. Each reference pair is copied
+into MTBseq's own `var/ref/` directory the first time that draft level is
 actually used (comparative analysis / cluster detection), so MTBseq's own
 installation directory needs to be writable the first time — a real
 constraint if MTBseq is installed system-wide under a different user.
 
-The following, by contrast, are *not* included in this repository and must
+The following, by contrast, is *not* included in this repository and must
 be supplied under a `master_dir` you configure (see below):
 
 - A [Kraken2 database](https://benlangmead.github.io/aws-indexes/k2) covering
@@ -90,12 +100,6 @@ be supplied under a `master_dir` you configure (see below):
   see Configuration below). This one isn't bundled: real Kraken2 databases
   run from several hundred MB to tens of GB, far past "not particularly
   heavy."
-- A file of resistance-associated genomic regions (`resmut_catalg$regions`)
-  and a BED file referenced by `snakefiles/Snakefile`
-  (`resistance_catalog/resistance_mtbseqname_50upstream.bed`). The *local*
-  mutation catalog files alongside it (`resmut_catalg$localtable`,
-  `resmut_catalg$localvcf`) don't need supplying — the pipeline creates
-  them, empty, on first use, then grows them over time.
 
 ## Installation
 
@@ -306,14 +310,10 @@ bcftools, snpeff, Snakemake, and the WHO-catalogue matching in R), which is
 most of what a fresh install actually needs to get right:
 
 ```bash
-# The Snakefile's bed_intersection rule looks for a resistance-regions BED
-# file two directories up from wherever it runs (matching where it sits
-# under a real master_dir - see snakefiles/Snakefile). This creates a
-# throwaway one, with only the *rpoB* region needed for this demo, so the
-# quickstart doesn't require your real master_dir to already exist.
-mkdir -p quickstart/resistance_catalog quickstart/seqruns/run/GATK_Bam
-printf 'M.tuberculosis_H37Rv\t759494\t767320\trpoB_upstream;rpoB;rpoC_upstream;rpoC\n' \
-  > quickstart/resistance_catalog/resistance_mtbseqname_50upstream.bed
+# The bundled BED file (dependencies/resistance_catalog/) already covers
+# every resistance-relevant region, including rpoB, so nothing needs
+# creating for this demo - just a place to run bwa/samtools from.
+mkdir -p quickstart/seqruns/run/GATK_Bam
 cd quickstart/seqruns/run
 
 # Align against the bundled reference (mirrors what the pipeline itself does
@@ -337,11 +337,14 @@ library(tbprism)
 Sys.setenv(TB_PRISM_DIR = "/path/to/TB-PRISM")
 
 ref_genome = tbprism:::io_bundled_data_path("M._tuberculosis_H37Rv_2015-11-13.fasta")
+bedfile = file.path("/path/to/TB-PRISM/dependencies/resistance_catalog",
+                    "resistance_mtbseqname_50upstream.bed")
 tbprism:::io_run_snakemake(
   env = "snakemake",
   snakefile = "/path/to/TB-PRISM/snakefiles/Snakefile",
   nc = 2,
-  ref_genome = normalizePath(ref_genome)
+  ref_genome = normalizePath(ref_genome),
+  bedfile = normalizePath(bedfile)
 )
 ```
 
@@ -381,9 +384,9 @@ Worth checking here before filing an issue:
   [Docker](#docker) above.
 - **Updating the bundled WHO catalogue** (a new edition, or a different
   reference genome build) means preparing the reformatted table/VCF files
-  yourself and pointing `TB_PRISM_REFERENCE_DATA` at them — this repository
-  doesn't include a script to build them from the WHO's own publication
-  format.
+  yourself and replacing `dependencies/resistance_catalog/`'s copies
+  directly — this repository doesn't include a script to build them from
+  the WHO's own publication format.
 - **No CRAN release / no pre-built binaries.** Installing means building
   several packages with native code (`vcfR`, `Biostrings`, `data.table`,
   `fs`, ...) from source, which takes a few minutes and needs a working

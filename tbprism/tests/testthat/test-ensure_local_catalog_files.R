@@ -23,8 +23,9 @@ test_helper_config = function() {
 test_that("ensure_local_catalog_files creates all three files with correct headers when missing", {
   catalog_dir = withr::local_tempdir()
   config = test_helper_config()
+  pipeline_dir = system.file(package = "tbprism")
 
-  ensure_local_catalog_files(catalog_dir, config)
+  ensure_local_catalog_files(catalog_dir, config, pipeline_dir)
 
   local_table = file.path(catalog_dir, config$filenames$resmut_catalg$localtable)
   local_vcf = file.path(catalog_dir, config$filenames$resmut_catalg$localvcf)
@@ -37,7 +38,8 @@ test_that("ensure_local_catalog_files creates all three files with correct heade
   # local_catalog.tab's header must exactly match the bundled WHO variant
   # table's - they get rbind()'d together elsewhere, so any mismatch here
   # would only surface later as a confusing column-alignment bug.
-  who_header = readLines(io_bundled_data_path(config$filenames$resmut_catalg$whotable), n = 1)
+  who_header = readLines(file.path(pipeline_dir, "dependencies", "resistance_catalog",
+                                   config$filenames$resmut_catalg$whotable), n = 1)
   expect_equal(readLines(local_table, n = 1), who_header)
 
   # local.vcf must be a valid, parseable (if empty) VCF - the real
@@ -53,11 +55,12 @@ test_that("ensure_local_catalog_files creates all three files with correct heade
 test_that("ensure_local_catalog_files leaves existing files untouched", {
   catalog_dir = withr::local_tempdir()
   config = test_helper_config()
+  pipeline_dir = system.file(package = "tbprism")
 
   local_table = file.path(catalog_dir, config$filenames$resmut_catalg$localtable)
   writeLines("existing content", local_table)
 
-  ensure_local_catalog_files(catalog_dir, config)
+  ensure_local_catalog_files(catalog_dir, config, pipeline_dir)
 
   expect_equal(readLines(local_table), "existing content")
 })
@@ -69,7 +72,7 @@ test_that("a freshly-bootstrapped local.vcf can be read back by the same code pa
   # not something get_mutation_signature() chokes on.
   catalog_dir = withr::local_tempdir()
   config = test_helper_config()
-  ensure_local_catalog_files(catalog_dir, config)
+  ensure_local_catalog_files(catalog_dir, config, system.file(package = "tbprism"))
 
   local_vcf_path = file.path(catalog_dir, config$filenames$resmut_catalg$localvcf)
   vcf = vcfR::read.vcfR(local_vcf_path, verbose = FALSE)

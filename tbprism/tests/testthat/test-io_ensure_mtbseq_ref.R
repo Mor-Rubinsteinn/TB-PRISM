@@ -22,6 +22,27 @@ test_that("io_ensure_mtbseq_ref copies a reference from dependencies/ into MTBse
   expect_true(file.exists(file.path(fake_var_ref, "test_ref_genes.txt")))
 })
 
+test_that("io_ensure_mtbseq_ref finds a reference under dependencies/draft_genomes/ too", {
+  # The five draft-level reference pairs live under dependencies/draft_genomes/
+  # (the full-genome one stays directly under dependencies/, alongside
+  # ref_genome - see io_ensure_mtbseq_ref.R's own comment) - both locations
+  # need to be searched.
+  pipeline_dir = withr::local_tempdir()
+  dir.create(file.path(pipeline_dir, "dependencies", "draft_genomes"), recursive = TRUE)
+  writeLines("fake fasta", file.path(pipeline_dir, "dependencies", "draft_genomes", "test_ref.fasta"))
+  writeLines("fake genes", file.path(pipeline_dir, "dependencies", "draft_genomes", "test_ref_genes.txt"))
+
+  fake_var_ref = withr::local_tempdir()
+  testthat::local_mocked_bindings(
+    io_mtbseq_ref_path = function(ref_genome, env = "bioconda") file.path(fake_var_ref, ref_genome)
+  )
+
+  io_ensure_mtbseq_ref("test_ref", pipeline_dir = pipeline_dir)
+
+  expect_true(file.exists(file.path(fake_var_ref, "test_ref.fasta")))
+  expect_true(file.exists(file.path(fake_var_ref, "test_ref_genes.txt")))
+})
+
 test_that("io_ensure_mtbseq_ref does nothing when the reference already exists in var/ref", {
   fake_var_ref = withr::local_tempdir()
   writeLines("already there", file.path(fake_var_ref, "test_ref.fasta"))
@@ -46,5 +67,5 @@ test_that("io_ensure_mtbseq_ref aborts clearly when a reference is missing from 
 
   log = local_log_capture()
   expect_error(io_ensure_mtbseq_ref("nowhere_ref", pipeline_dir = pipeline_dir))
-  expect_true(any(grepl("is missing from both", log())))
+  expect_true(any(grepl("is missing from", log())))
 })

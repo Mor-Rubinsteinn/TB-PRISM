@@ -33,7 +33,11 @@ rule bed_intersection:
     output:
         '{sample}_proc.bam'
     params:
-        bedfile = '../../resistance_catalog/resistance_mtbseqname_50upstream.bed'    
+        # Passed in via `snakemake --config bedfile=<path>` (see
+        # io_run_snakemake()) rather than a '../../<filename>' relative path:
+        # the BED file is bundled with the tbprism package now, not
+        # necessarily two directories up from wherever this runs.
+        bedfile = config["bedfile"]
     log:
         'snakemake_logs/bed_intersection/{sample}.log'
     shell:

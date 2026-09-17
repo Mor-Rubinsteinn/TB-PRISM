@@ -24,10 +24,16 @@
 #'   used to) because the reference genome is now bundled with the package
 #'   (see [io_bundled_data_path()]), not necessarily two directories up
 #'   from wherever Snakemake happens to run.
+#' @param bedfile Path to the resistance-regions BED file, passed through
+#'   as Snakemake's `--config bedfile=<path>` for `snakefiles/Snakefile`'s
+#'   `bed_intersection` rule to read as `config["bedfile"]`. Passed
+#'   explicitly for the same reason as `ref_genome` - it's bundled under
+#'   `dependencies/resistance_catalog/` now, not necessarily two
+#'   directories up from wherever Snakemake happens to run.
 #' @return `NULL`, invisibly. Called for its side effect of running
 #'   Snakemake.
 #' @noRd
-io_run_snakemake = function(env = "snakemake", snakefile, nc, ref_genome) {
+io_run_snakemake = function(env = "snakemake", snakefile, nc, ref_genome, bedfile) {
   dest = basename(snakefile)
   # io_import_files() below overwrites any existing file at `dest` by
   # default - fine for a stale symlink left by a previous run (the point
@@ -54,7 +60,8 @@ io_run_snakemake = function(env = "snakemake", snakefile, nc, ref_genome) {
 
   args = c("--snakefile", shQuote(snakefile), "--cores", threads,
            "--printshellcmds", "--show-failed-logs", "--rerun-incomplete",
-           "--config", shQuote(paste0("ref_genome=", ref_genome)))
+           "--config", shQuote(paste0("ref_genome=", ref_genome)),
+           shQuote(paste0("bedfile=", bedfile)))
   res = io_run_external("snakemake", args, env = env)
   if (res$status != 0)
     stop(paste("Snakemake failed with exit code ", res$status, ". Check logs above."))

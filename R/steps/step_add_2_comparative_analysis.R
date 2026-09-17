@@ -136,13 +136,13 @@ step_add_2_comparative_analysis = function(config, draft_table, pipeline_dir, pr
 
   # Each non-full-genome draft level's set of included genomic positions is
   # externally-curated reference data with no sensible default - canonical
-  # copies ship under pipeline_dir/dependencies/ (see draft_table.tsv's
-  # snp_positions_file column) and are read directly from there, rather
-  # than needing to be separately placed under every master_dir. The
-  # fullgenome row's snp_positions_file is blank (it isn't restricted to a
-  # position subset), which is what excludes it here.
+  # copies ship under pipeline_dir/dependencies/draft_genomes/ (see
+  # draft_table.tsv's snp_positions_file column) and are read directly from
+  # there, rather than needing to be separately placed under every
+  # master_dir. The fullgenome row's snp_positions_file is blank (it isn't
+  # restricted to a position subset), which is what excludes it here.
   draft_rows = draft_table[nzchar(draft_table$snp_positions_file), ]
-  snppos_files = file.path(pipeline_dir, "dependencies", draft_rows$snp_positions_file)
+  snppos_files = file.path(pipeline_dir, "dependencies", "draft_genomes", draft_rows$snp_positions_file)
   names(snppos_files) = normalizePath(file.path(ca_dir, draft_rows$dir), mustWork = FALSE)
 
   n_cores = get_n_cores(config$parameters$nc)

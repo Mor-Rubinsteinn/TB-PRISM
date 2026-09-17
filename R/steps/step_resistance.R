@@ -94,7 +94,8 @@ step_resistance <- function(config,
   # Checking if variants were already found
   var_files = get_resistance_variant_files(project_dir, config, metadata,
                                             snakemakefile, step_name,
-                                           mtbseq_steps[mtbseq_steps$TBstep == "TBrefine",])
+                                           mtbseq_steps[mtbseq_steps$TBstep == "TBrefine",],
+                                           pipeline_dir)
 
   # 4. Create results directory
   druglist = c(config$drugs$first_line,
@@ -104,7 +105,7 @@ step_resistance <- function(config,
   io_create_dirs(resistance_dir)
 
   # 5. Reading global catalog files
-  catalogs = load_resistance_catalogs(config)
+  catalogs = load_resistance_catalogs(config, pipeline_dir)
 
   # 6. Reading the current local catalogs and adding any new mutations found
   # in this run's samples. local_vcatalog_file and local_mutfile are both

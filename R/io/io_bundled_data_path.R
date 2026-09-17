@@ -1,11 +1,13 @@
-# The H37Rv reference genome and the WHO resistance-mutation catalogue
-# (whotable/whovcf) are small (~11MB combined), static, and the same for
-# every installation, so they ship inside the package itself
-# (tbprism/inst/extdata/, canonical copies at reference_data/ in the repo
+# The H37Rv reference genome is small (~4.4MB), static, and the same for
+# every installation, so it ships inside the package itself
+# (tbprism/inst/extdata/, canonical copy at reference_data/ in the repo
 # root) rather than being something every user has to separately source
 # and place under master_dir. TB_PRISM_REFERENCE_DATA lets that be
-# overridden - e.g. to use a newer WHO catalogue edition, or a different
-# reference build - without needing a new package version.
+# overridden - e.g. to use a different reference build - without needing a
+# new package version. (The WHO resistance-mutation catalogue and the
+# per-draft-level reference genomes are bundled similarly, but under
+# dependencies/resistance_catalog/ and dependencies/draft_genomes/ - read
+# directly via pipeline_dir, not through this function.)
 
 #' Resolve the path to a bundled reference-data file
 #'
