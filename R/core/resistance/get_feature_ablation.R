@@ -95,6 +95,17 @@ get_feature_ablation = function(uncovered,
     for (i in seq_len(length(variant))) {
       region = variant[i] |> stringr::str_replace("_deletion", "")
       drug = res_region$Drug[res_region$GeneName==region]
+      # "FQ" (fluoroquinolone) is a grouping label in res_region$Drug, not
+      # a real drug code - there's no "FQ_Conf_Grade" column, only
+      # "LFX_Conf_Grade"/"MXF_Conf_Grade". get_drug_conf() already expands
+      # it the same way; without this, b[i, "FQ_Conf_Grade"] <- ... on a
+      # data.frame silently creates a brand new column (unlike a matrix,
+      # which would error) - confirmed directly: this is what broke
+      # rbind(a, b) below with "numbers of columns of arguments do not
+      # match" the first time a real sample had an uncovered region
+      # (glpK_upstream, here) whose only associated drug is "FQ".
+      if ("FQ" %in% drug)
+        drug = setdiff(union(drug, c("LFX", "MXF")), "FQ")
       b[i, paste(drug, "Conf_Grade", sep = "_")] = "3) Unfamiliar mutation"
     }
     a = rbind(a,b)

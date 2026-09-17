@@ -71,7 +71,13 @@ get_drug_conf = function(mut_table,
       }
       # Non-silent variants in RRDR of rpoB
       if (any(pos %in% rrdr)) {
-        drug_conf[i, "RIF_Conf_Grade"] = "2) Assoc w R - Interim"
+        # "RIF", not "RIF_Conf_Grade": drug_conf's columns are still the
+        # bare drug codes at this point in the loop (see dimnames above) -
+        # the "_Conf_Grade" suffix is only added afterwards, once, via
+        # colnames(drug_conf) below. Confirmed directly: indexing by the
+        # suffixed name here throws "subscript out of bounds" the moment a
+        # mutation actually falls in the RRDR.
+        drug_conf[i, "RIF"] = "2) Assoc w R - Interim"
         next
       }
       # All other new mutations get a confidence grade of 3
