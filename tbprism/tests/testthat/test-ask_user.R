@@ -2,27 +2,71 @@
 # non-interactive session, ask_user() used to silently return "" for a
 # text prompt, silently pick the first option for a choice prompt, or
 # crash with an unhelpful "Invalid selection." - depending on the prompt
-# type and the environment's GUI backend. It now fails loudly and
-# consistently via log_abort(), whose actual thrown condition carries no
-# message (log_abort logs the real message, then stop("")) - so these
-# check the logged output, not the condition message. These tests run
-# non-interactively (as all testthat runs do), so interactive() is
-# reliably FALSE here.
+# type and the environment's GUI backend. It failed loudly and
+# consistently via log_abort() instead - whose actual thrown condition
+# carries no message (log_abort logs the real message, then stop("")) -
+# so these check the logged output, not the condition message.
+#
+# Then on 2026-09-18: that fix assumed a non-interactive session meant
+# nobody could possibly answer at all, which turned out to be wrong -
+# readline()/svDialogs don't work under Rscript regardless of a real
+# terminal being attached, but a human genuinely can answer via stdin
+# (e.g. `docker run -i`) even though interactive() reports FALSE.
+# ask_user() now only aborts when stdin *also* has nothing to give (see
+# read_stdin_line()).
+#
+# read_stdin_line() is mocked throughout, rather than any test here
+# touching the real process stdin - confirmed directly (the hard way)
+# that doing so is genuinely unsafe: even just calling ask_user() once
+# with expect_error() left the real stdin connection in a state that
+# broke unrelated readLines(con = "stdin") calls in *later*, unrelated
+# test files run in the same devtools::test() session, and - separately -
+# a real stdin left merely open-but-idle (not explicitly closed) makes
+# read_stdin_line() block forever, which would hang a real CI run outright
+# rather than just fail it. Mocking sidesteps both problems and matches
+# this test suite's one other precedent for it (test-io_ensure_mtbseq_ref.R).
 
-test_that("ask_user aborts with a clear logged message for a plain text prompt", {
+test_that("ask_user aborts with a clear logged message for a plain text prompt when nobody answers", {
+  testthat::local_mocked_bindings(read_stdin_line = function(prompt) NA_character_)
   log = local_log_capture()
   expect_error(ask_user(msg = "Please enter sequencing run name"))
-  expect_true(any(grepl("non-interactively", log())))
+  expect_true(any(grepl("nobody answered", log())))
 })
 
-test_that("ask_user aborts with a clear logged message for a choice prompt", {
+test_that("ask_user aborts with a clear logged message for a choice prompt when nobody answers", {
+  testthat::local_mocked_bindings(read_stdin_line = function(prompt) NA_character_)
   log = local_log_capture()
   expect_error(ask_user(msg = "Include failed samples?", options = c("No", "Yes")))
-  expect_true(any(grepl("non-interactively", log())))
+  expect_true(any(grepl("nobody answered", log())))
 })
 
-test_that("ask_user aborts with a clear logged message for a date prompt", {
+test_that("ask_user aborts with a clear logged message for a date prompt when nobody answers", {
+  testthat::local_mocked_bindings(read_stdin_line = function(prompt) NA_character_)
   log = local_log_capture()
   expect_error(ask_user(msg = "Please enter sequencing date", datatype = "date"))
-  expect_true(any(grepl("non-interactively", log())))
+  expect_true(any(grepl("nobody answered", log())))
+})
+
+test_that("ask_user returns a real choice-prompt answer given via stdin", {
+  testthat::local_mocked_bindings(read_stdin_line = function(prompt) "2")
+  result = ask_user(msg = "Pick one", options = c("A", "B"))
+  expect_equal(result, "B")
+})
+
+test_that("ask_user returns a real text-prompt answer given via stdin", {
+  testthat::local_mocked_bindings(read_stdin_line = function(prompt) "my_run_name")
+  result = ask_user(msg = "Enter run name")
+  expect_equal(result, "my_run_name")
+})
+
+test_that("ask_user returns a real date-prompt answer given via stdin", {
+  testthat::local_mocked_bindings(read_stdin_line = function(prompt) "2026-01-15")
+  result = ask_user(msg = "Enter date", datatype = "date")
+  expect_equal(result, as.Date("2026-01-15"))
+})
+
+test_that("ask_user returns a real number-prompt answer given via stdin", {
+  testthat::local_mocked_bindings(read_stdin_line = function(prompt) "42")
+  result = ask_user(msg = "Enter a number", datatype = "number")
+  expect_equal(result, 42)
 })

@@ -9,12 +9,13 @@
 #'   files in `inst/dependencies/` (see [load_config()]). The confirmation
 #'   prompt below is skipped when `config$parameters$delete_temp_dirs_policy`
 #'   is `"auto_confirm"`, and deletion is skipped entirely when it is
-#'   `"skip"`; any other value (including unset) falls back to the
-#'   interactive prompt in an interactive session, or - since there's
-#'   nobody there to answer it - to leaving the directories in place (with
-#'   a logged explanation of how to change that) in a non-interactive one
-#'   (Docker, batch job, HPC queue), which is why this step is a no-op
-#'   when run unattended unless the policy is set explicitly.
+#'   `"skip"`; any other value (including unset) prompts on stdin (see
+#'   `read_yes_no()`) - under `Rscript`/Docker this only actually reaches
+#'   a human if stdin is connected to something (e.g. `docker run -i`);
+#'   with nothing connected, it falls back to leaving the directories in
+#'   place (with a logged explanation of how to change that), which is why
+#'   this step is a no-op when run fully unattended unless the policy is
+#'   set explicitly.
 #' @param temp_dirs Character vector of directory names (relative to the
 #'   project directory) to delete. Defaults to `c("snakemake_logs", "Mpileup",
 #'   "Bam", "Trimmed", "GATK_Bam")`.
@@ -114,34 +115,34 @@ step_delete_temp_dirs <- function(config,
     policy = "ask_user"
   }
 
-  # A human isn't there to answer in a non-interactive session (Docker,
-  # batch job, HPC queue) - readline() itself doesn't block there, it just
-  # returns "" immediately, which used to look exactly like the user had
-  # been asked and said "no" (a silent "Deletion cancelled" with no
-  # indication why, confirmed directly to be exactly what a real Docker
-  # run produces). Falling back to leaving the directories in place - the
-  # safe choice for something this hard to undo - with a clear explanation
-  # of how to change that, rather than aborting the whole run over a
-  # disk-cleanup step that isn't load-bearing for pipeline correctness
-  # (unlike ask_user()'s other call sites, which do abort non-interactively
-  # - this one is deliberately more forgiving).
-  if (policy == "ask_user" && !interactive()) {
-    logger::log_warn(paste(
-      "delete_temp_dirs_policy is 'ask_user' (the default) but this",
-      "session is not interactive, so nobody can actually answer the",
-      "deletion prompt below - set it to 'auto_confirm' in parameters.yml",
-      "to delete these directories automatically instead, or to 'skip' to",
-      "leave them in place without this message. Leaving them in place",
-      "for now."))
-    policy = "skip"
-  }
-
   proceed = switch(policy,
     auto_confirm = TRUE,
     skip = FALSE,
     ask_user = {
-      answer <- readline(prompt = "Proceed? [y/N]: ")
-      tolower(answer) %in% c("y", "yes")
+      answer = read_yes_no("Proceed? [y/N]: ")
+      # NA: stdin had nothing to read at all (see read_yes_no()) - nobody
+      # was there to answer, whether this is a real interactive session or
+      # not (confirmed directly: `docker run -i`, keeping stdin connected
+      # and readable, is what actually lets someone answer here; without
+      # it stdin is closed immediately, same as any other unattended run).
+      # Falling back to leaving the directories in place - the safe choice
+      # for something this hard to undo - with a clear explanation of how
+      # to change that, rather than aborting the whole run over a
+      # disk-cleanup step that isn't load-bearing for pipeline correctness
+      # (unlike ask_user()'s other call sites, which do abort when nobody
+      # can answer - this one is deliberately more forgiving).
+      if (is.na(answer)) {
+        logger::log_warn(paste(
+          "delete_temp_dirs_policy is 'ask_user' (the default), but",
+          "nothing answered the deletion prompt above - if you're running",
+          "this in Docker, add -i to `docker run` (or -it for a normal",
+          "terminal prompt) so there's a real stdin to read an answer",
+          "from, or set delete_temp_dirs_policy to 'auto_confirm' in",
+          "parameters.yml to delete these directories automatically",
+          "instead, or to 'skip' to leave them in place without this",
+          "message. Leaving them in place for now."))
+        FALSE
+      } else answer
     }
   )
 

@@ -1,53 +1,79 @@
+# interactive() reliably tells apart a genuine interactive R session
+# (RStudio, a real terminal REPL) from a batch-run one (Rscript, R CMD
+# BATCH, Docker) - that part was never in question. What's not true is
+# the assumption this function used to make from that: that a
+# non-interactive session means nobody is there to answer at all. Under
+# Rscript there's no way to make svDialogs (needs a real display) or
+# readline() (silently doesn't read stdin there - see read_yes_no.R) work
+# regardless, but a real human absolutely can be on the other end of
+# stdin (e.g. `docker run -i`) even though interactive() reports FALSE -
+# readLines(con = "stdin", n = 1) reads that correctly either way. So:
+# interactive() still decides *how* to ask (a GUI popup vs. a stdin
+# prompt), not *whether* asking is worth attempting.
+ask_user_no_answer = function(step, msg) {
+  log_abort(step_name = step,
+            msg = paste0(
+              "This step needs a human decision, but nobody answered:\n", msg,
+              "\nIf you're running this in Docker or another batch",
+              " context, add -i to `docker run` (or run it from a real",
+              " terminal) so there's a real stdin to answer from, or set",
+              " the relevant policy parameter in parameters.yml to a",
+              " non-interactive value."))
+}
+
 ask_user = function(msg, options = NULL, datatype = "text", step = "") {
 
   msg = paste(msg, collapse = "\n")
 
-  # In a non-interactive session (a batch/HPC job, Rscript with no TTY)
-  # there is nobody to answer, and the various fallbacks below behave
-  # inconsistently without a real interactive backend: svDialogs can throw,
-  # return silently, or fall through to readline(), which itself returns
-  # "" immediately instead of blocking. Failing loudly up front - the same
-  # way every other config-driven decision point in this pipeline does -
-  # is far more predictable than relying on any of those fallbacks.
-  if (!interactive()) {
-    log_abort(step_name = step,
-              msg = paste0(
-                "This step needs a human decision, but R is running ",
-                "non-interactively so nobody can answer:\n", msg,
-                "\nSet the relevant policy parameter in parameters.yml to ",
-                "a non-interactive value, or run this step interactively."))
-  }
-
   if (!is.null(options)) {
-    raw = tryCatch(
-      svDialogs::dlgList(options, title = msg)$res,
-      error = function(e) {
-        cat(msg, "\n")
-        for (i in seq_along(options)) cat(i, ":", options[i], "\n")
-        idx = suppressWarnings(as.integer(readline("Enter number: ")))
-        if (is.na(idx) || idx < 1 || idx > length(options)) stop("Invalid selection.")
-        options[idx]
-      }
-    )
-    # if (length(raw) == 0) stop("No option selected.")
+    if (interactive()) {
+      raw = tryCatch(
+        svDialogs::dlgList(options, title = msg)$res,
+        error = function(e) {
+          cat(msg, "\n")
+          for (i in seq_along(options)) cat(i, ":", options[i], "\n")
+          idx = suppressWarnings(as.integer(readline("Enter number: ")))
+          if (is.na(idx) || idx < 1 || idx > length(options)) stop("Invalid selection.")
+          options[idx]
+        }
+      )
+    } else {
+      cat(msg, "\n")
+      for (i in seq_along(options)) cat(i, ":", options[i], "\n")
+      answer = read_stdin_line("Enter number: ")
+      if (is.na(answer)) ask_user_no_answer(step, msg)
+      idx = suppressWarnings(as.integer(answer))
+      if (is.na(idx) || idx < 1 || idx > length(options)) stop("Invalid selection.")
+      raw = options[idx]
+    }
     if (length(raw) == 0) log_user_no_choice(step_name = step)
     return(raw)
   }
-  
+
   if (datatype == "date") {
-    raw = tryCatch(
-      svDialogs::dlg_form(title = msg, "Select date:DT" = Sys.Date())$res,
-      error = function(e) readline(paste0(msg, " "))
-    )
+    if (interactive()) {
+      raw = tryCatch(
+        svDialogs::dlg_form(title = msg, "Select date:DT" = Sys.Date())$res,
+        error = function(e) readline(paste0(msg, " "))
+      )
+    } else {
+      raw = read_stdin_line(paste0(msg, " "))
+      if (is.na(raw)) ask_user_no_answer(step, msg)
+    }
     value = suppressWarnings(as.Date(raw))
     if (is.na(value)) stop(paste("Expected a date (YYYY-MM-DD), got:", raw))
     return(value)
   }
 
-  raw = tryCatch(
-    svDialogs::dlgInput(msg)$res,
-    error = function(e) readline(paste0(msg, " "))
-  )
+  if (interactive()) {
+    raw = tryCatch(
+      svDialogs::dlgInput(msg)$res,
+      error = function(e) readline(paste0(msg, " "))
+    )
+  } else {
+    raw = read_stdin_line(paste0(msg, " "))
+    if (is.na(raw)) ask_user_no_answer(step, msg)
+  }
   if (is.null(raw)) stop("No input provided.")
 
   if (datatype == "number") {
