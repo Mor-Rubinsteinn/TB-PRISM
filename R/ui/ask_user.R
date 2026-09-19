@@ -10,15 +10,28 @@
 # readLines(con = "stdin", n = 1) reads that correctly either way. So:
 # interactive() still decides *how* to ask (a GUI popup vs. a stdin
 # prompt), not *whether* asking is worth attempting.
+# Raises a condition of class "tbprism_ask_user_no_answer", not just a plain
+# error via log_abort(): a few call sites (mtb_include_policy,
+# comparative_analysis_include_policy, already_in_ca) deliberately want to
+# catch specifically this - and only this - failure mode and fall back to a
+# policy-specific default instead of aborting the whole run, the same way
+# they already did before ask_user() could ask over stdin at all. Every
+# other call site doesn't catch this class, so it still propagates up and
+# aborts exactly as before.
 ask_user_no_answer = function(step, msg) {
-  log_abort(step_name = step,
-            msg = paste0(
-              "This step needs a human decision, but nobody answered:\n", msg,
-              "\nIf you're running this in Docker or another batch",
-              " context, add -i to `docker run` (or run it from a real",
-              " terminal) so there's a real stdin to answer from, or set",
-              " the relevant policy parameter in parameters.yml to a",
-              " non-interactive value."))
+  full_msg = paste0(
+    "This step needs a human decision, but nobody answered:\n", msg,
+    "\nIf you're running this in Docker or another batch",
+    " context, add -i to `docker run` (or run it from a real",
+    " terminal) so there's a real stdin to answer from, or set",
+    " the relevant policy parameter in parameters.yml to a",
+    " non-interactive value.")
+  logger::log_error(full_msg)
+  logger::log_info(paste("--Abort", step, "---\n \n "))
+  stop(structure(
+    class = c("tbprism_ask_user_no_answer", "error", "condition"),
+    list(message = full_msg, call = sys.call(-1))
+  ))
 }
 
 ask_user = function(msg, options = NULL, datatype = "text", step = "") {

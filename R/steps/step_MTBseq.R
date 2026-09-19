@@ -90,24 +90,27 @@ step_MTBseq <- function(config,
   # 6. Deciding whether to include samples that were marked not suitable
   if (sum(!good) >0) {
     mtb_include_policy = config$parameters$mtb_include_policy
-    # A human isn't there to answer in a non-interactive (batch/HPC)
-    # session, so falling back to "skip" - the same as if that had been
-    # configured - rather than aborting the whole run over samples that
-    # only failed a QC cutoff.
-    if (mtb_include_policy == "ask_user" && !interactive()) {
-      logger::log_warn(paste(c(
-        "mtb_include_policy is 'ask_user' but this session is not",
-        "interactive; skipping the samples that failed QC instead of asking:",
-        metadata$ID[!good]), collapse = "\n"))
-      mtb_include_policy = "skip"
-    }
+    # ask_user() can genuinely ask over stdin even when interactive() is
+    # FALSE (e.g. `docker run -i`) - see ask_user.R - so this always tries
+    # asking rather than assuming a non-interactive session means nobody's
+    # there. If nobody actually answers within the timeout, falling back to
+    # "skip" - the same as if that had been configured - rather than
+    # aborting the whole run over samples that only failed a QC cutoff.
     samples2take = switch(mtb_include_policy,
                           skip = metadata$ID[good],
                           takeall = metadata$ID,
                           quit = quit(),
-                          ask_user = ask_user_mtbseq_samples(id = metadata$ID,
-                                                             good = good,
-                                                             failed_msg = failed),
+                          ask_user = tryCatch(
+                            ask_user_mtbseq_samples(id = metadata$ID,
+                                                    good = good,
+                                                    failed_msg = failed),
+                            tbprism_ask_user_no_answer = function(e) {
+                              logger::log_warn(paste(c(
+                                "mtb_include_policy is 'ask_user' but nobody",
+                                "answered; skipping the samples that failed QC",
+                                "instead:", metadata$ID[!good]), collapse = "\n"))
+                              metadata$ID[good]
+                            }),
                           stop("Invalid mtb_include_policy: ", mtb_include_policy)
     )
   } else samples2take = metadata$ID

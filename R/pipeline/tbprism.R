@@ -246,14 +246,16 @@ load_config <- function(pipeline_dir = system.file(package = "tbprism")) {
 # works. Also sets the env var for the current session via Sys.setenv(), so
 # it takes effect immediately without needing a restart.
 #
-# Non-interactive sessions (Docker, CI, cron) have nobody to ask, so this
-# fails loudly instead with a message naming `env_var` specifically -
-# checked here rather than left to ask_user()'s own interactive() guard,
-# whose generic "set the relevant policy parameter in parameters.yml"
-# message doesn't name the actual variable to set - rather than silently
-# proceeding with a placeholder/invalid path that would only surface as a
-# confusing error much later, the first time some step actually tries to
-# use it.
+# ask_user() can genuinely ask over stdin even when interactive() is FALSE
+# (e.g. `docker run -i`) - see ask_user.R - so this always tries asking
+# rather than assuming a non-interactive session means nobody's there. If
+# nobody actually answers (a Docker/CI/cron run with no stdin, or `-i` used
+# unattended), this fails loudly with a message naming `env_var`
+# specifically - caught here rather than left to ask_user()'s own generic
+# "set the relevant policy parameter in parameters.yml" message, which
+# doesn't name the actual variable to set - rather than silently proceeding
+# with a placeholder/invalid path that would only surface as a confusing
+# error much later, the first time some step actually tries to use it.
 #
 # `create_if_missing`: master_dir is just a directory the pipeline writes
 # into, so an interactive session can be offered to create it on the spot.
@@ -266,15 +268,16 @@ resolve_config_path = function(value, placeholder, env_var, prompt_msg,
   needs_setup = identical(value, placeholder) || !valid(value)
   if (!needs_setup) return(value)
 
-  if (!interactive())
-    log_abort(step_name = "Configuration", msg = paste0(
-      env_var, " is not configured (its tracked default is still a ",
-      "placeholder, or doesn't point at something valid), and this ",
-      "session is non-interactive so nobody can be asked to set it now. ",
-      "Set the ", env_var, " environment variable before running ",
-      "non-interactively (Docker, CI, a batch job)."))
-
-  path = ask_user(prompt_msg, step = "Configuration")
+  path = tryCatch(
+    ask_user(prompt_msg, step = "Configuration"),
+    tbprism_ask_user_no_answer = function(e) {
+      log_abort(step_name = "Configuration", msg = paste0(
+        env_var, " is not configured (its tracked default is still a ",
+        "placeholder, or doesn't point at something valid), and nobody ",
+        "answered when asked for a value. Set the ", env_var,
+        " environment variable before running non-interactively (Docker, ",
+        "CI, a batch job)."))
+    })
   path = path.expand(path)
 
   if (create_if_missing && !dir.exists(path)) {

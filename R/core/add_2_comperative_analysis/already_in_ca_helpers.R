@@ -130,10 +130,9 @@ announce_prev_results = function(prev_dir) {
 #' already have comparative-analysis files from a previous run, based on
 #' `already_in_ca`: `"skip"` drops them from `metadata`, `"replace"` keeps
 #' them (so this run's freshly-computed files overwrite the old ones),
-#' `"ask_user"` interactively asks which to keep (see
-#' [ask_user_already_ca()]), and `"quit"` aborts entirely. When
-#' `already_in_ca` is `"ask_user"` but the session isn't interactive (e.g.
-#' a batch/HPC run), there's no one to answer, so this falls back to
+#' `"ask_user"` asks which to keep (see [ask_user_already_ca()], over a
+#' GUI popup or stdin), and `"quit"` aborts entirely. When `already_in_ca`
+#' is `"ask_user"` but nobody actually answers, this falls back to
 #' `"replace"` with a warning rather than aborting over a sample that has
 #' simply been re-analyzed.
 #'
@@ -148,24 +147,28 @@ announce_prev_results = function(prev_dir) {
 #' @noRd
 already_in_ca_decide = function(metadata, prev_dir, already_in_ca) {
 
-  # A human isn't there to answer in a non-interactive (batch/HPC) session,
-  # so falling back to "replace" - the current run's freshly-computed
-  # results overwrite whatever an earlier run added - rather than aborting
-  # over a sample that's simply been re-analyzed.
-  if (already_in_ca == "ask_user" && !interactive()) {
-    logger::log_warn(paste(c(
-      "already_in_ca is 'ask_user' but this session is not interactive;",
-      "replacing the previous comparative-analysis results instead of",
-      "asking, for:", names(prev_dir)), collapse = "\n"))
-    already_in_ca = "replace"
-  }
-
+  # ask_user() can genuinely ask over stdin even when interactive() is
+  # FALSE (e.g. `docker run -i`) - see ask_user.R - so this always tries
+  # asking rather than assuming a non-interactive session means nobody's
+  # there. If nobody actually answers within the timeout, falling back to
+  # "replace" - the current run's freshly-computed results overwrite
+  # whatever an earlier run added - rather than aborting over a sample
+  # that's simply been re-analyzed.
   metadata = switch (already_in_ca,
                      "skip" = metadata[!metadata$ID %in% names(prev_dir), ],
                      "replace" = metadata,
                      "ask_user" = metadata[metadata$ID %in%
-                                             ask_user_already_ca(ids = metadata$ID,
-                                                                 prev_dir = prev_dir), ],
+                                             tryCatch(
+                                               ask_user_already_ca(ids = metadata$ID,
+                                                                   prev_dir = prev_dir),
+                                               tbprism_ask_user_no_answer = function(e) {
+                                                 logger::log_warn(paste(c(
+                                                   "already_in_ca is 'ask_user' but nobody",
+                                                   "answered; replacing the previous",
+                                                   "comparative-analysis results instead,",
+                                                   "for:", names(prev_dir)), collapse = "\n"))
+                                                 metadata$ID
+                                               }), ],
                      "quit" = stop("Aborting: sample already in comparative analysis."),
                      stop("Invalid choice of policy for samples already added to comparative analysis")
   )
