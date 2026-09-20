@@ -221,6 +221,40 @@ load_resistance_catalogs = function(config, pipeline_dir) {
   )
 }
 
+# Splits a set of newly-found mutations (one row per distinct nucleotide
+# signature) into what the mutation catalog needs (every row, unchanged)
+# and what the variant catalog needs (one row per distinct variant).
+# Several different mutations can cause the same variant - e.g. a
+# multi-nucleotide substitution can decompose into several distinct
+# position/ref/alt signatures that all happen to annotate to the same
+# codon-level protein change, so they share one `variant` value - and each
+# of those mutations still needs its own row in the mutation catalog, even
+# though the variant they all cause only needs one row in the variant
+# catalog.
+#
+# Bug this guards against (found via real production data, 2026-09-20): a
+# single earlier version of update_local_mutation_catalogs() deduped its
+# newv_table by `variant` before using it for BOTH catalogs - correct for
+# the variant catalog, but it also silently dropped every mutation but the
+# first for any variant reached more than one way within the same sample,
+# so those dropped mutations were never added to the mutation catalog at
+# all. Any later sample whose only matching mutation for that variant was
+# one of the dropped ones then failed find_mutations_in_mcatalog()'s
+# exact-signature lookup and aborted the whole batch - confirmed directly:
+# an MNV block substitution in a real sample decomposed into 4 distinct
+# signatures that all annotated to "PPE35_p.AlaMet516ThrThr", 3 of which
+# never made it into the catalog.
+#
+# newv_table: newly-found mutations, one row per distinct position/ref/alt
+# signature (already deduped by signature, not yet by variant), with a
+# `variant` column. Returns a list with `mutation_rows` (newv_table
+# unchanged - the mutation catalog's new rows) and `variant_rows`
+# (newv_table deduped by `variant` - the variant catalog's new rows).
+split_new_variants_and_mutations = function(newv_table) {
+  list(mutation_rows = newv_table,
+       variant_rows = newv_table[!duplicated(newv_table$variant), ])
+}
+
 # 6. Adding new mutations to the local catalog. var_files are per-sample
 # vcf files covering ALL mutations in resistance-relevant regions,
 # annotated with SnpEff - find_new_mutations() (called below, per file)
@@ -294,16 +328,20 @@ update_local_mutation_catalogs = function(local_vcatalog_file,
   oldv_table = oldv_table[!duplicated(oldv_signature), ]
   newv_signature = get_mutation_signature(newv_table)
   newv_table = newv_table[!duplicated(newv_signature), ]
-  # Also dedup by variant, not just by nucleotide-level signature: two
-  # distinct samples processed in this same run can each introduce a
-  # different signature (position/ref/alt) that happens to resolve to the
-  # same new variant (e.g. two different codon changes both producing
-  # "rpoB Ser441Leu" for the first time) - signature-only dedup lets both
-  # rows through, silently violating the catalog's variant-uniqueness
-  # invariant (vcatalog is loaded above with
-  # vcatalog[!duplicated(vcatalog$variant), ], and lookups elsewhere like
-  # mutations_2_catalog()'s take the first match, assuming at most one).
-  newv_table = newv_table[!duplicated(newv_table$variant), ]
+
+  # Splitting into the two different tables update_local_mutation_catalogs()
+  # writes: the mutation catalog needs one row per distinct mutation
+  # (nucleotide signature), even when several different mutations cause
+  # the same variant - the variant catalog needs exactly the opposite, one
+  # row per distinct variant, regardless of how many mutations cause it.
+  # newv_table (still one row per distinct signature at this point) is
+  # exactly what the mutation catalog needs, captured here before the
+  # variant-level dedup right below - see split_new_variants_and_mutations()
+  # for why deduping newv_table by variant first, then reusing it for both
+  # purposes, silently dropped real mutations from the mutation catalog.
+  split = split_new_variants_and_mutations(newv_table)
+  new_mutations_table = split$mutation_rows
+  newv_table = split$variant_rows
 
   # Updating the catalog of variants
   io_write_tsv(df = newv_table, filename = local_vcatalog_file,
@@ -311,7 +349,7 @@ update_local_mutation_catalogs = function(local_vcatalog_file,
   vcatalog = rbind(vcatalog, newv_table)
 
   # Updating the catalog of mutations
-  newm_table = rbind(newv_table, oldv_table)
+  newm_table = rbind(new_mutations_table, oldv_table)
   if (nrow(newm_table) > 0) {
     newm_signature = get_mutation_signature(newm_table)
     newm_table = newm_table[!duplicated(newm_signature), ]
