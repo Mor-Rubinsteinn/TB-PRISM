@@ -61,6 +61,18 @@ correct_vcfinfo = function(vcfinfo,
                            res_region = empty_region_table,
                            h37rv) {
 
+  # .allele_group: one unique value per distinct allele call, before any
+  # splitting - see check_cov_freq()'s own comment for why this exists and
+  # is checked, not summed, there. split_consecutives() preserves this
+  # (and every other column) unchanged across the sibling rows it creates
+  # from one call, by construction (it duplicates the whole row and only
+  # overwrites POS/REF/ALT/Gene_ID/Gene_Name) - only split_alleles() needs
+  # to assign fresh values explicitly, since its whole job is to turn one
+  # row into several *distinct* alleles. Dropped again below, after
+  # check_cov_freq() - purely internal bookkeeping, never meant to leak
+  # into the returned table.
+  vcfinfo$.allele_group = seq_len(nrow(vcfinfo))
+
   # Ignore T 761152 -> A mutation
   vcfinfo = ignore_761152(vcfinfo)
 
@@ -85,6 +97,7 @@ correct_vcfinfo = function(vcfinfo,
   # Checking that after splitting multi-allels and consecutive codons,
   # the frequency and coverage are legit
   check_cov_freq(vcfinfo)
+  vcfinfo$.allele_group = NULL
 
   x = get_mutation_signature(vcfinfo)
   vcfinfo = vcfinfo[!duplicated(x), ]
@@ -123,6 +136,16 @@ split_alleles <- function(vcfinfo) {
       a[jcol] <- lapply(a[jcol], function(x) c(x, rep(x[1], n-j)))
     }
     a <- data.frame(a)
+    # Each of these n rows is now a genuinely distinct allele (not a
+    # sibling piece of the same call, unlike split_consecutives()'s later
+    # splitting) - giving each its own .allele_group value, instead of
+    # letting the generic recycling above just repeat the original row's
+    # single value onto all of them, is what lets check_cov_freq() later
+    # tell "two different alleles overlapping this position" (sum their
+    # frequencies) apart from "two pieces of the same allele overlapping
+    # this position" (don't).
+    if (".allele_group" %in% names(a))
+      a$.allele_group = paste(a$.allele_group, seq_len(nrow(a)), sep = "_")
     if ("ANN" %in% names(vcfinfo)) {
       a <- split_alleles_annotation(a, ann)
     } else
@@ -300,12 +323,24 @@ add_freq_cov = function(vcfinfo) {
 #' produced several rows covering overlapping genomic positions, this
 #' verifies the invariants that should still hold: every row overlapping a
 #' given position must report the same coverage depth, and the frequencies
-#' of all alleles overlapping a position must not sum to (meaningfully)
+#' of all *alleles* overlapping a position must not sum to (meaningfully)
 #' more than 1. Violations indicate a bug in the splitting logic upstream,
 #' so both checks error rather than silently continuing.
 #'
+#' The frequency sum is taken once per distinct `.allele_group`, not once
+#' per row: split_consecutives() can turn one allele's multi-base call
+#' into several sibling rows covering different (but, for a wide call,
+#' sometimes still mutually overlapping-with-another-allele's-rows)
+#' sub-ranges, and every sibling still carries that one allele's full,
+#' undivided frequency - summing every row directly, as this used to,
+#' counted that one allele's frequency once per sibling instead of once
+#' per allele, and falsely flagged a real multi-allele call as
+#' inconsistent (confirmed directly against real production data,
+#' 2026-10-01: a 2-allele, 14-base call split into same-position sibling
+#' rows this way).
+#'
 #' @param vcfinfo A parsed, corrected vcf info data.frame with `POS`, `REF`,
-#'   `COV`, `FREQ` columns.
+#'   `COV`, `FREQ`, `.allele_group` columns.
 #' @return `NULL`, invisibly (called for its side-effect of erroring on
 #'   inconsistency).
 #' @noRd
@@ -317,7 +352,9 @@ check_cov_freq = function(vcfinfo) {
     if (!all(vcfinfo$COV[i] == vcfinfo$COV[j]))
       stop(paste("Position", paste(pos[[i]], collapse = ","),
                  "appears multiple times with different coverages"))
-    freq = sum(as.numeric(vcfinfo$FREQ[j]))
+    groups = unique(vcfinfo$.allele_group[j])
+    freq = sum(sapply(groups, function(g)
+      as.numeric(vcfinfo$FREQ[vcfinfo$.allele_group == g][1])))
     if (freq - 1 > 0.05)
       stop(paste("The sum of frequencies of all alelles in position",
                  paste(pos[[i]], collapse = ","), "is greater than 1"))
