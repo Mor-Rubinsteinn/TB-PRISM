@@ -203,12 +203,7 @@ step_find_clusters = function(config,
       } else {
         cluster_all = group[0, ]
       }
-      all_grouped = merge_groups(list(cluster_all[cluster_all$group != "ungrouped", ], 
-                       group[group$group != "ungrouped", ]))
-      all_ungrouped = merge(cluster_all[cluster_all$group == "ungrouped", ], 
-                        group[group$group == "ungrouped", ], all = TRUE)
-      
-      cluster_all = rbind(all_grouped, all_ungrouped)
+      cluster_all = merge_cluster_tables(cluster_all, group)
       io_update_table(df = cluster_all,
                       filename = cluster_all_file,
                       max_backups = config$parameters$max_backups)

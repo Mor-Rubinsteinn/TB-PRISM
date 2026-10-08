@@ -359,6 +359,32 @@ run_comparative_analysis = function(sample_id,
   return(tbjointcmd)
 }
 
+#' Fold one run's id/group table into the master all-runs cluster table
+#'
+#' Grouped rows from both tables are merged via [merge_groups()]. Ungrouped
+#' rows (`group == "ungrouped"`) from both are unioned - but only for ids
+#' that don't end up in any group. A sample that was ungrouped in an earlier
+#' run can join a group in a later one (a new sample turns out to be close
+#' to it); its stale "ungrouped" row must go then, otherwise the master
+#' table lists it twice, once grouped and once ungrouped (found in real
+#' data, 2026-10-08: 9 samples of a 251-row table, each ungrouped until a
+#' later batch put it in a group).
+#'
+#' @param cluster_all The master id/group table so far (may be 0-row).
+#' @param group This run's id/group table, including its `"ungrouped"`
+#'   rows.
+#' @return A data.frame with columns `id` and `group`: grouped rows first,
+#'   then ungrouped rows, every id appearing exactly once.
+#' @noRd
+merge_cluster_tables = function(cluster_all, group) {
+  all_grouped = merge_groups(list(cluster_all[cluster_all$group != "ungrouped", ],
+                                  group[group$group != "ungrouped", ]))
+  all_ungrouped = merge(cluster_all[cluster_all$group == "ungrouped", ],
+                        group[group$group == "ungrouped", ], all = TRUE)
+  all_ungrouped = all_ungrouped[!all_ungrouped$id %in% all_grouped$id, ]
+  rbind(all_grouped, all_ungrouped)
+}
+
 #' Merge multiple id/group tables into one, renumbering and unioning as needed
 #'
 #' Combines a list of `id`/`group` data.frames (each using its own
