@@ -103,5 +103,9 @@ check_annotations = function(kraken_summary, cutoffs) {
     failed = paste(failed, taxonok$failed)
     failed[taxonok$good] = paste(failed[taxonok$good], percentnok$failed[taxonok$good])
   }
+  if (! "species" %in% names(cutoffs)) {
+    failed[!good] = paste0(failed[!good]," Most abundant species is", 
+                          kraken_summary[["1st species"]][!good], ".")
+  }
   return(list(good = good, failed = failed))
 }
