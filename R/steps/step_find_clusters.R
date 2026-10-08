@@ -177,8 +177,7 @@ step_find_clusters = function(config,
   if (nrow(group) <= 1) group = empty_group
   
   # Adding information about ungrouped samples
-  ungrouped = data.frame(id = setdiff(sample_id_new_all$id, group$id), group = "ungrouped")
-  group = rbind(group, ungrouped)
+  group = add_ungrouped_ids(group, sample_id_new_all$id)
   
   
   cluster_all_file = file.path(

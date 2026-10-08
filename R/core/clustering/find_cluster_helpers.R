@@ -359,6 +359,28 @@ run_comparative_analysis = function(sample_id,
   return(tbjointcmd)
 }
 
+#' Append an "ungrouped" row for every new sample that ended up in no group
+#'
+#' `data.frame(id = <no ids>, group = "ungrouped")` is an error in R
+#' ("arguments imply differing number of rows: 0, 1") because the length-1
+#' `group` can't be recycled against a zero-length `id`. That used to abort
+#' cluster detection exactly when every new sample had clustered with
+#' others - found in a real single-sample run (Oxfordshire_2014, ERR400306),
+#' which clustered with older samples and so left nothing ungrouped. It
+#' only ever worked when at least one new sample happened to be ungrouped.
+#'
+#' @param group This run's id/group table (grouped samples only).
+#' @param new_ids Character vector of all the run's new sample ids.
+#' @return `group` with one `"ungrouped"` row appended per id in `new_ids`
+#'   that isn't in `group$id`; unchanged if there are none.
+#' @noRd
+add_ungrouped_ids = function(group, new_ids) {
+  ids = setdiff(new_ids, group$id)
+  ungrouped = data.frame(id = ids, group = rep("ungrouped", length(ids)),
+                         stringsAsFactors = FALSE)
+  rbind(group, ungrouped)
+}
+
 #' Fold one run's id/group table into the master all-runs cluster table
 #'
 #' Grouped rows from both tables are merged via [merge_groups()]. Ungrouped
