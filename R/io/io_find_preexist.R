@@ -35,7 +35,7 @@ io_find_preexist <- function(dir, sampleids, filename_pattern, step_name,
   l = lapply(unlist(filename_pattern), function(fp)
     list.files(dir, pattern = fp, full.names = T))
   l = unlist(l)
-  preexist = lapply(sampleids, function(id) l[grep(id, basename(l))])
+  preexist = lapply(sampleids, function(id) l[filename_has_id(basename(l), id)])
   names(preexist) = sampleids
   ul = unlist(preexist)
   if (sum(duplicated(ul))>0)
@@ -45,6 +45,19 @@ io_find_preexist <- function(dir, sampleids, filename_pattern, step_name,
   if (check_exist)
     preexist = lapply(preexist, check_if_exists, true_path = true_path)
   return(preexist)
+}
+
+# Does each file name start with the sample ID, as a whole token? The ID has
+# to be followed by the end of the name or a character that cannot be part of
+# another ID (not a letter, digit or "-"). Matching the ID as an unanchored
+# regex, as this used to, made "40-19_S6" also claim the files of
+# "240-19_S6", and "ERR1" those of "ERR10" and "ERR1-b".
+#' @noRd
+filename_has_id <- function(filenames, id) {
+  if (length(filenames) == 0) return(logical(0))
+  n = nchar(id)
+  next_char = substr(filenames, n + 1, n + 1)
+  startsWith(filenames, id) & !grepl("[A-Za-z0-9-]", next_char)
 }
 
 #' Get the sample IDs that already have exactly `n` matching pre-existing files
