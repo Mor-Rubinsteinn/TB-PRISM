@@ -381,6 +381,32 @@ add_ungrouped_ids = function(group, new_ids) {
   rbind(group, ungrouped)
 }
 
+#' Relabel one run's id/group table with the master table's cluster names
+#'
+#' Cluster detection numbers a run's clusters from `group_1` on, independent
+#' of the master all-runs table, so the same cluster was called one thing in
+#' the run's own `Clusters/groups.tab` (which the sample reports read) and
+#' another in the master (e.g. a run's `group_1` was the master's `group_4`
+#' - found in real Oxfordshire_2014 data, where this differed for almost
+#' every run). The master keeps its names stable as it grows
+#' ([merge_groups()] only ever adds new numbers or folds into the existing
+#' lowest one), so the run's table is relabelled from it. Only the names
+#' change - the run's membership stays as it is.
+#'
+#' @param group This run's id/group table, including its `"ungrouped"`
+#'   rows.
+#' @param master The master table after this run was folded into it (see
+#'   [merge_cluster_tables()]). Every id in `group` is in it by
+#'   construction.
+#' @return `group` with each id's group name taken from `master`: grouped
+#'   rows sorted by group number, then ungrouped rows.
+#' @noRd
+use_master_group_names = function(group, master) {
+  group$group = master$group[match(group$id, master$id)]
+  rbind(sort_group(group[group$group != "ungrouped", ]),
+        group[group$group == "ungrouped", ])
+}
+
 #' Fold one run's id/group table into the master all-runs cluster table
 #'
 #' Grouped rows from both tables are merged via [merge_groups()]. Ungrouped

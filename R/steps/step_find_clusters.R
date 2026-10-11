@@ -193,7 +193,7 @@ step_find_clusters = function(config,
     # is locked because cluster_all_file is shared across every project's
     # pipeline run: without the lock, two runs updating it concurrently
     # could interleave writes and corrupt it.
-    io_with_lock(cluster_all_file, function() {
+    cluster_all = io_with_lock(cluster_all_file, function() {
       x = io_list_input_files(cluster_all_file,
                               patterns = basename(cluster_all_file),
                               step_name = step_name)
@@ -206,9 +206,13 @@ step_find_clusters = function(config,
       io_update_table(df = cluster_all,
                       filename = cluster_all_file,
                       max_backups = config$parameters$max_backups)
+      cluster_all
     })
 
-    # 7. Writing a file with clusters containing new samples in the new run dir
+    # 7. Writing a file with clusters containing new samples in the new run
+    # dir, using the master's cluster names so that this run's reports show
+    # the same names as the master file.
+    group = use_master_group_names(group, cluster_all)
     io_update_table(df = group, filename = cluster_file,
                     max_backups = config$parameters$max_backups)
   } else {
