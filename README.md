@@ -1,6 +1,6 @@
 # TB-PRISM
 
-**TB** **P**ipeline for **R**esistance Inference and **S**pread **M**onitoring
+**TB** **P**ipeline for **R**esistance **I**nference and **S**pread **M**onitoring
 
 An R pipeline for whole-genome sequencing analysis of *Mycobacterium
 tuberculosis*: quality control, taxonomic read classification, mapping and

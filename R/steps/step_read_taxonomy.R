@@ -109,6 +109,7 @@ step_read_taxonomy <- function(config,
   metadata$kraken_report_file = ""
   metadata$kraken_report_file[metadata$ID %in% names(which(has_report))] =
     normalizePath(unlist(preexist[has_report]))
+
   io_write_tsv(metadata,
                file.path(project_dir,
                          config$filenames$metadata))
@@ -126,6 +127,17 @@ step_read_taxonomy <- function(config,
   io_write_tsv(kraken_summary,
                filename = file.path(read_taxonomy_dir,
                               config$filenames$kraken_summary$summary_file))
+  metadata$top_species = ""
+  for (id in metadata$ID) {
+    if (id %in% kraken_summary$SampleID)
+      metadata$top_species[metadata$ID==id] = 
+        kraken_summary$`1st species`[kraken_summary$SampleID == id]
+  }
+  io_write_tsv(metadata,
+               file.path(project_dir,
+                         config$filenames$metadata))
+  
+  
 
   # 11. Updateing the file with kraken results from all sequencing runs.
   # This whole read-modify-write sequence is locked because kraken_all_file
