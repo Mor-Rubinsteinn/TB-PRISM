@@ -12,22 +12,38 @@ LoF_grade2:
       - "frameshift_variant"
   gene:
       katG: "INH" 
+      katG: "Rv1908c" 
       pncA: "PZA" 
+      Rv2043c: "PZA" 
+      mmpR5:
+         - "BDQ"
+         - "CFZ"
       Rv0678:
          - "BDQ"
          - "CFZ"
       pepQ:
          - "BDQ"
          - "CFZ"
+      Rv2535c:
+         - "BDQ"
+         - "CFZ"
       ddn: "DLM"
+      Rv3547: "DLM"
       fbiA: "DLM"
+      Rv3261: "DLM"
       fbiB: "DLM"
+      Rv3262: "DLM"
       fbiC: "DLM"
+      Rv1173: "DLM"
       fgd1: "DLM"
+      Rv0407: "DLM"
       Rv2983: "DLM"
       gid: "STM" 
+      Rv3919c: "STM" 
       ethA: "ETO"   
+      Rv3854c: "ETO"   
       tlyA: "CAP"
+      Rv1694: "CAP"
 
 highlevel_res:
     MXF:
