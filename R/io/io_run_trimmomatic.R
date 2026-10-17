@@ -68,7 +68,7 @@ io_run_trimmomatic <- function(input_files,
     trim_steps = c(trim_steps, paste0(param, ":", remaining_param[[param]]))
 
   n_cores = suppressWarnings(as.integer(n_cores))
-  base_args = character()
+  base_args = "-phred33"
   if (is.numeric(n_cores) && n_cores>0)
     base_args = c(base_args, "-threads", n_cores)
 
