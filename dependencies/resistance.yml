@@ -12,7 +12,7 @@ LoF_grade2:
       - "frameshift_variant"
   gene:
       katG: "INH" 
-      katG: "Rv1908c" 
+      Rv1908c: "INH" 
       pncA: "PZA" 
       Rv2043c: "PZA" 
       mmpR5:
