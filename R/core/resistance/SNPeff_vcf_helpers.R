@@ -41,7 +41,7 @@ parse_annotated_vcfinfo = function(vcf,
                             h37rv)
   
   # names of the annotation part
-  vcftidy = vcfR::vcfR2tidy(vcf)
+  vcftidy = vcfR::vcfR2tidy(vcf, verbose=FALSE)
   infonames = vcftidy$meta$Description[vcftidy$meta$ID == "ANN"]
   infonames = strsplit(infonames, split = " +\\| +")[[1]]
   infonames[infonames == "Functional annotations: 'Allele"] = "Allele"

@@ -4,11 +4,18 @@
 \alias{load_config}
 \title{Load pipeline configuration}
 \usage{
-load_config(pipeline_dir = system.file(package = "tbprism"))
+load_config(
+  pipeline_dir = system.file(package = "tbprism"),
+  need_kraken_database = TRUE
+)
 }
 \arguments{
 \item{pipeline_dir}{Path to the pipeline root directory. Defaults to the
 installed package location.}
+
+\item{need_kraken_database}{If \code{FALSE}, \code{kraken_db_path} is not resolved
+(nothing is looked up or asked for, and \code{TB_PRISM_KRAKEN_DB} is ignored),
+for runs that don't include the \code{read_taxonomy} step. Defaults to \code{TRUE}.}
 }
 \value{
 A named list of configuration values.

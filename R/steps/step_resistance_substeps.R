@@ -302,7 +302,7 @@ update_local_mutation_catalogs = function(local_vcatalog_file,
 
   for (f in var_files) {
     logger::log_info("Reading ", basename(f), "\n")
-    vcf = io_read_vcf(f)
+    vcf = io_read_vcf(f, verbose = F)
     if (is.null(vcf)) next
     new_mutations = find_new_mutations(vcf,
                                        ignore_signature = old_signature,
@@ -368,7 +368,7 @@ update_local_mutation_catalogs = function(local_vcatalog_file,
 # mutations (from mcatalog) it has. Parallelized across samples.
 find_sample_mutations = function(metadata, var_files, mcatalog, res_region, h37rv, nc) {
   mutations = parallel::mclapply(metadata$ID, function(id) {
-    logger::log_info("Reading ", basename(var_files[id]), "\n")
+    # logger::log_info("Reading ", basename(var_files[id]), "\n")
 
     vcf = io_read_vcf(var_files[id], verbose = F)
     vcfinfo = parse_vcfinfo(vcf)

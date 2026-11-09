@@ -45,9 +45,10 @@ run_pipeline <- function(input_files_list = "input_files.txt",
 
   pipeline_dir = normalizePath(pipeline_dir)
 
-  config = load_config(pipeline_dir)
-
   resolved_steps = resolve_steps(steps)
+
+  config = load_config(pipeline_dir, 
+                       need_kraken_database = "read_taxonomy" %in% resolved_steps)
 
   # Failing fast, before any setup or logging side effects, if a requested
   # step is missing the arguments it needs.
@@ -210,10 +211,14 @@ run_pipeline <- function(input_files_list = "input_files.txt",
 #'
 #' @param pipeline_dir Path to the pipeline root directory. Defaults to the
 #'   installed package location.
+#' @param need_kraken_database If `FALSE`, `kraken_db_path` is not resolved
+#'   (nothing is looked up or asked for, and `TB_PRISM_KRAKEN_DB` is ignored),
+#'   for runs that don't include the `read_taxonomy` step. Defaults to `TRUE`.
 #'
 #' @return A named list of configuration values.
 #' @export
-load_config <- function(pipeline_dir = system.file(package = "tbprism")) {
+load_config <- function(pipeline_dir = system.file(package = "tbprism"), 
+                        need_kraken_database = TRUE) {
   configdir = file.path(pipeline_dir, "dependencies")
   configfiles = list.files(configdir, pattern = "\\.ya?ml$", full.names = TRUE)
   if (length(configfiles) == 0)
@@ -226,12 +231,14 @@ load_config <- function(pipeline_dir = system.file(package = "tbprism")) {
     config$dirs$master_dir = master_dir_override
   else
     config$dirs$master_dir = resolve_master_dir(config$dirs$master_dir)
-
-  kraken_db_override = Sys.getenv("TB_PRISM_KRAKEN_DB", unset = NA)
-  if (!is.na(kraken_db_override))
-    config$parameters$kraken_db_path = kraken_db_override
-  else
-    config$parameters$kraken_db_path = resolve_kraken_db_path(config$parameters$kraken_db_path)
+  
+  if (need_kraken_database) {
+    kraken_db_override = Sys.getenv("TB_PRISM_KRAKEN_DB", unset = NA)
+    if (!is.na(kraken_db_override))
+      config$parameters$kraken_db_path = kraken_db_override
+    else
+      config$parameters$kraken_db_path = resolve_kraken_db_path(config$parameters$kraken_db_path)
+  }
 
   config
 }
