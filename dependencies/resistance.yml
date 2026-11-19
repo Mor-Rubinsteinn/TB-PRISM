@@ -10,6 +10,10 @@ LoF_grade2:
       - "stop_gained"
       - "LoF"
       - "frameshift_variant"
+      # What the WHO catalogue itself calls a frameshift (SnpEff says
+      # frameshift_variant); also needed by the epistasis rules, which see
+      # catalogue effects.
+      - "frameshift"
   gene:
       katG: "INH" 
       Rv1908c: "INH" 

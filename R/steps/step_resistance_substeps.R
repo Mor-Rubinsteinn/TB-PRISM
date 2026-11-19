@@ -182,6 +182,9 @@ load_resistance_catalogs = function(config, pipeline_dir) {
   who_vcatalog = io_read_table(normalizePath(
     file.path(bundled_catalog_dir, config$filenames$resmut_catalg$whotable)))
   who_vcatalog = mut_table_uniform_names(who_vcatalog)
+  # The catalog leaves some drugs ungraded for loss-of-function variants the
+  # LoF rule covers (e.g. Rv0678 stop codons for CFZ) - see fill_LoF_grades().
+  who_vcatalog = fill_LoF_grades(who_vcatalog, config$resistance$LoF_grade2)
 
   local_vcatalog_file = normalizePath(file.path(
     catalog_dir,

@@ -1,3 +1,40 @@
+#' Give catalogued loss-of-function variants the LoF grade for drugs the catalog left ungraded
+#'
+#' The loss-of-function rule (`LoF$effect` variants in a `LoF$gene` gene are
+#' grade `"2) Assoc w R - Interim"` for that gene's drug(s)) is applied by
+#' [get_drug_conf()] only to variants that are *new* to the catalog. A variant
+#' that is already in the WHO catalog uses the catalog's own grades, and the
+#' catalog leaves some drug columns blank for such variants - e.g.
+#' `Rv0678_p.Tyr92*` has BDQ = grade 2 but a blank CFZ, although the rule
+#' covers both drugs, so the stop codon never showed up under Clofazimine.
+#' This fills exactly those blanks (a missing or `""` grade) with the rule's
+#' grade, for every gene-drug pair in `LoF$gene`. A grade the catalog did
+#' give - including a deliberate "not associated" one - is never changed.
+#'
+#' `LoF$effect` lists both `"frameshift_variant"` (SnpEff's term) and
+#' `"frameshift"` (what the catalog itself calls them).
+#'
+#' @param vcatalog Variant catalog, after [mut_table_uniform_names()] (needs
+#'   `Gene` and `effect` columns, plus `<drug>_Conf_Grade` columns).
+#' @param LoF Loss-of-function config: a list with `$effect` and `$gene`
+#'   (gene name -> drug code(s)).
+#' @return `vcatalog` with the blank LoF grades filled in.
+#' @noRd
+fill_LoF_grades = function(vcatalog, LoF) {
+  is_lof = vcatalog$effect %in% LoF$effect
+  for (gene in names(LoF$gene)) {
+    rows = which(is_lof & vcatalog$Gene == gene)
+    for (drug in unlist(LoF$gene[[gene]])) {
+      col = paste0(drug, "_Conf_Grade")
+      if (length(rows) == 0 || !col %in% names(vcatalog)) next
+      grade = vcatalog[[col]][rows]
+      blank = rows[is.na(grade) | grade == ""]
+      vcatalog[[col]][blank] = "2) Assoc w R - Interim"
+    }
+  }
+  vcatalog
+}
+
 #' Assign a resistance confidence grade to newly-found (uncatalogued) mutations
 #'
 #' Given mutations annotated by SnpEff that have no matching variant in the
