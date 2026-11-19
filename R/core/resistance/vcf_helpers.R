@@ -179,11 +179,20 @@ split_alleles <- function(vcfinfo) {
 #' @param h37rv The H37Rv reference genome.
 #' @return `vcfinfo` with each multi-codon row replaced by one row per
 #'   affected codon; rows not spanning multiple codons are left unchanged.
+#'   Rows whose `REF` and `ALT` differ in length (a complex indel block) are
+#'   never split - see the comment inside.
 #' @noRd
 split_consecutives = function(vcfinfo,
                               res_region = empty_region_table,
                               h37rv) {
-  ind = which(nchar(vcfinfo$REF) > 1 & nchar(vcfinfo$ALT) >1)
+  # Only blocks with REF and ALT of the same length: splitting cuts both
+  # at the same offsets, which has no meaning when an indel makes them
+  # differ. A complex block like AGCACGG>CACCT (found in a real sample, embC
+  # Ser338fs) used to come out as AG>CA, ACG>CT and G>"" - the last one with an
+  # empty ALT, which is not a valid vcf record and corrupted every later read
+  # of the local mutation catalog. Such a block is now kept whole.
+  ind = which(nchar(vcfinfo$REF) > 1 & nchar(vcfinfo$ALT) > 1 &
+                nchar(vcfinfo$REF) == nchar(vcfinfo$ALT))
   if (length(ind) ==0) return(vcfinfo)
 
 
