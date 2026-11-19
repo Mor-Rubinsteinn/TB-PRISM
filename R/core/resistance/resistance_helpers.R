@@ -300,8 +300,12 @@ additional_rule_BDQ_CFZ = function(drugsummary, drugmut, drug, LoF_grade2) {
           conf = sort(shortmut$`Resistance confidence`)
           drugsummary = top_mutation_conf(conf)
         }
-      drugsummary = paste(drugsummary, ", comment: Rv0678 mutations cannot confer resistance if genetically linked with LoF
-variants in mmpL5 (epistasis).")
+      # One line, and "; comment:" like the other rules: the report reader
+      # (io_read_resistance()) expects a drug's summary on a single line, and
+      # the analyses cut it at the ";" to get the plain summary. The text used
+      # to contain a line break, which made reports with this comment unreadable.
+      drugsummary = paste0(drugsummary, "; comment: Rv0678 mutations cannot confer resistance",
+                           " if genetically linked with LoF variants in mmpL5 (epistasis).")
     } else return(drugsummary)
   } else return(drugsummary)
 }

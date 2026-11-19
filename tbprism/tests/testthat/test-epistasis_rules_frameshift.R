@@ -37,3 +37,36 @@ test_that("AMK/KAN: an eis promoter mutation is overridden by an eis frameshift,
     expect_match(res, "epistasis", info = eff)
   }
 })
+
+# Found when re-running the CRyPTIC analysis (2026-11-19): the BDQ/CFZ epistasis
+# comment contained a line break, so a report with it could not be read back by
+# io_read_resistance() (it takes the drug's summary from one line and the
+# mutation table's header from the next).
+
+test_that("the epistasis comments are one line, and cut at ';' by the analyses", {
+  dm = mutations(c("Rv0678", "mmpL5"), c("stop_gained", "frameshift"), c(G2, G3))
+  bdq = additional_rule_BDQ_CFZ("Mutation with high probability for resistance", dm, "BDQ", LoF)
+  dm2 = mutations(c("eis", "eis"), c("upstream_gene_variant", "frameshift"), c(G1, G2))
+  kan = additional_rule_AMK_KAN("Mutation with high probability for resistance", dm2, "KAN", LoF)
+  for (x in c(bdq, kan)) {
+    expect_false(grepl("\n", x))
+    expect_match(x, "; comment: ")
+  }
+  expect_equal(sub(";.*", "", bdq), "Mutation with unknown association with resistance")
+})
+
+test_that("a report whose BDQ summary carries the epistasis comment can be read back", {
+  druglist = list(BDQ = "Bedaquiline", CFZ = "Clofazimine")
+  dm = mutations(c("Rv0678", "mmpL5"), c("stop_gained", "frameshift"), c(G2, G3))
+  summary = additional_rule_BDQ_CFZ("x", dm, "BDQ", LoF)
+  f = withr::local_tempfile(fileext = ".tsv")
+  writeLines(c("Resistance report for S1", "",
+               "Bedaquiline", summary,
+               "Genomic Position\tRef\tAlternative allele\tGene\tSubst\tEffect\tFreq\tCov\tResistance confidence\tGene position\tCodon number\tProduct",
+               "100\tA\tT\tRv0678\tTyr92*\tstop_gained\t1\t50\t2) Assoc w R - Interim\t276\t92\tNA",
+               "", "Clofazimine", "No Mutation was found", ""), f)
+  res = io_read_resistance(f, druglist)
+  expect_equal(res$BDQ$summary, summary)
+  expect_equal(nrow(res$BDQ$mutations), 1)
+  expect_equal(res$CFZ$summary, "No Mutation was found")
+})
