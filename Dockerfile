@@ -49,19 +49,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN conda install -n base -y -c conda-forge mamba && conda clean -afy
 
 # --- base env: R + everything expected directly on PATH ---
-# r-base=4.4 matches the R version (4.4.2) this pipeline has actually been
-# run and verified against this session. The rest are deliberately
-# unpinned (beyond python=3.12, needed for r-base itself): pinning them to
-# the exact versions installed on that machine doesn't solve here (that
-# machine's copies were installed separately over time, mostly via apt,
-# not as one co-installed conda set - confirmed via mamba dry-run: e.g.
-# samtools=1.13 needs an old ncurses that conflicts with a modern Python).
-# None of these versions are load-bearing the way MTBseq's samtools 1.6 is
-# (see the bioconda env note above) - nothing in the R code or the
-# Snakefile depends on a specific kraken2/fastqc/bwa/samtools/bcftools/
-# freebayes/htslib/snpeff point version, so letting mamba pick a modern,
-# mutually-compatible set is both correct and far more maintainable than
-# chasing exact reproduction of one machine's ad-hoc install history.
+# Versions are pinned to the exact set that mamba resolved together in the
+# image verified on 2026-11-09 (r-base 4.4.3, kraken2 2.17.1, fastqc 0.12.1,
+# bwa 0.7.19, samtools 1.24, bcftools 1.24, freebayes 1.3.10, htslib 1.24,
+# snpeff 5.4.0c; python is only pinned to 3.12, as r-base needs), so a
+# rebuild gives the same tools and a published result can name them. They
+# are NOT the versions of the one machine this was first developed on
+# (pinning those didn't solve here: e.g. samtools=1.13 needs an old ncurses
+# that conflicts with a modern Python) - they are simply what this image
+# resolved to. When bumping one, bump it deliberately and update
+# docs/TOOLS.md. None of these is load-bearing the way MTBseq's samtools
+# 1.6 is (see the bioconda env note above) - nothing in the R code or the
+# Snakefile depends on a specific point version of any of them.
 #
 # trimmomatic is deliberately NOT here: its bioconda build is pinned to
 # Python <=3.9, which conflicts with base's Python 3.12 (confirmed by
@@ -73,17 +72,17 @@ RUN conda install -n base -y -c conda-forge mamba && conda clean -afy
 # functionally the same "just resolvable on PATH, no conda run" contract
 # as everything else here, without dragging its old Python pin into base.
 RUN mamba install -n base -y -c conda-forge -c bioconda \
-    r-base=4.4 \
+    r-base=4.4.3 \
     python=3.12 \
     libuv \
-    kraken2 \
-    fastqc \
-    bwa \
-    samtools \
-    bcftools \
-    freebayes \
-    htslib \
-    snpeff \
+    kraken2=2.17.1 \
+    fastqc=0.12.1 \
+    bwa=0.7.19 \
+    samtools=1.24 \
+    bcftools=1.24 \
+    freebayes=1.3.10 \
+    htslib=1.24 \
+    snpeff=5.4.0c \
     && conda clean -afy
 
 # bioconda's snpeff package installs its launcher as `snpEff` (capital E) -
