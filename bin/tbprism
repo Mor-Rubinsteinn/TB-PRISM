@@ -1,0 +1,14 @@
+#!/usr/bin/env Rscript
+# Command-line entry point for TB-PRISM. Run `tbprism --help` for usage.
+#
+# Uses the installed tbprism package; when it isn't installed (running
+# straight from a source checkout), loads the package from the checkout
+# this script lives in instead, which needs the pkgload package.
+if (!requireNamespace("tbprism", quietly = TRUE)) {
+  script = sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE)[1])
+  src = file.path(dirname(normalizePath(script)), "..", "tbprism")
+  if (!requireNamespace("pkgload", quietly = TRUE) || !dir.exists(src))
+    stop("The tbprism R package is not installed.")
+  suppressMessages(pkgload::load_all(src, quiet = TRUE, export_all = FALSE))
+}
+quit(save = "no", status = tbprism:::cli_main(commandArgs(trailingOnly = TRUE)))

@@ -56,8 +56,7 @@ cutoffs:
  #    skip - keep previous results
  #    replace - replace previous results with new ones
  #    quit - quit and report error
- #    ask_user_all - let user decide for all cases at once.
- #    ask_user_onebyone - ask user to decide separately for each sample
+ #    ask_user - let user decide
 update_policy:
   kraken: "skip"
   resistance: "ask_user"

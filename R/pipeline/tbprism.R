@@ -29,6 +29,18 @@
 #'   (see [step_build_mst()]); required if `steps` includes it.
 #' @param sample_ids Passed through to the `remove_sample` step (see
 #'   [step_remove_sample()]); required if `steps` includes it.
+#' @param config_overrides Changes to the `dependencies/*.yml` settings for
+#'   this run only; the YAML files themselves are not modified. A character
+#'   vector of `"key.path=value"` pairs and/or paths to YAML files holding
+#'   just the settings to change, or a nested list in the same shape as the
+#'   loaded config. Key paths start with the config file name
+#'   (`parameters.cutoffs.min_cover=30`, `resistance.LoF_grade=...`); the
+#'   `parameters.` prefix may be left out. Later entries win over earlier
+#'   ones. Only existing keys can be set, and policy settings are checked
+#'   against their allowed values. Every override is logged, and the full
+#'   configuration the run used is saved to `project_dir` as
+#'   `TB-PRISM_config_<date>_<time>.yml`. The same overrides are available
+#'   from the command line with `tbprism --set key=value` (see the README).
 #'
 #' @return Invisibly returns `NULL`.
 #' @export
@@ -40,15 +52,17 @@ run_pipeline <- function(input_files_list = "input_files.txt",
                            steps = default_steps(),
                            sample_ids_file = NULL,
                            output_dir = NULL,
-                           sample_ids = NULL
+                           sample_ids = NULL,
+                           config_overrides = NULL
                            ) {
 
   pipeline_dir = normalizePath(pipeline_dir)
 
   resolved_steps = resolve_steps(steps)
 
-  config = load_config(pipeline_dir, 
-                       need_kraken_database = "read_taxonomy" %in% resolved_steps)
+  config = load_config(pipeline_dir,
+                       need_kraken_database = "read_taxonomy" %in% resolved_steps,
+                       overrides = config_overrides)
 
   # Failing fast, before any setup or logging side effects, if a requested
   # step is missing the arguments it needs.
@@ -105,6 +119,7 @@ run_pipeline <- function(input_files_list = "input_files.txt",
                  col.names = F, append = T)
   init_logging()
   log_title()
+  log_config_overrides(config, project_dir = project_dir)
 
   if (length(input_files_list) == 1 && file.exists(input_files_list) &&
       !grepl("\\.(fq|fastq)(\\.gz)?$", input_files_list)) {
@@ -214,27 +229,43 @@ run_pipeline <- function(input_files_list = "input_files.txt",
 #' @param need_kraken_database If `FALSE`, `kraken_db_path` is not resolved
 #'   (nothing is looked up or asked for, and `TB_PRISM_KRAKEN_DB` is ignored),
 #'   for runs that don't include the `read_taxonomy` step. Defaults to `TRUE`.
+#' @param overrides Per-run changes to the YAML settings; see
+#'   `config_overrides` in [run_pipeline()]. An override of `dirs.master_dir`
+#'   or `parameters.kraken_db_path` takes precedence over the
+#'   `TB_PRISM_MASTER_DIR`/`TB_PRISM_KRAKEN_DB` environment variables.
 #'
 #' @return A named list of configuration values.
 #' @export
-load_config <- function(pipeline_dir = system.file(package = "tbprism"), 
-                        need_kraken_database = TRUE) {
-  configdir = file.path(pipeline_dir, "dependencies")
-  configfiles = list.files(configdir, pattern = "\\.ya?ml$", full.names = TRUE)
-  if (length(configfiles) == 0)
-    stop("No YAML config files found in ", configdir)
-  config = lapply(configfiles, yaml::read_yaml)
-  names(config) = sub("\\.yml$", "", basename(configfiles))
+load_config <- function(pipeline_dir = system.file(package = "tbprism"),
+                        need_kraken_database = TRUE,
+                        overrides = NULL) {
+  config = read_config_files(pipeline_dir)
+  config = apply_config_overrides(config, overrides)
 
+  # Precedence, lowest to highest: the YAML files, the environment
+  # variables, then an explicit per-run override. An explicit override is
+  # only checked, never prompted about or saved to ~/.Renviron: it was
+  # given for this run, and a wrong one should stop the run.
   master_dir_override = Sys.getenv("TB_PRISM_MASTER_DIR", unset = NA)
-  if (!is.na(master_dir_override))
+  if (config_overridden(config, "dirs.master_dir")) {
+    if (!dir.exists(config$dirs$master_dir))
+      log_abort(step_name = "Configuration", msg = paste(
+        "master_dir given as an override does not exist:", config$dirs$master_dir))
+  }
+  else if (!is.na(master_dir_override))
     config$dirs$master_dir = master_dir_override
   else
     config$dirs$master_dir = resolve_master_dir(config$dirs$master_dir)
   
   if (need_kraken_database) {
     kraken_db_override = Sys.getenv("TB_PRISM_KRAKEN_DB", unset = NA)
-    if (!is.na(kraken_db_override))
+    if (config_overridden(config, "parameters.kraken_db_path")) {
+      if (!file.exists(file.path(config$parameters$kraken_db_path, "hash.k2d")))
+        log_abort(step_name = "Configuration", msg = paste(
+          "kraken_db_path given as an override is not a Kraken2 database",
+          "(no hash.k2d):", config$parameters$kraken_db_path))
+    }
+    else if (!is.na(kraken_db_override))
       config$parameters$kraken_db_path = kraken_db_override
     else
       config$parameters$kraken_db_path = resolve_kraken_db_path(config$parameters$kraken_db_path)

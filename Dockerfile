@@ -150,6 +150,8 @@ WORKDIR ${TB_PRISM_DIR}
 COPY . ${TB_PRISM_DIR}
 RUN Rscript -e 'options(repos = BiocManager::repositories()); \
     remotes::install_local("tbprism", dependencies = FALSE, upgrade = "never")'
+# The command-line entry point (`tbprism --help`), on PATH.
+RUN ln -s "$(Rscript -e 'cat(system.file("bin", "tbprism", package = "tbprism"))')" /usr/local/bin/tbprism
 
 # TB_PRISM_CONDA_BIN: base's own conda, always resolvable regardless of
 # whether a login shell would have sourced `conda init`'s PATH additions

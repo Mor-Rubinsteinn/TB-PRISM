@@ -6,7 +6,8 @@
 \usage{
 load_config(
   pipeline_dir = system.file(package = "tbprism"),
-  need_kraken_database = TRUE
+  need_kraken_database = TRUE,
+  overrides = NULL
 )
 }
 \arguments{
@@ -16,6 +17,11 @@ installed package location.}
 \item{need_kraken_database}{If \code{FALSE}, \code{kraken_db_path} is not resolved
 (nothing is looked up or asked for, and \code{TB_PRISM_KRAKEN_DB} is ignored),
 for runs that don't include the \code{read_taxonomy} step. Defaults to \code{TRUE}.}
+
+\item{overrides}{Per-run changes to the YAML settings; see
+\code{config_overrides} in \code{\link[=run_pipeline]{run_pipeline()}}. An override of \code{dirs.master_dir}
+or \code{parameters.kraken_db_path} takes precedence over the
+\code{TB_PRISM_MASTER_DIR}/\code{TB_PRISM_KRAKEN_DB} environment variables.}
 }
 \value{
 A named list of configuration values.
