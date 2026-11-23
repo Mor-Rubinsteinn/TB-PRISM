@@ -11,7 +11,8 @@ run_pipeline(
   steps = default_steps(),
   sample_ids_file = NULL,
   output_dir = NULL,
-  sample_ids = NULL
+  sample_ids = NULL,
+  config_overrides = NULL
 )
 }
 \arguments{
@@ -35,6 +36,19 @@ Defaults to \code{\link[=default_steps]{default_steps()}} (the standard sequence
 
 \item{sample_ids}{Passed through to the \code{remove_sample} step (see
 \code{\link[=step_remove_sample]{step_remove_sample()}}); required if \code{steps} includes it.}
+
+\item{config_overrides}{Changes to the \verb{dependencies/*.yml} settings for
+this run only; the YAML files themselves are not modified. A character
+vector of \code{"key.path=value"} pairs and/or paths to YAML files holding
+just the settings to change, or a nested list in the same shape as the
+loaded config. Key paths start with the config file name
+(\code{parameters.cutoffs.min_cover=30}, \code{resistance.LoF_grade=...}); the
+\code{parameters.} prefix may be left out. Later entries win over earlier
+ones. Only existing keys can be set, and policy settings are checked
+against their allowed values. Every override is logged, and the full
+configuration the run used is saved to \code{project_dir} as
+\verb{TB-PRISM_config_<date>_<time>.yml}. The same overrides are available
+from the command line with \verb{tbprism --set key=value} (see the README).}
 }
 \value{
 Invisibly returns \code{NULL}.

@@ -292,6 +292,75 @@ Each step can also be invoked individually (`step_fastqc()`,
 `step_resistance()`, etc.) — see `?run_pipeline` and the individual step
 docs for details.
 
+### From the command line
+
+`bin/tbprism` runs the same pipeline from a shell (it is also installed
+with the package, at `system.file("bin", "tbprism", package = "tbprism")`,
+and is on `PATH` in the Docker image):
+
+```bash
+tbprism --project-dir /path/to/this/sequencing/run --input-files input_files.txt
+```
+
+`--steps` picks steps or step groups (`tbprism --list-steps` lists them),
+and `tbprism --help` shows every option.
+
+### Changing settings for one run
+
+Any setting in `dependencies/*.yml` can be changed for a single run without
+editing the YAML files, which every other run also reads. On the command
+line, use `--set KEY=VALUE` (repeat it for several settings). `KEY` is the
+setting's dotted path, starting with the file name; for `parameters.yml`
+the `parameters.` part can be left out:
+
+```bash
+tbprism -p /path/to/run \
+  --set cutoffs.min_cover=30 \
+  --set cutoffs.mtbseq.kraken.genus.Mycobacterium=85 \
+  --set mtb_include_policy=takeall \
+  --set delete_temp_dirs_policy=auto_confirm
+```
+
+To change several settings at once, put them in a small YAML file laid out
+like the `dependencies/*.yml` files and pass it with `--config` (either
+with the file names as the top level, or with `parameters.yml`'s keys
+directly):
+
+```yaml
+# my_run.yml
+cutoffs:
+  min_cover: 30
+mtb_include_policy: takeall
+```
+
+```bash
+tbprism -p /path/to/run --config my_run.yml --set nc=16
+```
+
+`--config` and `--set` can be mixed and repeated; later ones win. From R,
+pass the same things as `run_pipeline(..., config_overrides = c("cutoffs.min_cover=30", "my_run.yml"))`,
+or a nested list.
+
+- Only settings that already exist can be changed, so a misspelled key is an
+  error (listing the keys that do exist there) rather than being silently
+  ignored. Policy settings are checked against their allowed values.
+- Values are read as YAML: `30`, `1.5e+08`, `TRUE` and `null` mean what they
+  would in the YAML files. Text settings stay text (`report_2line=no` is
+  the word "no"). List settings take commas: `top_taxa.taxonnames=genus,species`.
+- `tbprism --show-config [KEY] [--set ...]` prints the settings a run would
+  use, or one section of them, and exits — handy for finding a key's path or
+  checking an override.
+- Every override is written to the run's log, and the full set of settings
+  the run used is saved in the project directory as
+  `TB-PRISM_config_<date>_<time>.yml`.
+- Settings that decide what is stored in `master_dir` (QC and coverage
+  cutoffs, trimming, inclusion and update policies, the resistance catalog
+  settings, paths) are logged as warnings when overridden: `master_dir` is
+  shared across runs, so changing them for one run mixes results produced
+  under different settings there.
+- An override of `dirs.master_dir` or `parameters.kraken_db_path` takes
+  precedence over `TB_PRISM_MASTER_DIR`/`TB_PRISM_KRAKEN_DB`.
+
 ## Quickstart: validating your resistance-calling toolchain
 
 `demo_data/DEMO001_L1_R{1,2}.fq.gz` is a tiny (~1,100 read pairs, ~45KB
