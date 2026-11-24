@@ -156,10 +156,18 @@ cli_main = function(args = commandArgs(trailingOnly = TRUE)) {
       return(0L)
     }
 
+    # Paths typed on the command line are relative to where the command was
+    # run. run_pipeline() setwd()s into project_dir before it reads the
+    # input files, so a relative path would otherwise be looked up there.
+    abs_path = function(p) if (is.null(p)) NULL else as.character(fs::path_abs(p))
+    if (!is.null(opts$input_files))
+      opts$input_files = vapply(opts$input_files, abs_path, character(1),
+                                USE.NAMES = FALSE)
+
     run_args = list(pipeline_dir = cli_pipeline_dir(opts),
                     project_dir = opts$project_dir,
-                    sample_ids_file = opts$sample_ids_file,
-                    output_dir = opts$output_dir,
+                    sample_ids_file = abs_path(opts$sample_ids_file),
+                    output_dir = abs_path(opts$output_dir),
                     sample_ids = opts$sample_ids,
                     config_overrides = if (length(opts$overrides) > 0) opts$overrides)
     if (!is.null(opts$input_files)) run_args$input_files_list = opts$input_files
