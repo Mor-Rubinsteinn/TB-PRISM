@@ -30,140 +30,73 @@ already exists from a previous invocation:
 | Write reports | Per-sample report generation |
 | Cleanup | Remove large intermediate directories (configurable, see below) |
 
-## Requirements
-
-**R** (developed against R ≥ 4.x) with the packages listed in
-[`tbprism/DESCRIPTION`](tbprism/DESCRIPTION) (`Biostrings`, `data.table`,
-`dplyr`, `fs`, `logger`, `parallel`, `stringr`, `svDialogs`, `tidyr`, `tools`,
-`utils`, `vcfR`, `yaml`). Install with:
-
-```r
-install.packages("remotes")
-remotes::install_deps("tbprism", dependencies = TRUE)
-```
-
-**External command-line tools**, expected to be reachable either directly on
-`PATH` or via `conda run -n <env>` (environment names are configured per-tool
-in [`dependencies/conda_env.yaml`](dependencies/conda_env.yaml)):
-
-- [MTBseq](https://github.com/ngs-fzb/MTBseq_source) — mapping and variant calling
-- [Kraken2](https://github.com/DerrickWood/kraken2) — taxonomic classification, needs a local database
-- [Trimmomatic](http://www.usadellab.org/cms/?page=trimmomatic) — read trimming
-- [FastQC](https://www.bioinformatics.babraham.ac.uk/projects/fastqc/) / [MultiQC](https://multiqc.info/) — quality reporting
-- [Snakemake](https://snakemake.readthedocs.io/) — orchestrates the resistance-region variant-calling workflow in `snakefiles/`, which in turn shells out to `bwa`, `samtools`, `bcftools`, `tabix`/`bgzip`, `freebayes`, and `snpeff` (with the `Mycobacterium_tuberculosis_h37rv` SnpEff database installed)
-
-The platform this was developed and tested on is Linux. It relies on
-`/dev/shm`, `system()`/POSIX shell semantics, `file.symlink()`, and
-`parallel::mclapply()` (which forks — it silently drops to a single core
-rather than erroring on Windows), so it will not run on Windows and has not
-been tested on macOS.
-
-**Reference data**: the H37Rv reference genome FASTA ships inside the
-package itself (`tbprism/inst/extdata/`, canonical copy at
-`reference_data/` in the repo root, ~4.4MB) — nothing to source or place
-yourself for it. `TB_PRISM_REFERENCE_DATA` overrides the directory it's
-resolved from, if you need a different reference build without waiting
-for a new package version.
-
-The resistance catalog - the [WHO catalogue of mutations associated with
-*M. tuberculosis* drug resistance](https://www.who.int/publications/i/item/9789240082410)
-(reformatted into the table/VCF files named under `resmut_catalg` in
-`dependencies/filenames.yml` as `whotable`/`whovcf`), the genomic regions
-it applies to (`resmut_catalg$regions`), and the matching BED file
-`snakefiles/Snakefile`'s `bed_intersection` rule filters against
-(`resmut_catalg$bedfile`) - similarly ships under
-`dependencies/resistance_catalog/` (~6.5MB), rather than needing separate
-setup under every `master_dir`. The *local* mutation catalog files
-alongside it under `master_dir` (`resmut_catalg$localtable`,
-`resmut_catalg$localvcf`) don't need supplying either — the pipeline
-creates them, empty, on first use, then grows them over time.
-
-Comparative analysis's tiered draft-level screening (lineage-informative
-positions, then increasingly large SNP subsets, then the full genome)
-similarly ships its own reference data under `dependencies/draft_genomes/`
-(~1.6MB): each draft level's `SNP_positions_<level>.tab` genomic-position
-list, and a matching `<reference_name>.fasta`/`_genes.txt` reference
-genome pair for MTBseq's own comparative-analysis steps — both named per
-level in `dependencies/draft_table.tsv`. Each reference pair is copied
-into MTBseq's own `var/ref/` directory the first time that draft level is
-actually used (comparative analysis / cluster detection), so MTBseq's own
-installation directory needs to be writable the first time — a real
-constraint if MTBseq is installed system-wide under a different user.
-
-The following, by contrast, is *not* included in this repository and must
-be supplied under a `master_dir` you configure (see below):
-
-- A [Kraken2 database](https://benlangmead.github.io/aws-indexes/k2) covering
-  at least genus *Mycobacterium* (path configured as `kraken_db_path` in
-  [`dependencies/parameters.yml`](dependencies/parameters.yml); also prompted
-  for interactively on first use, or overridden via `TB_PRISM_KRAKEN_DB` —
-  see Configuration below). This one isn't bundled: real Kraken2 databases
-  run from several hundred MB to tens of GB, far past "not particularly
-  heavy."
-
 ## Installation
 
+There are two ways to install TB-PRISM. **Docker is the easier way and the
+one we recommend.** The image contains R, the `tbprism` package and every
+external tool (MTBseq, Kraken2, Trimmomatic, FastQC, MultiQC, Snakemake,
+bwa, samtools, bcftools, freebayes, SnpEff), at versions that are pinned and
+tested together (see [`docs/TOOLS.md`](docs/TOOLS.md)). You only need Docker
+itself. Installing without Docker means building several R packages from
+source and setting up five conda environments yourself; use it only if you
+can't run Docker.
+
+Either way, TB-PRISM runs on **Linux** only (see
+[Known limitations](#known-limitations)).
+
+### Download a Kraken2 database (needed for both options)
+
+The Kraken2 database is **not included** in this repository or in the
+Docker image, because it is several to tens of GB. Download a pre-built one
+separately from the Kraken2 index collection:
+
+**https://benlangmead.github.io/aws-indexes/k2**
+
+Any database built from RefSeq bacterial genomes works, since it must
+cover genus *Mycobacterium* and the *M. tuberculosis* complex. The
+**Standard-8** database (capped at 8 GB) is a good default for a machine
+with limited memory; the full **Standard** database is more sensitive but
+needs much more RAM. Copy the download link of the version you want from
+that page, then:
+
 ```bash
-git clone <this-repo-url>
+mkdir -p /path/to/kraken2_db
+cd /path/to/kraken2_db
+wget https://genome-idx.s3.amazonaws.com/kraken/k2_standard_08gb_<date>.tar.gz
+tar -xzf k2_standard_08gb_<date>.tar.gz
+ls hash.k2d opts.k2d taxo.k2d   # these three files must be there
+```
+
+Tell TB-PRISM where it is with the `TB_PRISM_KRAKEN_DB` environment variable
+(or `kraken_db_path` in `dependencies/parameters.yml`). An interactive
+session that has neither is asked for the path once, and the answer is
+saved to `~/.Renviron`.
+
+### Option 1: Docker (recommended)
+
+**1. Build the image** (once, and again after updating the repository):
+
+```bash
+git clone https://github.com/Mor-Rubinsteinn/TB-PRISM.git
 cd TB-PRISM
-```
-
-```r
-remotes::install_local("tbprism", dependencies = TRUE)
-```
-
-Then set up the conda environments referenced in `dependencies/conda_env.yaml`
-for whichever tools you run via `conda run` (MTBseq, MultiQC, Snakemake are
-notoriously version-sensitive — pin versions that are known to work together
-before relying on this in production). `envs/*.yml` has ready-made specs for
-these three (`conda env create -f envs/bioconda.yml`, etc.), plus
-`envs/tbprism-tools.yml` and `envs/trimmomatic.yml` for the remaining tools
-(Kraken2, FastQC, bwa, samtools, bcftools, freebayes, snpeff, Trimmomatic),
-which the pipeline expects directly on `PATH` rather than via `conda run` —
-activate those two before running R, rather than just creating them.
-
-## Docker
-
-A `Dockerfile` bundles every external tool dependency (MTBseq, Kraken2,
-Trimmomatic, FastQC, MultiQC, Snakemake + bwa/samtools/bcftools/freebayes/
-snpeff, R itself, and the `tbprism` package) into one image, so nothing in
-the sections above needs installing separately:
-
-```bash
 docker build -t tbprism:dev .
 ```
 
-The H37Rv reference genome and WHO catalogue are already in the image
-(bundled with the package, see Reference data above). `master_dir`, a
-Kraken2 database, and the directory your raw FASTQ files actually live in
-are real, potentially large, growing data that isn't — mount them at
-`docker run` time.
+**2. Check it works:**
 
-**Mount every path at the same location inside the container as on the
-host** (`-v /real/host/path:/real/host/path`, not an aliased container-side
-path like `/data/master_dir`). This matters for two separate reasons:
+```bash
+docker run --rm tbprism:dev tbprism --help
+docker run --rm tbprism:dev bash -c '$TB_PRISM_DIR/scripts/docker_smoke_test.sh'
+```
 
-- Anything the container needs to read that lives *outside* whatever you
-  mount is invisible to it — including a raw-FASTQ source directory your
-  `input_files_list` references, or the target of a symlink pointing
-  outside a mounted directory. Mounting it at the same absolute path means
-  paths already written down elsewhere (an existing `input_files_list`, a
-  symlink) resolve correctly without editing anything.
-- `project_dir` (and other paths) get recorded as-given into cumulative,
-  cross-run files (`Sample_directory/sample_directory.tsv`,
-  `Taxa_summary_all/Taxa_summary_all.tsv`'s `dir` column, ...) — process
-  running inside a container has no way to know what a path "really" is on
-  the host, only what it was told. Alias it to `/data/project` and that
-  alias, not anything meaningful, is what ends up permanently recorded.
+The smoke test runs the resistance-calling toolchain on the bundled demo
+data (see [Quickstart](#quickstart-validating-your-resistance-calling-toolchain)).
 
-`project_dir` also isn't mounted separately at all: it must be a
-subdirectory of `master_dir/seqruns/` (exactly two directories below
-`master_dir`), matching every other project's layout — the resistance
-step's Snakemake workflow locates `master_dir`'s resistance catalog via a
-relative path assuming exactly that depth. Since `master_dir` is already
-mounted, `project_dir` is visible for free as long as it's nested inside
-it; mounting it separately (especially at a different alias) breaks that
-assumption.
+**3. Run the pipeline.** The H37Rv reference genome and the WHO catalogue
+are already in the image. Three things are not, because they are your own,
+large, growing data: `master_dir` (see [Configuration](#configuration)), the
+Kraken2 database, and the directory your raw FASTQ files are in. Mount them
+when you start the container:
 
 ```bash
 MASTER_DIR=/path/to/master_dir       # real host path
@@ -185,45 +118,139 @@ docker run --rm \
   -e TB_PRISM_KRAKEN_DB="$KRAKEN_DB" \
   -e HOME=/tmp \
   tbprism:dev \
-  Rscript -e "library(tbprism); run_pipeline(input_files_list = '$PROJECT_DIR/input_files.txt', project_dir = '$PROJECT_DIR')"
+  tbprism --project-dir "$PROJECT_DIR" --input-files "$PROJECT_DIR/input_files.txt"
 ```
 
-(All `-v`/`-e`/`--user` flags go *before* the image name (`tbprism`) —
-anything after it is passed to the container's own command, not to
-`docker run` itself. `:ro` mounts the FASTQ source read-only, since the
-container never needs to modify your raw sequencing data.)
+Anything after the image name (`tbprism:dev`) is the command run inside the
+container, so every `-v`/`-e`/`--user` flag goes before it. Settings are
+changed the same way as without Docker, by adding `--set`/`--config` to the
+`tbprism` command (see [Changing settings for one run](#changing-settings-for-one-run)).
+A `--config` file must be in a mounted directory, e.g. under `$PROJECT_DIR`.
+The [user manual](docs/MANUAL.md) has more examples.
 
-**`--user "$(id -u):$(id -g)"`**: without it, the container runs as root
-(the Dockerfile never switches user), and since a bind mount is just the
-same host files viewed from inside the container, every file the pipeline
-creates under `master_dir`/`project_dir` ends up owned by root on the host
-too — root in the container *is* UID 0 on the host, Docker doesn't remap
-it. Passing your own UID/GID makes the container write those files as you
-instead. The one side effect: that UID has no passwd entry inside the
-container, so `$HOME` won't resolve on its own — `-e HOME=/tmp` covers the
-one place that matters, `load_config()`'s interactive `master_dir`/Kraken
-DB prompts, which persist their answer to `~/.Renviron` on first use. You
-shouldn't actually hit that prompt here since `TB_PRISM_MASTER_DIR`/
-`TB_PRISM_KRAKEN_DB` are already passed explicitly above, but it's a cheap
-safeguard against a confusing failure if you ever do.
+Things to know about running in Docker:
 
-A bind-mounted directory isn't copied into the container — the container
-reads and writes the same files on the host (or network share) directly, so
-`master_dir` keeps growing at its real host path exactly as it would
-without Docker; nothing about it is reset or duplicated between runs.
+- **Mount every path at the same location inside the container as on the
+  host** (`-v /real/host/path:/real/host/path`, not an aliased path like
+  `/data/master_dir`), for two reasons:
+  - The container can't see anything outside what you mount, including the
+    raw-FASTQ directory your `input_files_list` refers to, or the target
+    of a symlink pointing outside a mounted directory. Mounting at the same
+    path means paths already written down (in `input_files_list`, in a
+    symlink) work without editing.
+  - `project_dir` and other paths are recorded as given in cumulative,
+    cross-run files (`Sample_directory/sample_directory.tsv`,
+    `Taxa_summary_all/Taxa_summary_all.tsv`'s `dir` column, ...). An alias
+    like `/data/project`, not the real path, would be recorded for good.
+- **Don't mount `project_dir` separately.** It must be a subdirectory of
+  `master_dir/seqruns/` (exactly two levels below `master_dir`), like every
+  other project: the resistance step finds `master_dir`'s resistance catalog
+  by a relative path that assumes that depth. Since `master_dir` is mounted,
+  `project_dir` is already visible inside it.
+- **`--user "$(id -u):$(id -g)"`** makes the container write files as you.
+  Without it the container runs as root, and every file it creates under
+  `master_dir`/`project_dir` is owned by root on the host too. That user has
+  no home directory inside the container, so `-e HOME=/tmp` gives the
+  first-run prompts somewhere to save `~/.Renviron` (you shouldn't be asked
+  anything when `TB_PRISM_MASTER_DIR`/`TB_PRISM_KRAKEN_DB` are passed, as
+  above).
+- **`:ro`** mounts the FASTQ directory read-only, since the pipeline never
+  changes raw data.
+- A mounted directory isn't copied: the container reads and writes the host
+  files directly, so `master_dir` keeps growing at its real path exactly as
+  it would without Docker.
+- **`--shm-size`**: Docker's default `/dev/shm` is 64 MB, far too small to
+  load a Kraken2 database into RAM. The pipeline still works without it
+  (`io_copy_path_to_ram()` falls back), just slower. Set it well above the
+  database's size (`du -sh /path/to/kraken2_db`).
+- **`--cpus`**: `parallel::detectCores()` and `nproc` don't see a container's
+  CPU limit, so `nc: "available"` in `parameters.yml` would ask for every
+  core on the host. When you limit CPUs, also pass a matching
+  `--set nc=<number>`.
 
-Two things to know if you run under resource limits:
+### Option 2: Install without Docker
 
-- **`--shm-size`**: Docker's default `/dev/shm` is 64MB, far too small for
-  staging a real Kraken2 database in RAM (`io_copy_path_to_ram()` degrades
-  gracefully rather than crashing if it doesn't fit, but you lose the speed
-  benefit) — size it well above your actual database's size (`du -sh` it
-  first if unsure), not just comfortably above 0.
-- **`--cpus`**: `parallel::detectCores()` and `nproc` are **not**
-  cgroup-aware in a container — a run under `--cpus=2` still reports every
-  core on the host, so `parameters.yml`'s `nc: "available"` will silently
-  request far more threads than the container is actually allotted. Set
-  `nc` to an explicit number matching your `--cpus` value instead.
+**Requirements**
+
+- **Linux.** The pipeline relies on `/dev/shm`, `system()`/POSIX shell
+  semantics, `file.symlink()`, and `parallel::mclapply()` (which forks, and
+  silently drops to a single core on Windows). It will not run on Windows
+  and has not been tested on macOS.
+- **R** (developed with R ≥ 4.x), the packages listed in
+  [`tbprism/DESCRIPTION`](tbprism/DESCRIPTION), and a compiler toolchain:
+  several of them (`vcfR`, `Biostrings`, `data.table`, `fs`, ...) are built
+  from source.
+- **External command-line tools**, reachable either directly on `PATH` or
+  through `conda run -n <env>` (the environment names are set per tool in
+  [`dependencies/conda_env.yaml`](dependencies/conda_env.yaml)):
+  - [MTBseq](https://github.com/ngs-fzb/MTBseq_source): mapping and variant calling
+  - [Kraken2](https://github.com/DerrickWood/kraken2): taxonomic classification
+  - [Trimmomatic](http://www.usadellab.org/cms/?page=trimmomatic): read trimming
+  - [FastQC](https://www.bioinformatics.babraham.ac.uk/projects/fastqc/) / [MultiQC](https://multiqc.info/): quality reporting
+  - [Snakemake](https://snakemake.readthedocs.io/): runs the resistance-region
+    variant-calling workflow in `snakefiles/`, which calls `bwa`, `samtools`,
+    `bcftools`, `tabix`/`bgzip`, `freebayes` and `snpeff` (with the
+    `Mycobacterium_tuberculosis_h37rv` SnpEff database installed)
+- **A Kraken2 database**, downloaded as described
+  [above](#download-a-kraken2-database-needed-for-both-options).
+
+**Steps**
+
+```bash
+git clone https://github.com/Mor-Rubinsteinn/TB-PRISM.git
+cd TB-PRISM
+```
+
+```r
+install.packages("remotes")
+remotes::install_local("tbprism", dependencies = TRUE)
+```
+
+Then set up the conda environments referenced in `dependencies/conda_env.yaml`
+for the tools run through `conda run`: MTBseq, MultiQC and Snakemake. They are
+sensitive to versions, so use the ready-made specs in `envs/`
+(`conda env create -f envs/bioconda.yml`, etc.), which pin versions known to
+work together. `envs/tbprism-tools.yml` and `envs/trimmomatic.yml` cover the
+remaining tools (Kraken2, FastQC, bwa, samtools, bcftools, freebayes, snpeff,
+Trimmomatic), which the pipeline expects directly on `PATH` rather than via
+`conda run`, so activate those two environments before running the pipeline,
+not just create them.
+
+To use the `tbprism` command from a shell, put it on your `PATH`:
+
+```bash
+ln -s "$(Rscript -e 'cat(system.file("bin", "tbprism", package = "tbprism"))')" ~/bin/tbprism
+```
+
+Set `TB_PRISM_CONDA_BIN` if `conda` isn't found when the pipeline runs (see
+[Configuration](#configuration)).
+
+### What's already included
+
+You don't need to download or place any of the following yourself:
+
+- **The H37Rv reference genome** FASTA ships inside the package
+  (`tbprism/inst/extdata/`; the canonical copy is in `reference_data/`,
+  ~4.4 MB). `TB_PRISM_REFERENCE_DATA` overrides the directory it's read from,
+  if you need a different reference build.
+- **The resistance catalog**: the [WHO catalogue of mutations associated with
+  *M. tuberculosis* drug resistance](https://www.who.int/publications/i/item/9789240082410),
+  reformatted into the table/VCF files named under `resmut_catalg` in
+  `dependencies/filenames.yml` (`whotable`/`whovcf`), the genomic regions it
+  applies to (`regions`), and the matching BED file the Snakefile's
+  `bed_intersection` rule filters against (`bedfile`). These ship in
+  `dependencies/resistance_catalog/` (~6.5 MB). The *local* mutation catalog
+  files under `master_dir` (`localtable`, `localvcf`) are created empty on
+  first use and grow over time.
+- **Comparative-analysis reference data**, in `dependencies/draft_genomes/`
+  (~1.6 MB): for each level of the tiered screening (lineage-informative
+  positions, increasingly large SNP subsets, then the full genome), a
+  `SNP_positions_<level>.tab` list of genomic positions and a matching
+  `<reference_name>.fasta`/`_genes.txt` reference pair for MTBseq, all named
+  in `dependencies/draft_table.tsv`. Each reference pair is copied into
+  MTBseq's own `var/ref/` directory the first time that level is used, so
+  without Docker MTBseq's installation directory must be writable at that
+  point (the Docker image does this at build time).
 
 ## Configuration
 
@@ -277,33 +304,42 @@ silently fail to find your output files.
 
 ## Usage
 
-```r
-library(tbprism)
-
-Sys.setenv(TB_PRISM_DIR = "/path/to/TB-PRISM")
-
-run_pipeline(
-  input_files_list = "input_files.txt",  # one FASTQ path per line, or a fastq path itself
-  project_dir       = "/path/to/this/sequencing/run"
-)
-```
-
-Each step can also be invoked individually (`step_fastqc()`,
-`step_resistance()`, etc.) — see `?run_pipeline` and the individual step
-docs for details.
+The [user manual](docs/MANUAL.md) walks through a first run, preparing the
+input files, running parts of the pipeline, unattended runs, changing
+settings, and the outputs, with examples.
 
 ### From the command line
 
-`bin/tbprism` runs the same pipeline from a shell (it is also installed
-with the package, at `system.file("bin", "tbprism", package = "tbprism")`,
-and is on `PATH` in the Docker image):
-
 ```bash
-tbprism --project-dir /path/to/this/sequencing/run --input-files input_files.txt
+tbprism --project-dir /path/to/master_dir/seqruns/my_run --input-files input_files.txt
 ```
 
-`--steps` picks steps or step groups (`tbprism --list-steps` lists them),
-and `tbprism --help` shows every option.
+`input_files.txt` lists the raw FASTQ files, one path per line. `--steps`
+picks steps or step groups (`tbprism --list-steps` lists them), and
+`tbprism --help` shows every option. The command is on `PATH` in the Docker
+image; without Docker, run `bin/tbprism` from the repository or link it onto
+your `PATH` (see [Option 2](#option-2-install-without-docker)).
+
+### From R
+
+```r
+library(tbprism)
+
+run_pipeline(
+  input_files_list = "input_files.txt",  # one FASTQ path per line, or FASTQ paths themselves
+  project_dir      = "/path/to/master_dir/seqruns/my_run"
+)
+```
+
+In R, a relative `input_files_list` is looked up in `project_dir` (the
+default is `project_dir/input_files.txt`). On the command line, relative
+paths are relative to where you run the command, as usual.
+
+Set `TB_PRISM_DIR` to the repository checkout
+(`Sys.setenv(TB_PRISM_DIR = "/path/to/TB-PRISM")`) to use its
+`dependencies/` and `snakefiles/` instead of the installed package's copies.
+Each step can also be called on its own (`step_fastqc()`,
+`step_resistance()`, etc.); see `?run_pipeline` and the step help pages.
 
 ### Changing settings for one run
 
@@ -450,7 +486,7 @@ Worth checking here before filing an issue:
   explicitly. `parallel::detectCores()`/`nproc` are not cgroup-aware inside
   a container, so `parameters.yml`'s `nc: "available"` silently ignores a
   `--cpus` limit — set `nc` to an explicit number instead. See
-  [Docker](#docker) above.
+  [Docker](#option-1-docker-recommended) above.
 - **Updating the bundled WHO catalogue** (a new edition, or a different
   reference genome build) means preparing the reformatted table/VCF files
   yourself and replacing `dependencies/resistance_catalog/`'s copies
@@ -459,7 +495,7 @@ Worth checking here before filing an issue:
 - **No CRAN release / no pre-built binaries.** Installing means building
   several packages with native code (`vcfR`, `Biostrings`, `data.table`,
   `fs`, ...) from source, which takes a few minutes and needs a working
-  compiler toolchain (see the [Docker](#docker) image if you'd rather not
+  compiler toolchain (see the [Docker](#option-1-docker-recommended) image if you'd rather not
   deal with this directly).
 
 ## License

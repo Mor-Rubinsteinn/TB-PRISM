@@ -145,5 +145,11 @@ test_that("cli_main passes the options through to run_pipeline()", {
   expect_identical(got$config_overrides, "already_in_ca=skip")
   expect_null(got$input_files_list)   # run_pipeline()'s own default applies
 
+  # relative paths are made absolute against where the command was run
+  withr::local_dir(withr::local_tempdir())
+  cli_main(c("-p", "/proj", "-i", "files.txt", "--sample-ids-file", "ids.txt"))
+  expect_identical(got$input_files_list, file.path(fs::path_abs("."), "files.txt"))
+  expect_identical(got$sample_ids_file, file.path(fs::path_abs("."), "ids.txt"))
+
   expect_identical(suppressMessages(cli_main(c("--set", "cutoffs.nope=1", "--show-config"))), 1L)
 })
