@@ -215,13 +215,12 @@ tbprism-docker() {
   local kraken=/data/kraken2/k2_standard_08gb
   local fastq=/data/sequencer
   docker run --rm -i \
-    --user "$(id -u):$(id -g)" \
     --shm-size=100g \
     -v "$master":"$master" \
     -v "$kraken":"$kraken" \
     -v "$fastq":"$fastq":ro \
     -e TB_PRISM_MASTER_DIR="$master" -e TB_PRISM_KRAKEN_DB="$kraken" \
-    -e HOME=/tmp \
+    -e TB_PRISM_USER="$(whoami)" \
     tbprism:dev tbprism "$@"
 }
 ```
@@ -229,15 +228,7 @@ tbprism-docker() {
 Change the three paths at the top to yours (`fastq` is wherever your raw
 FASTQ files are).
 
-**Always keep `--user`.** Without it the container runs as `root`, and the
-directories it creates in `master_dir` belong to `root`. Later runs, with or
-without Docker, then can't write there. If that has already happened, give
-the directories back to yourself (this needs administrator rights):
-
-```bash
-sudo chown -R "$(id -u):$(id -g)" /data/tb/master_dir
-``` Then use it
-exactly like `tbprism`:
+Then use it exactly like `tbprism`:
 
 ```bash
 tbprism-docker -p "$RUN" -i "$RUN/input_files.txt"
@@ -245,7 +236,38 @@ tbprism-docker -p "$RUN" --steps resistance --set report_res_mutations.report_2l
 ```
 
 `-i` keeps the terminal connected to the container so you can answer the
-pipeline's questions; leave it out for unattended runs. A `--config` file
+pipeline's questions; leave it out for unattended runs.
+
+**Who owns the files.** The container doesn't run the pipeline as `root`.
+It runs it as the owner of `master_dir`, with `master_dir`'s group, and
+makes everything it creates group-writable (directories `rwxrwxr-x`, files
+`rw-rw-r--`). So the results belong to you and your group, as if you had run
+the pipeline without Docker. `TB_PRISM_USER` only sets the name used for the
+log file (`TB-PRISM_<you>.log`).
+
+To share `master_dir` with colleagues, give it a common group once, and
+make new files inherit that group:
+
+```bash
+sudo chgrp -R lab /data/tb/master_dir          # "lab": your group
+sudo chmod -R g+w /data/tb/master_dir
+sudo find /data/tb/master_dir -type d -exec chmod g+s {} +
+```
+
+Other choices, as `-e` options to `docker run`:
+
+| Option | Effect |
+|---|---|
+| `-e TB_PRISM_UID=<uid>` / `-e TB_PRISM_GID=<gid>` | Run as this user / group instead |
+| `-e TB_PRISM_UMASK=0022` | No group write permission on new files |
+
+Earlier versions of the image ran as `root` unless given `--user`, and
+left `root`-owned directories in `master_dir` that later runs can't write
+to. Give them back to yourself (this needs administrator rights):
+
+```bash
+sudo chown -R "$(id -u):$(id -g)" /data/tb/master_dir
+``` A `--config` file
 must be in a mounted directory, e.g. the project directory.
 
 ## 6. Unattended runs
@@ -650,9 +672,8 @@ TB-PRISM locks shared files in `master_dir` while it reads or changes them.
 Check two things:
 
 - That you can write to the directory named in the message
-  (`ls -ld <directory>`). If it belongs to `root`, a Docker run without
-  `--user` created it; see [section 5](#5-running-with-docker) for the
-  `chown` fix. The message doesn't say this; it looks like a lock problem.
+  (`ls -ld <directory>`). If it belongs to `root`, an older Docker image
+  created it; see [section 5](#5-running-with-docker) for the `chown` fix. The message doesn't say this; it looks like a lock problem.
 - That no other TB-PRISM run is active. If none is, the lock was left by a
   run that was killed; remove the `.lock` directory the message names.
 

@@ -109,20 +109,19 @@ FASTQ_DIR=/path/to/raw/fastq_files   # the directory your raw FASTQ files
 KRAKEN_DB=/path/to/kraken2_db
 
 docker run --rm \
-  --user "$(id -u):$(id -g)" \
   --shm-size=100g \
   -v "$MASTER_DIR":"$MASTER_DIR" \
   -v "$FASTQ_DIR":"$FASTQ_DIR":ro \
   -v "$KRAKEN_DB":"$KRAKEN_DB" \
   -e TB_PRISM_MASTER_DIR="$MASTER_DIR" \
   -e TB_PRISM_KRAKEN_DB="$KRAKEN_DB" \
-  -e HOME=/tmp \
+  -e TB_PRISM_USER="$(whoami)" \
   tbprism:dev \
   tbprism --project-dir "$PROJECT_DIR" --input-files "$PROJECT_DIR/input_files.txt"
 ```
 
 Anything after the image name (`tbprism:dev`) is the command run inside the
-container, so every `-v`/`-e`/`--user` flag goes before it. Settings are
+container, so every `-v`/`-e` option goes before it. Settings are
 changed the same way as without Docker, by adding `--set`/`--config` to the
 `tbprism` command (see [Changing settings for one run](#changing-settings-for-one-run)).
 A `--config` file must be in a mounted directory, e.g. under `$PROJECT_DIR`.
@@ -147,13 +146,26 @@ Things to know about running in Docker:
   other project: the resistance step finds `master_dir`'s resistance catalog
   by a relative path that assumes that depth. Since `master_dir` is mounted,
   `project_dir` is already visible inside it.
-- **`--user "$(id -u):$(id -g)"`** makes the container write files as you.
-  Without it the container runs as root, and every file it creates under
-  `master_dir`/`project_dir` is owned by root on the host too. That user has
-  no home directory inside the container, so `-e HOME=/tmp` gives the
-  first-run prompts somewhere to save `~/.Renviron` (you shouldn't be asked
-  anything when `TB_PRISM_MASTER_DIR`/`TB_PRISM_KRAKEN_DB` are passed, as
-  above).
+- **Who owns the files.** The container runs the pipeline as the owner of
+  `master_dir` (the directory given in `TB_PRISM_MASTER_DIR`), not as root,
+  and gives new files `master_dir`'s group. New directories are
+  `rwxrwxr-x` and new files `rw-rw-r--`, so other members of that group can
+  write to them too. To share `master_dir` with a group, set it up once:
+
+  ```bash
+  sudo chgrp -R lab "$MASTER_DIR"           # "lab": your group
+  sudo chmod -R g+w "$MASTER_DIR"
+  sudo find "$MASTER_DIR" -type d -exec chmod g+s {} +   # new files inherit the group
+  ```
+
+  To run as a different user or group, pass `-e TB_PRISM_UID=<uid>` and/or
+  `-e TB_PRISM_GID=<gid>`. `docker run --user` also still works.
+  `-e TB_PRISM_USER="$(whoami)"` names the user inside the container, so the
+  run's log is `TB-PRISM_<you>.log`, as outside Docker. Set
+  `-e TB_PRISM_UMASK=0022` if you don't want group write permission.
+
+  Directories that older images created as root stay root's: give them back
+  with `sudo chown -R "$(id -u):$(id -g)" "$MASTER_DIR"`.
 - **`:ro`** mounts the FASTQ directory read-only, since the pipeline never
   changes raw data.
 - A mounted directory isn't copied: the container reads and writes the host

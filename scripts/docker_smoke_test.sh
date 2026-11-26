@@ -42,7 +42,10 @@ printf 'M.tuberculosis_H37Rv\t759494\t767320\trpoB_upstream;rpoB;rpoC_upstream;r
 cd "$WORKDIR/seqruns/run"
 
 REF=$(Rscript -e 'cat(tbprism:::io_bundled_data_path("M._tuberculosis_H37Rv_2015-11-13.fasta"))')
-bwa index "$REF" > bwa_index.log 2>&1
+# The image indexes the bundled reference at build time (see the
+# Dockerfile), since the pipeline usually runs as a non-root user that
+# can't write next to it. Only index it here if that's missing.
+[ -f "$REF.bwt" ] || bwa index "$REF" > bwa_index.log 2>&1
 bwa mem -R '@RG\tID:DEMO001_L1\tSM:DEMO001\tPL:Illumina\tLB:L1' "$REF" \
     "${TB_PRISM_DIR}/demo_data/DEMO001_L1_R1.fq.gz" "${TB_PRISM_DIR}/demo_data/DEMO001_L1_R2.fq.gz" \
     2> bwa_mem.log \
@@ -58,7 +61,8 @@ tbprism:::io_run_snakemake(
   env = "snakemake",
   snakefile = file.path(Sys.getenv("TB_PRISM_DIR"), "snakefiles", "Snakefile"),
   nc = 2,
-  ref_genome = normalizePath(ref_genome)
+  ref_genome = normalizePath(ref_genome),
+  bedfile = normalizePath("../../resistance_catalog/resistance_mtbseqname_50upstream.bed")
 )
 '
 
