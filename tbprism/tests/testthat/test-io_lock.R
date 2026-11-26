@@ -109,3 +109,74 @@ test_that("max_age never kicks in when left at its Inf default", {
   expect_error(io_acquire_lock(lockfile, timeout = 1, poll_interval = 0.2))
   expect_true(dir.exists(held_lockdir))
 })
+
+# Regression tests for 2026-11-26: a master_dir subdirectory created as
+# root by a Docker run (Taxa_summary_all/, mode 755) made every lock there
+# fail. io_acquire_lock() took that for a lock held by another run, waited
+# the full timeout, and then reported "could not acquire lock".
+
+skip_if_root = function() {
+  testthat::skip_if(identical(Sys.info()[["effective_user"]], "root"),
+                    "root can write anywhere, so permissions can't be tested")
+}
+
+test_that("a directory without write permission fails at once, saying why", {
+  skip_if_root()
+  dir = withr::local_tempdir()
+  Sys.chmod(dir, "0555")
+  withr::defer(Sys.chmod(dir, "0755"))
+  lockfile = file.path(dir, "Taxa_summary_all.tsv")
+
+  t0 = Sys.time()
+  err = tryCatch(io_acquire_lock(lockfile, timeout = 30, poll_interval = 0.2),
+                 error = function(e) e)
+  elapsed = as.numeric(difftime(Sys.time(), t0, units = "secs"))
+
+  expect_true(inherits(err, "error"))
+  expect_lt(elapsed, 5)   # not the 30-second timeout
+  msg = conditionMessage(err)
+  expect_match(msg, "Permission denied", fixed = TRUE)
+  expect_match(msg, "not a lock held by another TB-PRISM run", fixed = TRUE)
+  expect_match(msg, "permissions 555", fixed = TRUE)
+  expect_match(msg, "sudo chown -R", fixed = TRUE)
+  expect_no_match(msg, "Could not acquire lock", fixed = TRUE)
+  expect_false(dir.exists(paste0(lockfile, ".lock")))
+})
+
+test_that("a directory that can't be created fails at once, saying so", {
+  skip_if_root()
+  parent = withr::local_tempdir()
+  Sys.chmod(parent, "0555")
+  withr::defer(Sys.chmod(parent, "0755"))
+  lockfile = file.path(parent, "Clusters", "groups.tab")
+
+  err = tryCatch(io_acquire_lock(lockfile, timeout = 30), error = function(e) e)
+
+  expect_true(inherits(err, "error"))
+  expect_match(conditionMessage(err), "does not exist and could not be created",
+               fixed = TRUE)
+})
+
+test_that("io_with_lock surfaces the permission error instead of timing out", {
+  skip_if_root()
+  dir = withr::local_tempdir()
+  Sys.chmod(dir, "0555")
+  withr::defer(Sys.chmod(dir, "0755"))
+  ran = FALSE
+  expect_error(io_with_lock(file.path(dir, "f"), function() ran <<- TRUE, timeout = 30),
+               "not a lock held by another TB-PRISM run")
+  expect_false(ran)
+})
+
+test_that("a lock that really is held is still waited for", {
+  testthat::skip_on_os("windows")   # mcparallel() needs fork()
+  lockfile = file.path(withr::local_tempdir(), "f")
+  held = io_acquire_lock(lockfile)
+  # Another process releases it half a second later. This call must wait
+  # for that, not give up because its first dir.create() failed.
+  job = parallel::mcparallel({ Sys.sleep(0.5); unlink(held, recursive = TRUE) })
+  lockdir = io_acquire_lock(lockfile, timeout = 10, poll_interval = 0.1)
+  on.exit(unlink(lockdir, recursive = TRUE))
+  parallel::mccollect(job)
+  expect_true(dir.exists(lockdir))
+})
