@@ -15,7 +15,7 @@ Contents:
 6. [Unattended runs](#6-unattended-runs)
 7. [Changing settings for one run](#7-changing-settings-for-one-run)
 8. [Settings reference](#8-settings-reference)
-9. [Other tasks: trees and removing samples](#9-other-tasks-trees-and-removing-samples)
+9. [Stand-alone steps: trees and removing samples](#9-stand-alone-steps-trees-and-removing-samples)
 10. [Outputs](#10-outputs)
 11. [Troubleshooting](#11-troubleshooting)
 
@@ -55,15 +55,31 @@ assumes this.
 TB-PRISM needs two paths: `master_dir`, and the Kraken2 database
 (downloaded as described in the
 [README](../README.md#download-a-kraken2-database-needed-for-both-options)).
-The simplest way is two environment variables, e.g. in `~/.bashrc`:
+Set them in R's own settings file, `~/.Renviron` (create it if it doesn't
+exist), one per line:
 
-```bash
-export TB_PRISM_MASTER_DIR=/data/tb/master_dir
-export TB_PRISM_KRAKEN_DB=/data/kraken2/k2_standard_08gb
+```
+TB_PRISM_MASTER_DIR=/data/tb/master_dir
+TB_PRISM_KRAKEN_DB=/data/kraken2/k2_standard_08gb
 ```
 
-If neither is set and you run the pipeline in a terminal, it asks for each
-path once and saves the answer to `~/.Renviron`.
+If they aren't set and you run the pipeline in a terminal, it asks for each
+path once and writes the answer to `~/.Renviron` for you.
+
+**Use `~/.Renviron`, not `export` in `~/.bashrc`.** R reads `~/.Renviron`
+every time it starts, and its values replace any set in the shell. So once
+a path is in `~/.Renviron` (for example after the pipeline asked for it),
+`export TB_PRISM_MASTER_DIR=...` or `TB_PRISM_MASTER_DIR=... tbprism ...`
+has no effect. To change the path for good, edit `~/.Renviron`. To use a
+different one for one run, for example a test `master_dir`, use `--set`,
+which wins over both:
+
+```bash
+tbprism -p /data/test/master_dir/seqruns/test_run --set dirs.master_dir=/data/test/master_dir
+```
+
+(Inside Docker there is no `~/.Renviron`, so the `-e` options of
+`docker run` work as expected.)
 
 Check what the pipeline will use (this changes nothing):
 
@@ -72,8 +88,8 @@ tbprism --show-config dirs.master_dir
 tbprism --show-config cutoffs
 ```
 
-`--show-config` shows the values in the YAML files; the environment
-variables are applied when a run starts.
+`--show-config` shows the values in the YAML files, plus any `--set`; the
+`~/.Renviron` values are applied when a run starts.
 
 ## 3. Preparing a sequencing run
 
@@ -133,6 +149,16 @@ The steps, in order:
 Each step checks what is already done and skips it, so **running the same
 command again continues an interrupted run** without redoing finished work.
 
+Two more steps are **stand-alone**: they are never part of a normal run,
+work on the shared data in `master_dir` rather than on one sequencing run,
+and run only when you ask for them with `--steps`. They don't need
+`--project-dir`. See [section 9](#9-stand-alone-steps-trees-and-removing-samples).
+
+| Stand-alone step | What it does | Needs |
+|---|---|---|
+| `build_mst` | Distance matrix and minimum spanning tree for samples you choose | `--sample-ids-file`, `--output-dir` |
+| `remove_sample` | Removes samples from all the shared data in `master_dir` | `--sample-ids` |
+
 ### Running some of the steps
 
 `--steps` takes step names and/or group names, separated by commas. Steps
@@ -150,7 +176,8 @@ tbprism -p "$RUN" --steps mapping,analysis,reporting
 ```
 
 The groups: `qc`, `mapping`, `analysis`, `reporting`, and `full` (all
-standard steps). `tbprism --list-steps` prints them with their members.
+standard steps; the stand-alone steps are not in any group).
+`tbprism --list-steps` prints the steps and the groups with their members.
 
 ### The log
 
@@ -184,19 +211,32 @@ function saves typing the mounts every time; put it in `~/.bashrc`:
 
 ```bash
 tbprism-docker() {
+  local master=/data/tb/master_dir
+  local kraken=/data/kraken2/k2_standard_08gb
+  local fastq=/data/sequencer
   docker run --rm -i \
     --user "$(id -u):$(id -g)" \
     --shm-size=100g \
-    -v "$TB_PRISM_MASTER_DIR":"$TB_PRISM_MASTER_DIR" \
-    -v "$TB_PRISM_KRAKEN_DB":"$TB_PRISM_KRAKEN_DB" \
-    -v /data/sequencer:/data/sequencer:ro \
-    -e TB_PRISM_MASTER_DIR -e TB_PRISM_KRAKEN_DB \
+    -v "$master":"$master" \
+    -v "$kraken":"$kraken" \
+    -v "$fastq":"$fastq":ro \
+    -e TB_PRISM_MASTER_DIR="$master" -e TB_PRISM_KRAKEN_DB="$kraken" \
     -e HOME=/tmp \
     tbprism:dev tbprism "$@"
 }
 ```
 
-Change `/data/sequencer` to wherever your raw FASTQ files are. Then use it
+Change the three paths at the top to yours (`fastq` is wherever your raw
+FASTQ files are).
+
+**Always keep `--user`.** Without it the container runs as `root`, and the
+directories it creates in `master_dir` belong to `root`. Later runs, with or
+without Docker, then can't write there. If that has already happened, give
+the directories back to yourself (this needs administrator rights):
+
+```bash
+sudo chown -R "$(id -u):$(id -g)" /data/tb/master_dir
+``` Then use it
 exactly like `tbprism`:
 
 ```bash
@@ -456,34 +496,107 @@ resistance catalog settings (`resistance.yml`) and the conda environment
 names (`conda_env.yaml`). They can be changed the same way (for example
 `--set conda_env.snakemake=my_snakemake_env`), but rarely need to be.
 
-## 9. Other tasks: trees and removing samples
+## 9. Stand-alone steps: trees and removing samples
 
-These two steps are not part of a normal run and don't need a project
-directory.
+`build_mst` and `remove_sample` are not part of a normal run. They work on
+the samples already in `master_dir`, from any number of earlier runs, so
+they don't need `--project-dir` or `--input-files`. Run each on its own
+with `--steps`.
 
-**A distance matrix and minimum spanning tree for chosen samples**, for
-example to look at a suspected outbreak:
+### `build_mst`: a tree for chosen samples
+
+Builds a pairwise SNP-distance matrix and a minimum spanning tree for a
+group of samples you choose, for example a suspected outbreak.
+
+**1. List the samples**, one ID per line. A table works too: only the first
+column (tab-separated) is read.
 
 ```bash
-printf "TB1234\nTB1240\nTB1302\n" > outbreak_ids.txt
+printf "TB1234\nTB1240\nTB1302\nTB1377\n" > outbreak_ids.txt
+```
+
+Every sample must already be in the comparative analysis (that is, its run
+went through the `comparative_analysis` step). If any is missing, the step
+stops and lists the missing IDs, before comparing anything.
+
+**2. Run it:**
+
+```bash
 tbprism --steps build_mst --sample-ids-file outbreak_ids.txt --output-dir outbreak_mst
 ```
 
-The samples must already be in the comparative analysis. The matrix and the
-tree (Newick `.nwk`) are written to `outbreak_mst/`. A large group can take
-hours; above `mst_runtime_warning_minutes` you are asked whether to go ahead
-or to use the faster tiered comparison, which gives one tree per cluster.
+**3. The results**, in `outbreak_mst/` (created if needed):
 
-**Removing samples from the shared data**, for example a sample that turned
-out to be mislabelled:
+| File | Contents |
+|---|---|
+| `mst_distance_matrix.tsv` | SNP distance between every pair of samples |
+| `mst.nwk` | The minimum spanning tree, in Newick format (opens in GrapeTree, iTOL, FigTree, ...) |
+
+**Large groups.** By default the samples are compared over the whole
+genome, which gets slow as the group grows. TB-PRISM estimates the time
+first; when it's above `mst_runtime_warning_minutes` (180 by default) it
+asks you to choose:
+
+- **Full genome** (slower, exact): one matrix and one tree, as above.
+- **Draft-level clustering** (faster): the tiered screening used by
+  `cluster_detection`, within your group. Samples that end up far apart are
+  only known to be far apart, without an exact distance, so you get one
+  matrix and one tree for each cluster of two or more samples:
+  `mst_distance_matrix_<cluster>.tsv` and `mst_<cluster>.nwk`. If no
+  cluster has more than one sample, nothing is written, and the log says so.
+
+To skip the question (for example in a script, where nobody can answer and
+the step would stop), always use the full genome:
 
 ```bash
-tbprism --steps remove_sample --sample-ids TB1234,TB1235
+tbprism --steps build_mst --sample-ids-file outbreak_ids.txt --output-dir outbreak_mst \
+  --set mst_runtime_warning_minutes=null
 ```
 
-It lists everything that would be removed or edited in `master_dir` and asks
-you to confirm. The sample's own project directory is not touched, and the
-sample stays in the sample index, marked as removed.
+or raise the limit, e.g. `--set mst_runtime_warning_minutes=600`.
+`--set nc=<cores>` makes it faster.
+
+### `remove_sample`: removing samples from the shared data
+
+Removes samples from everything in `master_dir` that combines several runs,
+for example a sample that turned out to be mislabelled or contaminated, so
+that it no longer appears in clustering or comparisons:
+
+```bash
+tbprism --steps remove_sample --sample-ids TB1234
+tbprism --steps remove_sample --sample-ids TB1234,TB1235   # several samples
+```
+
+**What it removes:** the samples' rows in the resistance archive, the
+comparative-analysis sample lists and files, the cluster tables, the
+taxonomy summary and the sample-mutation table.
+
+**What it keeps:**
+
+- The samples' own project directories: nothing in `seqruns/` is touched.
+- The local mutation catalog, since a mutation a sample contributed may
+  matter for other samples.
+- The sample index (`Sample_directory/sample_directory.tsv`): each sample
+  keeps its row, with its `removed` column set to `removed`, so there is a
+  record that it once existed.
+
+**It always asks first.** Before changing anything it lists every file
+that would be deleted and how many rows each table would lose, and waits
+for you to answer "Yes, remove". If no one can answer (a script, or Docker
+without `-i`), nothing is removed and the step stops. With Docker, use the
+`tbprism-docker` function from [section 5](#5-running-with-docker), which
+passes `-i`.
+
+If no record of the IDs is found, the step says so and changes nothing.
+
+### From R
+
+```r
+library(tbprism)
+run_pipeline(steps = "build_mst",
+             sample_ids_file = "outbreak_ids.txt", output_dir = "outbreak_mst")
+run_pipeline(steps = "remove_sample", sample_ids = c("TB1234", "TB1235"))
+```
 
 ## 10. Outputs
 
@@ -531,6 +644,20 @@ digits only, and each sample needs R1 and R2.
 
 **A run was interrupted.** Run the same command again; finished steps are
 skipped.
+
+**A step waits about 5 minutes, then says it "could not acquire lock".**
+TB-PRISM locks shared files in `master_dir` while it reads or changes them.
+Check two things:
+
+- That you can write to the directory named in the message
+  (`ls -ld <directory>`). If it belongs to `root`, a Docker run without
+  `--user` created it; see [section 5](#5-running-with-docker) for the
+  `chown` fix. The message doesn't say this; it looks like a lock problem.
+- That no other TB-PRISM run is active. If none is, the lock was left by a
+  run that was killed; remove the `.lock` directory the message names.
+
+**A changed `TB_PRISM_MASTER_DIR` or `TB_PRISM_KRAKEN_DB` is ignored.** The
+value in `~/.Renviron` wins; see [section 2](#2-before-the-first-run).
 
 **Checking the tools.** The
 [Quickstart](../README.md#quickstart-validating-your-resistance-calling-toolchain)
