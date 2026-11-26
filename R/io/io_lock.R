@@ -74,11 +74,40 @@ io_acquire_lock = function(lockfile, timeout = 300, poll_interval = 0.5, max_age
   # already-existing directory).
   dir.create(dirname(lockdir), recursive = TRUE, showWarnings = FALSE)
   start = Sys.time()
+  unexplained_failures = 0
   repeat {
-    if (dir.create(lockdir, showWarnings = FALSE)) {
+    reason = NULL
+    created = withCallingHandlers(
+      dir.create(lockdir),
+      warning = function(w) {
+        reason <<- conditionMessage(w)
+        invokeRestart("muffleWarning")
+      })
+    if (created) {
       io_write_lock_info(lockdir)
       return(lockdir)
     }
+
+    # dir.create() failing doesn't by itself mean another run holds the
+    # lock. It also fails when this process can't write in the directory -
+    # e.g. a master_dir subdirectory that a Docker run as root created
+    # (confirmed 2026-11-26: Taxa_summary_all/ owned by root:root, mode
+    # 755). That used to be treated as a held lock: polled for the whole
+    # timeout, then reported as "could not acquire lock", pointing at a
+    # .lock directory that didn't exist. So only wait when the lock really
+    # exists; otherwise stop at once and say why.
+    held = dir.exists(lockdir) ||
+      (!is.null(reason) && grepl("already exists", reason, fixed = TRUE))
+    if (!held) {
+      # The lock may have been released between the failed dir.create()
+      # and the check above, in which case simply trying again works. A
+      # writable directory with repeated unexplained failures is not that.
+      unexplained_failures = unexplained_failures + 1
+      if (file.access(dirname(lockdir), 2) == 0 && unexplained_failures < 3)
+        next
+      stop(io_describe_lock_failure(lockfile, lockdir, reason), call. = FALSE)
+    }
+    unexplained_failures = 0
 
     info = io_read_lock_info(lockdir)
     age = io_lock_age(info)
@@ -168,6 +197,32 @@ io_describe_lock = function(info, age) {
   if (length(who) > 0) parts = c(parts, paste("by", paste(who, collapse = " on ")))
   if (length(parts) == 0) return("no information available about who created it or when")
   paste(parts, collapse = " ")
+}
+
+# Error message for a lock that couldn't be created for a reason other than
+# another run holding it: names the directory, why it failed, who owns it
+# and who this process runs as, and how to fix the usual case (a directory
+# created by root).
+io_describe_lock_failure = function(lockfile, lockdir, reason) {
+  dir = dirname(lockdir)
+  why = if (is.null(reason)) "" else
+    paste0(" (", sub("^.*reason '([^']*)'.*$", "\\1", reason), ")")
+  me = tryCatch(Sys.info()[["effective_user"]], error = function(e) NA)
+  msg = paste0("Cannot lock ", lockfile, ": could not create ", lockdir, why,
+               ". This is not a lock held by another TB-PRISM run.")
+  if (!dir.exists(dir))
+    return(paste0(msg, " The directory ", dir, " does not exist and could ",
+                  "not be created; check that its parent directory exists ",
+                  "and is writable."))
+  fi = file.info(dir, extra_cols = TRUE)
+  msg = paste0(msg, " ", dir, " belongs to ", fi$uname, ":", fi$grname,
+               " with permissions ", format(fi$mode), ", and this process ",
+               "runs as ", me, ".")
+  if (file.access(dir, 2) != 0)
+    msg = paste0(msg, " It needs permission to write there. If a Docker ",
+                 "run as root created it, give it back with: ",
+                 "sudo chown -R \"$(id -u):$(id -g)\" ", dir)
+  msg
 }
 
 io_format_duration = function(seconds) {
