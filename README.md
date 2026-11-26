@@ -288,6 +288,12 @@ machine-specific paths without editing the tracked YAML files:
 | `TB_PRISM_KRAKEN_DB` | `parameters.yml`'s `kraken_db_path` | the value in `parameters.yml` |
 | `TB_PRISM_CONDA_BIN` | the `conda` executable used to run MTBseq/kraken2/snakemake | `conda` on `PATH` |
 
+R reads `~/.Renviron` every time it starts, and a value there replaces the
+same variable set in the shell. Since the first-run prompts save their
+answers to `~/.Renviron`, change these paths there, not with `export`. For
+one run, `--set dirs.master_dir=...` or `--set kraken_db_path=...` wins over
+both (see [Changing settings for one run](#changing-settings-for-one-run)).
+
 `TB_PRISM_CONDA_BIN` is worth setting if you run into `conda` commands
 failing under RStudio Server: it often doesn't source the shell startup
 files that `conda init` adds `PATH` to, so a bare `conda` on `PATH` isn't
