@@ -46,7 +46,22 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # developing this - a dry-run solve of envs/bioconda.yml alone ran 12+
 # hours with no progress before being killed). mamba's solver doesn't have
 # this failure mode.
-RUN conda install -n base -y -c conda-forge mamba && conda clean -afy
+#
+# Pinned, together with conda itself and its plugins, to the versions in the
+# image verified on 2026-11-26. Installing mamba upgrades conda and pulls in
+# these plugins; unpinned, it got conda 26.10 with plugins that conda no
+# longer supports, and every later conda command failed with "module
+# 'conda.plugins' has no attribute 'CondaPreCommand'" (from 2026-11-19 on).
+RUN conda install -n base -y -c conda-forge \
+        mamba=2.9.0 \
+        conda=26.7.2 \
+        conda-libmamba-solver=26.7.0 \
+        conda-pypi=0.12.0 \
+        conda-rattler-solver=0.1.1 \
+        conda-self=0.2.1 \
+        conda-lockfiles=0.2.1 \
+        conda-index=0.13.0 \
+    && conda clean -afy
 
 # --- base env: R + everything expected directly on PATH ---
 # Versions are pinned to the exact set that mamba resolved together in the
@@ -153,6 +168,14 @@ RUN Rscript -e 'options(repos = BiocManager::repositories()); \
 # The command-line entry point (`tbprism --help`), on PATH.
 RUN ln -s "$(Rscript -e 'cat(system.file("bin", "tbprism", package = "tbprism"))')" /usr/local/bin/tbprism
 
+# Index the bundled H37Rv reference that the resistance step (freebayes)
+# and the smoke test use (bwa) now, while still root. The pipeline runs as
+# the data's owner, not root (see the entrypoint below), and couldn't write
+# these index files next to the reference inside the installed package.
+RUN REF="$(Rscript -e 'cat(tbprism:::io_bundled_data_path("M._tuberculosis_H37Rv_2015-11-13.fasta"))')" \
+    && samtools faidx "$REF" \
+    && bwa index "$REF" 2> /dev/null
+
 # TB_PRISM_CONDA_BIN: base's own conda, always resolvable regardless of
 # whether a login shell would have sourced `conda init`'s PATH additions
 # (see io_run_external()'s docs on exactly this failure mode under RStudio
@@ -182,7 +205,19 @@ RUN Rscript -e ' \
 # deliberately so an unconfigured container fails loudly (see
 # dependencies/dirs.yml's own master_dir placeholder for the same
 # reasoning) rather than silently pointing nowhere.
+#
+# Writable by everyone (with the sticky bit, like /tmp): the entrypoint
+# below runs the pipeline as the data's owner, not root, and /data/project
+# is the default working directory, where a step run without a project
+# directory (build_mst, remove_sample) writes its log.
+RUN mkdir -p /data/master_dir /data/project && chmod 1777 /data/master_dir /data/project
 VOLUME ["/data/master_dir", "/data/project"]
 WORKDIR /data/project
 
+# Runs the container's command as the owner of the mounted master_dir (or
+# TB_PRISM_UID/TB_PRISM_GID), not as root, with umask 0002, so files the
+# pipeline creates on the host belong to that user and their group and are
+# group-writable. See scripts/docker_entrypoint.sh.
+RUN chmod 755 ${TB_PRISM_DIR}/scripts/docker_entrypoint.sh
+ENTRYPOINT ["/opt/tbprism/scripts/docker_entrypoint.sh"]
 CMD ["/bin/bash"]
