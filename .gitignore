@@ -6,3 +6,5 @@
 tbprism/R/.claude
 allRin1file/
 *.log
+# Index files that samtools/bwa generate next to the reference
+dependencies/*.fai
