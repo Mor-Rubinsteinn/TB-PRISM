@@ -160,17 +160,9 @@ step_map <- function(config,
   }
   
   
-  # 9. Creating shortcuts for fastq files
-  input_files = c(metadata$R1_trimmed, metadata$R2_trimmed)
-  new_filenames = fastq_uniformat(input_files, patterns = config$filename_patterns)
-  imported_files <- io_import_files(
-    input_files = input_files,
-    destination_dir = file.path(project_dir),
-    destination_filenames = new_filenames,
-    mode = config$parameters$import_mode,
-    step_name = step_name
-  )
-  
+  # 9. No FASTQ links are needed: io_run_bwa_dedup() below reads the
+  # trimmed files directly, by the paths in the metadata.
+
   # 10. Creating ouptput dirs
   gatk_bam_dir = file.path(mtbseq_dir, mtbseq_steps$dir[mtbseq_steps$TBstep == "TBrefine"])
   bam_dir = file.path(mtbseq_dir, mtbseq_steps$dir[mtbseq_steps$TBstep == "TBbwa"])
@@ -213,9 +205,6 @@ step_map <- function(config,
         file.symlink(paste0(gatk_bam_path, ".bai"), paste0(bam_path, ".bai"))
     }
   }
-  
-  # 13. Removing shortcuts of fastq files
-  io_file_remove(file.path(project_dir, new_filenames))
 
   logger::log_info("\n")
   return(invisible())
