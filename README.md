@@ -13,22 +13,93 @@ Originally developed for the Israeli National Mycobacterium Reference Center.
 
 ## What it does
 
-`run_pipeline()` runs a fixed sequence of steps for one sequencing run
-(a batch of samples), each of which is skipped automatically if its output
-already exists from a previous invocation:
+A run of TB-PRISM analyses one sequencing run (a batch of samples) in a
+fixed sequence of steps. A step whose output already exists from an earlier
+attempt is skipped, so running the same command again continues an
+interrupted run.
 
-| Step | Purpose |
+| Step (`--steps` name) | Purpose |
 |---|---|
-| New sequencing run | Validate and import raw FASTQ files, build sample metadata |
-| FastQC | Raw read quality control |
-| Quality trimming | Trimmomatic |
-| Read taxonomy | Kraken2 classification, to flag non-MTBC samples |
-| MTBseq | Reference mapping and variant calling |
-| Comparative analysis | Add samples to the shared cross-run comparison pool |
-| Cluster detection | Tiered SNP-distance comparison against all previously sequenced samples, to find transmission clusters |
-| Resistance | Snakemake variant-calling workflow + WHO catalogue-based resistance prediction |
-| Write reports | Per-sample report generation |
-| Cleanup | Remove large intermediate directories (configurable, see below) |
+| New sequencing run (`new_seqrun`) | Validate and import raw FASTQ files, build sample metadata |
+| FastQC (`fastqc`) | Raw read quality control (FastQC, MultiQC) |
+| Quality trimming (`quality_trim`) | Trimmomatic |
+| Read taxonomy (`read_taxonomy`) | Kraken2 classification, to flag samples that aren't *M. tuberculosis* complex |
+| Mapping (`map`) | Filter samples by the QC and taxonomy cutoffs, then map the reads to the H37Rv reference genome (bwa) |
+| MTBseq (`mtbseq`) | Variant calling, coverage statistics and lineage (MTBseq) |
+| Comparative analysis (`comparative_analysis`) | Add the samples to the shared, cross-run comparison pool |
+| Cluster detection (`cluster_detection`) | Tiered SNP-distance comparison against all previously sequenced samples, to find transmission clusters |
+| Resistance (`resistance`) | Snakemake variant-calling workflow in resistance regions + WHO catalogue-based resistance prediction |
+| Write reports (`write_reports`) | One report per sample |
+| Cleanup (`delete_temp_dirs`) | Remove large intermediate directories (BAM files, trimmed reads, ...) |
+
+Two more steps are **stand-alone**. They are not part of a normal run, work
+on the samples already stored in `master_dir`, and run only when asked
+for:
+
+| Stand-alone step | Purpose |
+|---|---|
+| `build_mst` | SNP-distance matrix and minimum spanning tree for samples you choose, e.g. a suspected outbreak |
+| `remove_sample` | Remove samples from all the shared, cross-run data |
+
+See [Examples](#examples) for how to run each of these.
+
+## The master directory (`master_dir`)
+
+TB-PRISM keeps all its data in one directory, `master_dir`. Every
+sequencing batch you analyse is stored there, and every new batch is
+compared with all the batches before it, so `master_dir` is in effect your
+lab's TB database. It is used by every run, grows with every batch, and
+should be backed up. Use one `master_dir` for all your data; a second one is
+a separate database that knows nothing about the first.
+
+`master_dir` is organised in a fixed layout, which TB-PRISM creates and
+maintains itself; don't rename or move what's inside:
+
+```
+master_dir/
+├── seqruns/                        one project directory per sequencing batch
+│   ├── batch_0001/
+│   │   ├── input_files.txt         the batch's raw FASTQ files, one path per line (you write this)
+│   │   ├── sample_info.tsv         sample metadata
+│   │   ├── Fastqfiles/             links to (or copies of) the raw FASTQ files
+│   │   ├── FastQC/                 read quality (FastQC, MultiQC)
+│   │   ├── Trimmed/*               trimmed reads
+│   │   ├── Read_taxonomy/          Kraken2 results
+│   │   ├── Bam/*  GATK_Bam/*       reads mapped to H37Rv
+│   │   ├── Mpileup/*  Position_Tables/  Called/  Statistics/  Classification/
+│   │   │                           MTBseq: variants, coverage, lineage
+│   │   ├── res_region_variants/  snakemake_logs/*
+│   │   │                           variants in the resistance regions
+│   │   ├── Resistance/             resistance results
+│   │   ├── Clusters/               this batch's transmission clusters
+│   │   ├── Reports/                one report per sample
+│   │   └── TB-PRISM_<user>.log     the run's log
+│   ├── batch_0002/
+│   └── ...
+├── Comparative_analysis/           all samples so far, compared at each screening level
+│   ├── SampleID_ALL                every sample in the comparison
+│   ├── draft_lineage/  draft_300SNPs/  draft_3500SNPs/  draft_30kSNPs/  draft_150kSNPs/
+│   ├── full_genome/
+│   └── Clusters/                   transmission clusters across all batches
+├── Resistance/                     archive of every sample's resistance report
+├── resistance_catalog/             local mutation catalog: mutations seen in your samples
+├── Taxa_summary_all/               Kraken2 results of every sample
+└── Sample_directory/
+    └── sample_directory.tsv        index of every sample ever analysed, and which batch it came from
+```
+
+`*` Large intermediate directories, deleted by the cleanup step
+(`delete_temp_dirs`) once the run is done.
+
+Each batch's project directory must be in `master_dir/seqruns/` (exactly
+two levels below `master_dir`): the resistance step finds the catalog by a
+relative path that assumes this. You choose the batch's name; the directory
+is created on the batch's first run. The shared directories (everything
+except `seqruns/`) are created by the first run that needs them.
+
+TB-PRISM is told where `master_dir` is with the `TB_PRISM_MASTER_DIR`
+environment variable (see [Configuration](#configuration)). With Docker
+it is mounted into the container, as described below.
 
 ## Installation
 
@@ -74,6 +145,11 @@ saved to `~/.Renviron`.
 
 ### Option 1: Docker (recommended)
 
+**Requirements:** Linux, [Docker](https://docs.docker.com/engine/install/)
+(with permission to run it: membership of the `docker` group, or `sudo`),
+about 8 GB of disk space for the image, and the Kraken2 database
+[above](#download-a-kraken2-database-needed-for-both-options).
+
 **1. Build the image** (once, and again after updating the repository):
 
 ```bash
@@ -94,9 +170,11 @@ data (see [Quickstart](#quickstart-validating-your-resistance-calling-toolchain)
 
 **3. Run the pipeline.** The H37Rv reference genome and the WHO catalogue
 are already in the image. Three things are not, because they are your own,
-large, growing data: `master_dir` (see [Configuration](#configuration)), the
-Kraken2 database, and the directory your raw FASTQ files are in. Mount them
-when you start the container:
+large, growing data: `master_dir` (see
+[The master directory](#the-master-directory-master_dir)), the Kraken2
+database, and the directory your raw FASTQ files are in. A container can
+only see the host directories that are mounted into it with `-v`, so mount
+these three when you start it:
 
 ```bash
 MASTER_DIR=/path/to/master_dir       # real host path
@@ -269,16 +347,13 @@ You don't need to download or place any of the following yourself:
 All configuration lives in `dependencies/*.yml`, loaded as a single nested
 list by `load_config()`:
 
-- **`dirs.yml`** — `master_dir` is the one absolute path you must set: the
-  root of your persistent, cross-run data store (reference genome, resistance
-  catalogs, the comparative-analysis sample pool, and the cumulative archive
-  of every resistance/kraken/cluster report ever produced). If it's still
-  unset when `load_config()` runs, an interactive session is prompted for it
-  once and the answer is saved to `~/.Renviron`; a non-interactive session
-  (a script, cron, Docker) aborts with a message naming `TB_PRISM_MASTER_DIR`
-  as what to set instead. This directory is
-  shared and grows indefinitely across every pipeline run you ever execute —
-  it is not per-project.
+- **`dirs.yml`** — `master_dir` (see
+  [The master directory](#the-master-directory-master_dir)) is the one
+  absolute path you must set, and the names of the directories inside it.
+  If `master_dir` is still unset when `load_config()` runs, an interactive
+  session is prompted for it once and the answer is saved to `~/.Renviron`;
+  a non-interactive session (a script, cron, Docker) aborts with a message
+  naming `TB_PRISM_MASTER_DIR` as what to set instead.
 - **`parameters.yml`** — tool paths (`kraken_db_path`, prompted for and
   persisted the same way as `master_dir` above if unset or not a real,
   already-built Kraken2 database — `TB_PRISM_KRAKEN_DB` is the equivalent
@@ -334,7 +409,8 @@ tbprism --project-dir /path/to/master_dir/seqruns/my_run --input-files input_fil
 
 `input_files.txt` lists the raw FASTQ files, one path per line. `--steps`
 picks steps or step groups (`tbprism --list-steps` lists them), and
-`tbprism --help` shows every option. The command is on `PATH` in the Docker
+`tbprism --help` shows every option. See [Examples](#examples) for the
+common tasks, with and without Docker. The command is on `PATH` in the Docker
 image; without Docker, run `bin/tbprism` from the repository or link it onto
 your `PATH` (see [Option 2](#option-2-install-without-docker)).
 
@@ -414,6 +490,169 @@ or a nested list.
   under different settings there.
 - An override of `dirs.master_dir` or `parameters.kraken_db_path` takes
   precedence over `TB_PRISM_MASTER_DIR`/`TB_PRISM_KRAKEN_DB`.
+
+## Examples
+
+Each example is shown without Docker (`tbprism`) and with Docker
+(`tbprism-docker`). Both take exactly the same options.
+
+**Setup for the Docker examples.** Typing the `docker run` mounts every time
+is tedious, so define a shell function once (put it in `~/.bashrc`), with
+the three paths at the top changed to yours:
+
+```bash
+tbprism-docker() {
+  local master=/data/tb/master_dir                # your master_dir
+  local kraken=/data/kraken2/k2_standard_08gb     # your Kraken2 database
+  local fastq=/data/sequencer                     # where your raw FASTQ files are
+  # Also mount the current directory, so relative paths (an ID list, an
+  # output directory) work as they do without Docker.
+  local here=(-v "$PWD":"$PWD")
+  case "$PWD/" in "$master"/*|"$kraken"/*|"$fastq"/*) here=() ;; esac
+  docker run --rm -i --shm-size=100g \
+    -v "$master":"$master" \
+    -v "$kraken":"$kraken" \
+    -v "$fastq":"$fastq":ro \
+    "${here[@]}" -w "$PWD" \
+    -e TB_PRISM_MASTER_DIR="$master" -e TB_PRISM_KRAKEN_DB="$kraken" \
+    -e TB_PRISM_USER="$(whoami)" \
+    tbprism:dev tbprism "$@"
+}
+```
+
+Without Docker, set `TB_PRISM_MASTER_DIR` and `TB_PRISM_KRAKEN_DB` in
+`~/.Renviron` instead (see [Configuration](#configuration)).
+
+### 1. Run the full pipeline on a new sequencing batch
+
+Create the batch's project directory in `master_dir/seqruns/` and list its
+FASTQ files in it:
+
+```bash
+RUN=/data/tb/master_dir/seqruns/batch_0009
+mkdir -p "$RUN"
+ls /data/sequencer/batch_0009/*.fastq.gz > "$RUN/input_files.txt"
+```
+
+Then run every step:
+
+```bash
+tbprism -p "$RUN" -i "$RUN/input_files.txt"           # without Docker
+tbprism-docker -p "$RUN" -i "$RUN/input_files.txt"    # with Docker
+```
+
+The FASTQ file names must say which sample and which read (R1/R2) each file
+is, e.g. `TB1234_S12_L001_R1_001.fastq.gz`; the
+[manual](docs/MANUAL.md#3-preparing-a-sequencing-run) lists the accepted
+forms. The per-sample reports end up in `$RUN/Reports/`. If the run stops,
+run the same command again: finished steps are skipped.
+
+### 2. Run only part of the pipeline
+
+`--steps` takes step names and group names, separated by commas, and always
+runs them in pipeline order. The groups are `qc` (`new_seqrun`, `fastqc`,
+`quality_trim`, `read_taxonomy`), `mapping` (`map`, `mtbseq`), `analysis`
+(`comparative_analysis`, `cluster_detection`, `resistance`) and `reporting`
+(`write_reports`, `delete_temp_dirs`). `tbprism --list-steps` prints them.
+
+```bash
+# Only QC: import, FastQC, trimming and Kraken2
+tbprism -p "$RUN" -i "$RUN/input_files.txt" --steps qc
+
+# Transmission clusters, without resistance
+tbprism -p "$RUN" -i "$RUN/input_files.txt" \
+  --steps qc,mapping,comparative_analysis,cluster_detection,write_reports
+
+# Resistance, without clusters (the samples are not added to the comparison pool)
+tbprism -p "$RUN" -i "$RUN/input_files.txt" \
+  --steps qc,mapping,resistance,write_reports
+
+# Later: add the part you left out, then clean up
+tbprism -p "$RUN" --steps resistance,write_reports,delete_temp_dirs
+
+# Redo resistance and the reports, e.g. after updating the catalog
+tbprism -p "$RUN" --steps resistance,write_reports
+```
+
+With Docker, use the same lines with `tbprism-docker` in place of `tbprism`.
+
+- Steps need the output of the steps before them: both clusters and
+  resistance need `qc` and `mapping` first, and clusters also need
+  `comparative_analysis`. Once a step has run, later commands don't need to
+  repeat it (`--input-files` is only needed with `new_seqrun`).
+- Leave out `delete_temp_dirs` until you are done with the batch:
+  resistance needs the mapped reads (`GATK_Bam/`) that it deletes.
+- `write_reports` reports whatever has been done so far; running it again
+  writes new, timestamped reports next to the old ones.
+
+### 3. Delete a sample from the database
+
+To remove a sample from all the shared data in `master_dir`, for example one
+that turned out to be mislabelled or contaminated:
+
+```bash
+tbprism --steps remove_sample --sample-ids TB1234              # without Docker
+tbprism-docker --steps remove_sample --sample-ids TB1234       # with Docker
+tbprism --steps remove_sample --sample-ids TB1234,TB1235       # several samples
+```
+
+Nothing is removed until you confirm. TB-PRISM first lists every file it
+would delete and how many rows each table would lose, then asks:
+
+```
+1 : Yes, remove
+2 : No, cancel
+Enter number:
+```
+
+It removes the sample from the comparison pool, the cluster tables, and the
+resistance and taxonomy archives. It keeps the sample's batch directory in
+`seqruns/` and the local mutation catalog, and marks the sample as
+`removed` in `Sample_directory/sample_directory.tsv`, as a record that it
+existed. With Docker, the `-i` in `tbprism-docker` is what lets you answer;
+without a terminal to answer in, nothing is removed.
+
+### 4. Build a minimum spanning tree
+
+To see how closely a group of samples is related, for example a suspected
+outbreak, list their IDs, one per line, and run `build_mst`:
+
+```bash
+printf "TB1234\nTB1240\nTB1302\nTB1377\n" > outbreak_ids.txt
+
+tbprism --steps build_mst --sample-ids-file outbreak_ids.txt --output-dir outbreak_mst          # without Docker
+tbprism-docker --steps build_mst --sample-ids-file outbreak_ids.txt --output-dir outbreak_mst   # with Docker
+```
+
+The samples can come from any batches, but each must already be in the
+comparison pool (its batch went through `comparative_analysis`). The step
+writes two files to `outbreak_mst/`:
+
+- `mst_distance_matrix.tsv`: the SNP distance between every pair of samples.
+- `mst.nwk`: the minimum spanning tree, in Newick format. Branch lengths
+  are SNP distances.
+
+For a large group the step first estimates how long the comparison will
+take, and if that is more than 3 hours asks whether to use a faster
+approximation (see the [manual](docs/MANUAL.md#build_mst-a-tree-for-chosen-samples)).
+
+**Viewing the tree.**
+
+- **[GrapeTree](https://achtman-lab.github.io/GrapeTree/MSTree_holder.html)**
+  (recommended) draws minimum spanning trees as they are usually shown:
+  samples as nodes, connected by lines whose lengths are the SNP
+  distances. Open the page and drag `mst.nwk` into the browser window.
+  GrapeTree can also colour the nodes by properties of the samples (batch,
+  lineage, resistance, ...) from a table with an `ID` column of sample IDs;
+  see the [GrapeTree documentation](https://enterobase.readthedocs.io/en/latest/grapetree/grapetree-about.html).
+- **[iTOL](https://itol.embl.de/upload.cgi)** can open `mst.nwk`, but it
+  has no minimum-spanning-tree layout: it draws the tree as a phylogenetic
+  tree (rectangular, circular or unrooted), with every sample as a leaf. In
+  an MST some samples sit between others; iTOL shows each such sample as a
+  leaf on a branch of length 0 next to the point where its neighbours
+  branch off. The unrooted layout is the closest to an MST picture. iTOL is
+  useful for its annotation options, but use GrapeTree to see the MST
+  itself.
 
 ## Quickstart: validating your resistance-calling toolchain
 
