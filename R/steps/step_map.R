@@ -214,6 +214,9 @@ step_map <- function(config,
     }
   }
   
+  # 13. Removing shortcuts of fastq files
+  io_file_remove(file.path(project_dir, new_filenames))
+
   logger::log_info("\n")
   return(invisible())
 }
