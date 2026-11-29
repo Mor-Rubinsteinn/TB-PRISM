@@ -131,17 +131,12 @@ step_MTBseq <- function(config,
                col.names = FALSE)
 
   
-  # 8 Creating shortcuts for fastq files
-  input_files = c(metadata$R1_trimmed, metadata$R2_trimmed)
-  new_filenames = fastq_uniformat(input_files, patterns = config$filename_patterns)
-  imported_files <- io_import_files(
-    input_files = input_files,
-    destination_dir = file.path(project_dir),
-    destination_filenames = new_filenames,
-    mode = config$parameters$import_mode,
-    step_name = step_name
-  )
-  
+  # 8. No FASTQ links are needed here. MTBseq reads FASTQ files from its
+  # working directory only in TBbwa, and this step never starts MTBseq
+  # there: step_map() does the mapping, and the loop below aborts if a
+  # sample's BAM files are missing. Every later MTBseq step reads only its
+  # own output directories.
+
   
   # 9. Running sample-specific steps of MTBseq
   
