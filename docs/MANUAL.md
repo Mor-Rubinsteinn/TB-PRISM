@@ -48,7 +48,9 @@ master_dir/
 
 The project directory must be exactly two levels below `master_dir` (in
 `seqruns/`): the resistance step finds the catalog by a relative path that
-assumes this.
+assumes this. The [README](../README.md#the-master-directory-master_dir)
+shows the layout in more detail, including what is inside a project
+directory.
 
 ## 2. Before the first run
 
@@ -211,14 +213,18 @@ function saves typing the mounts every time; put it in `~/.bashrc`:
 
 ```bash
 tbprism-docker() {
-  local master=/data/tb/master_dir
-  local kraken=/data/kraken2/k2_standard_08gb
-  local fastq=/data/sequencer
-  docker run --rm -i \
-    --shm-size=100g \
+  local master=/data/tb/master_dir                # your master_dir
+  local kraken=/data/kraken2/k2_standard_08gb     # your Kraken2 database
+  local fastq=/data/sequencer                     # where your raw FASTQ files are
+  # Also mount the current directory, so relative paths (an ID list, an
+  # output directory) work as they do without Docker.
+  local here=(-v "$PWD":"$PWD")
+  case "$PWD/" in "$master"/*|"$kraken"/*|"$fastq"/*) here=() ;; esac
+  docker run --rm -i --shm-size=100g \
     -v "$master":"$master" \
     -v "$kraken":"$kraken" \
     -v "$fastq":"$fastq":ro \
+    "${here[@]}" -w "$PWD" \
     -e TB_PRISM_MASTER_DIR="$master" -e TB_PRISM_KRAKEN_DB="$kraken" \
     -e TB_PRISM_USER="$(whoami)" \
     tbprism:dev tbprism "$@"
@@ -226,7 +232,10 @@ tbprism-docker() {
 ```
 
 Change the three paths at the top to yours (`fastq` is wherever your raw
-FASTQ files are).
+FASTQ files are). The function also mounts the directory you run it from
+and starts there, so relative paths such as `--output-dir outbreak_mst`
+mean the same as without Docker. Any other file you name (a `--config`
+file, an ID list) must be in one of the mounted directories.
 
 Then use it exactly like `tbprism`:
 
@@ -267,8 +276,7 @@ to. Give them back to yourself (this needs administrator rights):
 
 ```bash
 sudo chown -R "$(id -u):$(id -g)" /data/tb/master_dir
-``` A `--config` file
-must be in a mounted directory, e.g. the project directory.
+```
 
 ## 6. Unattended runs
 
@@ -552,7 +560,17 @@ tbprism --steps build_mst --sample-ids-file outbreak_ids.txt --output-dir outbre
 | File | Contents |
 |---|---|
 | `mst_distance_matrix.tsv` | SNP distance between every pair of samples |
-| `mst.nwk` | The minimum spanning tree, in Newick format (opens in GrapeTree, iTOL, FigTree, ...) |
+| `mst.nwk` | The minimum spanning tree, in Newick format; branch lengths are SNP distances |
+
+**Viewing the tree.** Open
+[GrapeTree](https://achtman-lab.github.io/GrapeTree/MSTree_holder.html) and
+drag `mst.nwk` into the browser window. GrapeTree draws it as a minimum
+spanning tree: samples as nodes, connected by lines whose lengths are the
+SNP distances. [iTOL](https://itol.embl.de/upload.cgi) and other tree
+viewers (FigTree, ...) open the file too, but they have no
+minimum-spanning-tree layout and draw it as a phylogenetic tree, with every
+sample as a leaf. A sample that sits between others in the MST appears as a
+leaf on a branch of length 0.
 
 **Large groups.** By default the samples are compared over the whole
 genome, which gets slow as the group grows. TB-PRISM estimates the time
