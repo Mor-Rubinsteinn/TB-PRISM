@@ -169,8 +169,7 @@ The smoke test runs the resistance-calling toolchain on the bundled demo
 data (see [Quickstart](#quickstart-validating-your-resistance-calling-toolchain)).
 
 **3. Run the pipeline.** The H37Rv reference genome and the WHO catalogue
-are already in the image. Three things are not, because they are your own,
-large, growing data: `master_dir` (see
+are already in the image. Three things are not: `master_dir` (see
 [The master directory](#the-master-directory-master_dir)), the Kraken2
 database, and the directory your raw FASTQ files are in. A container can
 only see the host directories that are mounted into it with `-v`, so mount
