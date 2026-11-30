@@ -101,6 +101,28 @@ TB-PRISM is told where `master_dir` is with the `TB_PRISM_MASTER_DIR`
 environment variable (see [Configuration](#configuration)). With Docker
 it is mounted into the container, as described below.
 
+### Sharing `master_dir` with a group
+
+To let a whole group read and write the database, put `master_dir` in a
+directory that is shared through that group, i.e. one that belongs to the
+group and has the setgid bit (`drwxrwsr-x`), for example
+`/data/sharedfolder` with group `users`. TB-PRISM then makes everything it
+creates in `master_dir` belong to that group, and gives the group the same
+permissions as the owner: read, write and execute (enter) on directories,
+read and write on files. This works with and without Docker, and whatever
+the umask of the session that runs it (e.g. RStudio Server's `022`): when
+`master_dir` has the setgid bit, the run turns on group write for
+everything it and its tools create.
+
+A new `master_dir` created inside such a directory is set up this way
+automatically. To set up an existing one, once (`users` is the group):
+
+```bash
+sudo chgrp -R users /path/to/master_dir
+sudo chmod -R g+rwX /path/to/master_dir                         # group gets the owner's permissions
+sudo find /path/to/master_dir -type d -exec chmod g+s {} +      # new files get the group
+```
+
 ## Installation
 
 There are two ways to install TB-PRISM. **Docker is the easier way and the
@@ -161,12 +183,15 @@ docker build -t tbprism:dev .
 **2. Check it works:**
 
 ```bash
-docker run --rm tbprism:dev tbprism --help
-docker run --rm tbprism:dev bash -c '$TB_PRISM_DIR/scripts/docker_smoke_test.sh'
+docker run --rm -i --user "$(id -u):$(id -g)" tbprism:dev tbprism --help
+docker run --rm -i --user "$(id -u):$(id -g)" tbprism:dev bash -c '$TB_PRISM_DIR/scripts/docker_smoke_test.sh'
 ```
 
 The smoke test runs the resistance-calling toolchain on the bundled demo
 data (see [Quickstart](#quickstart-validating-your-resistance-calling-toolchain)).
+`--user` runs these as you: the container never runs as root (see
+[Who owns the files](#option-1-docker-recommended) below), and these two
+commands have no `master_dir` to take the user from.
 
 **3. Run the pipeline.** The H37Rv reference genome and the WHO catalogue
 are already in the image. Three things are not: `master_dir` (see
@@ -187,7 +212,7 @@ KRAKEN_DB=/path/to/kraken2_db
 mkdir -p "$PROJECT_DIR"
 ls -1 "$FASTQ_DIR"/*.f*q* > "$PROJECT_DIR/input_files.txt"
 
-docker run --rm \
+docker run --rm -i \
   --shm-size=100g \
   -v "$MASTER_DIR":"$MASTER_DIR" \
   -v "$FASTQ_DIR":"$FASTQ_DIR":ro \
@@ -231,26 +256,32 @@ Things to know about running in Docker:
   other project: the resistance step finds `master_dir`'s resistance catalog
   by a relative path that assumes that depth. Since `master_dir` is mounted,
   `project_dir` is already visible inside it.
-- **Who owns the files.** The container runs the pipeline as the owner of
-  `master_dir` (the directory given in `TB_PRISM_MASTER_DIR`), not as root,
-  and gives new files `master_dir`'s group. New directories are
+- **Who owns the files.** The container never runs as root. It runs the
+  pipeline as the owner of `master_dir` (the directory given in
+  `TB_PRISM_MASTER_DIR`), and gives new files `master_dir`'s group. If it
+  can't find a user other than root (no `master_dir` given, or a
+  `master_dir` that belongs to root), it stops with a message saying what
+  to pass, without running anything. New directories are
   `rwxrwxr-x` and new files `rw-rw-r--`, so other members of that group can
-  write to them too. To share `master_dir` with a group, set it up once:
-
-  ```bash
-  sudo chgrp -R lab "$MASTER_DIR"           # "lab": your group
-  sudo chmod -R g+w "$MASTER_DIR"
-  sudo find "$MASTER_DIR" -type d -exec chmod g+s {} +   # new files inherit the group
-  ```
+  write to them too. To share `master_dir` with a group, see
+  [Sharing `master_dir` with a group](#sharing-master_dir-with-a-group).
 
   To run as a different user or group, pass `-e TB_PRISM_UID=<uid>` and/or
-  `-e TB_PRISM_GID=<gid>`. `docker run --user` also still works.
+  `-e TB_PRISM_GID=<gid>`, or `docker run --user <uid>:<gid>`. Root only
+  with `-e TB_PRISM_UID=0`, if you really need it.
   `-e TB_PRISM_USER="$(whoami)"` names the user inside the container, so the
   run's log is `TB-PRISM_<you>.log`, as outside Docker. Set
   `-e TB_PRISM_UMASK=0022` if you don't want group write permission.
 
-  Directories that older images created as root stay root's: give them back
-  with `sudo chown -R "$(id -u):$(id -g)" "$MASTER_DIR"`.
+  Directories that older images created as root stay root's, and runs as
+  you can't write to them: give them back with
+  `sudo chown -R "$(id -u):$(id -g)" "$MASTER_DIR"`.
+- **`-i`** keeps the container connected to your terminal, so you can
+  answer the pipeline's questions (e.g. which samples to take when some fail
+  QC, or the confirmation of `remove_sample`). Without it, nobody can
+  answer, and each question falls back to its non-interactive default (see
+  the [manual](docs/MANUAL.md#6-unattended-runs)). Leave it out for
+  unattended runs, e.g. from cron.
 - **`:ro`** mounts the FASTQ directory read-only, since the pipeline never
   changes raw data.
 - A mounted directory isn't copied: the container reads and writes the host

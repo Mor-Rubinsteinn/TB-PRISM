@@ -18,7 +18,8 @@
 #'   set explicitly.
 #' @param temp_dirs Character vector of directory names (relative to the
 #'   project directory) to delete. Defaults to `c("snakemake_logs", "Mpileup",
-#'   "Bam", "Trimmed", "GATK_Bam")`.
+#'   "Bam", "Trimmed", "GATK_Bam", "Joint", "Amend", "Groups")`.
+#'   "Groups" is deleted only if is is are empty
 #' @param project_dir Path to this sequencing run's project directory.
 #'
 #' @return Invisibly returns `NULL`.
@@ -28,7 +29,10 @@ step_delete_temp_dirs <- function(config,
                                                 "Mpileup",
                                                 "Bam",
                                                 "Trimmed",
-                                                "GATK_Bam"
+                                                "GATK_Bam",
+                                                "Joint",
+                                                "Amend", 
+                                                "Groups"
                                                 ),
                                   project_dir) {
 
@@ -46,6 +50,11 @@ step_delete_temp_dirs <- function(config,
   }
   dirs_to_delete <- dirs_to_delete[exists]
    
+  if ("Groups" %in% dirs_to_delete) {
+    if (length(list.files("Groups")) >0)
+      dirs_to_delete = setdiff(dirs_to_delete, "Groups")
+  }
+
   
   # If we have NTMs, we may want to use their trimmed files later
   if ("Trimmed" %in% basename(dirs_to_delete)) {

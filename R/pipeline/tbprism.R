@@ -75,6 +75,12 @@ run_pipeline <- function(input_files_list = "input_files.txt",
   if ("remove_sample" %in% resolved_steps && is.null(sample_ids))
     stop("Step 'remove_sample' requires sample_ids.")
 
+  # A group-shared master_dir: let the group write everything this run
+  # creates, whatever the umask of the session that runs it. Before
+  # project_dir is created below, so that it is covered too.
+  old_umask = io_group_shared_umask(config$dirs$master_dir)
+  if (!is.null(old_umask)) on.exit(Sys.umask(old_umask), add = TRUE)
+
   if (!is.null(project_dir)) {
     # Always resolving to an absolute path, not just when project_dir is a
     # bare name - a relative path containing a slash (e.g. "out/myproj")
