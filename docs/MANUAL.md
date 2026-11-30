@@ -114,7 +114,7 @@ and R2.
 ```bash
 RUN=/data/tb/master_dir/seqruns/run_2026_11_15
 mkdir -p "$RUN"
-ls /data/sequencer/2026_11_15/*.fastq.gz > "$RUN/input_files.txt"
+ls -1 /data/sequencer/2026_11_15/*.f*q* > "$RUN/input_files.txt"
 ```
 
 The raw files are not moved. By default the run links to them
