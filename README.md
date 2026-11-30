@@ -180,11 +180,13 @@ these three when you start it:
 MASTER_DIR=/path/to/master_dir       # real host path
 RUN_NAME=my_sequencing_run           # becomes $MASTER_DIR/seqruns/$RUN_NAME
 PROJECT_DIR="$MASTER_DIR/seqruns/$RUN_NAME"
-FASTQ_DIR=/path/to/raw/fastq_files   # the directory your raw FASTQ files
-                                      # actually live in - NOT input_files_list
-                                      # itself, which already lives under
-                                      # $PROJECT_DIR and needs no separate mount
+FASTQ_DIR=/path/to/raw/fastq_files   # the directory your raw FASTQ files are in
 KRAKEN_DB=/path/to/kraken2_db
+
+# Create the run's project directory, and list the run's FASTQ files in it,
+# one full path per line
+mkdir -p "$PROJECT_DIR"
+ls -1 "$FASTQ_DIR"/*.f*q* > "$PROJECT_DIR/input_files.txt"
 
 docker run --rm \
   --shm-size=100g \
@@ -197,6 +199,12 @@ docker run --rm \
   tbprism:dev \
   tbprism --project-dir "$PROJECT_DIR" --input-files "$PROJECT_DIR/input_files.txt"
 ```
+
+`input_files.txt` must list every FASTQ file of the run (R1 and R2 of each
+sample) and nothing else, so check it before running. If the directory
+holds other files, or the run's files are in several directories, edit the
+list or write it by hand. Keep it in `$PROJECT_DIR`: it is inside the mounted
+`master_dir`, so the container can read it.
 
 Anything after the image name (`tbprism:dev`) is the command run inside the
 container, so every `-v`/`-e` option goes before it. Settings are
@@ -404,10 +412,14 @@ settings, and the outputs, with examples.
 ### From the command line
 
 ```bash
-tbprism --project-dir /path/to/master_dir/seqruns/my_run --input-files input_files.txt
+RUN=/path/to/master_dir/seqruns/my_run
+mkdir -p "$RUN"
+ls -1 /path/to/raw/fastq_files/*.f*q* > "$RUN/input_files.txt"
+tbprism --project-dir "$RUN" --input-files "$RUN/input_files.txt"
 ```
 
-`input_files.txt` lists the raw FASTQ files, one path per line. `--steps`
+`input_files.txt` lists the run's raw FASTQ files, one full path per line;
+check it lists every FASTQ file of the run and nothing else. `--steps`
 picks steps or step groups (`tbprism --list-steps` lists them), and
 `tbprism --help` shows every option. See [Examples](#examples) for the
 common tasks, with and without Docker. The command is on `PATH` in the Docker
@@ -531,7 +543,7 @@ FASTQ files in it:
 ```bash
 RUN=/data/tb/master_dir/seqruns/batch_0009
 mkdir -p "$RUN"
-ls /data/sequencer/batch_0009/*.fastq.gz > "$RUN/input_files.txt"
+ls -1 /data/sequencer/batch_0009/*.f*q* > "$RUN/input_files.txt"
 ```
 
 Then run every step:
