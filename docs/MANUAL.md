@@ -247,32 +247,50 @@ tbprism-docker -p "$RUN" --steps resistance --set report_res_mutations.report_2l
 `-i` keeps the terminal connected to the container so you can answer the
 pipeline's questions; leave it out for unattended runs.
 
-**Who owns the files.** The container doesn't run the pipeline as `root`.
-It runs it as the owner of `master_dir`, with `master_dir`'s group, and
+**Who owns the files.** The container never runs as `root`.
+It runs the pipeline as the owner of `master_dir`, with `master_dir`'s group, and
 makes everything it creates group-writable (directories `rwxrwxr-x`, files
 `rw-rw-r--`). So the results belong to you and your group, as if you had run
 the pipeline without Docker. `TB_PRISM_USER` only sets the name used for the
 log file (`TB-PRISM_<you>.log`).
 
-To share `master_dir` with colleagues, give it a common group once, and
-make new files inherit that group:
+If the container can't tell who to run as, it stops before running
+anything, with a message saying what to pass. That happens when no
+`master_dir` is given (`TB_PRISM_MASTER_DIR` not set, or not mounted), or
+when `master_dir` itself belongs to `root`. For a command that needs no
+`master_dir`, give your user directly:
 
 ```bash
-sudo chgrp -R lab /data/tb/master_dir          # "lab": your group
-sudo chmod -R g+w /data/tb/master_dir
+docker run --rm -i --user "$(id -u):$(id -g)" tbprism:dev tbprism --help
+```
+
+To share `master_dir` with colleagues, keep it in a directory shared
+through a group (one with the setgid bit, such as `/data/sharedfolder`,
+group `users`), or set up an existing one once:
+
+```bash
+sudo chgrp -R users /data/tb/master_dir        # "users": your group
+sudo chmod -R g+rwX /data/tb/master_dir
 sudo find /data/tb/master_dir -type d -exec chmod g+s {} +
 ```
+
+Everything TB-PRISM then creates there belongs to that group, which can
+read and write it, with or without Docker. See the
+[README](../README.md#sharing-master_dir-with-a-group).
 
 Other choices, as `-e` options to `docker run`:
 
 | Option | Effect |
 |---|---|
 | `-e TB_PRISM_UID=<uid>` / `-e TB_PRISM_GID=<gid>` | Run as this user / group instead |
+| `--user <uid>:<gid>` | The same, as a `docker run` option |
 | `-e TB_PRISM_UMASK=0022` | No group write permission on new files |
+| `-e TB_PRISM_UID=0` | Run as `root` (the only way to); new files belong to `root` |
 
 Earlier versions of the image ran as `root` unless given `--user`, and
 left `root`-owned directories in `master_dir` that later runs can't write
-to. Give them back to yourself (this needs administrator rights):
+to. The image now also refuses to start with a `master_dir` that belongs to
+`root`. Give them back to yourself (this needs administrator rights):
 
 ```bash
 sudo chown -R "$(id -u):$(id -g)" /data/tb/master_dir

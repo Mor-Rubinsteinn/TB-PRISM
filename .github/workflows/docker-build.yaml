@@ -85,4 +85,6 @@ jobs:
         # own shell (where the image's ENV TB_PRISM_DIR is set), not the
         # runner's - a double-quoted "${TB_PRISM_DIR}" here would expand
         # against the runner's (unset, empty) environment instead.
-        run: docker run --rm tbprism:ci bash -c '$TB_PRISM_DIR/scripts/docker_smoke_test.sh'
+        # --user: the image refuses to run as root, and there is no
+        # master_dir here to take the user from.
+        run: docker run --rm --user "$(id -u):$(id -g)" tbprism:ci bash -c '$TB_PRISM_DIR/scripts/docker_smoke_test.sh'

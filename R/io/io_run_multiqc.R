@@ -25,4 +25,8 @@ io_run_multiqc = function(dir, env = "multiqc", step_name = "Fastqc quality cont
   res = io_run_external("multiqc", args, env = env)
   if (res$status != 0)
     log_abort(step_name = step_name, msg = paste("command failed:\n", res$cmd_str))
+  # MultiQC moves its output into place from a temporary directory, which
+  # drops the setgid bit of a group-shared directory, so a file written
+  # into it afterwards gets the user's own group. See io_match_parent_group().
+  io_match_parent_group(dir)
 }
