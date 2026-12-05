@@ -1,5 +1,10 @@
 # tbprism (development version)
 
+* `already_in_ca` now defaults to `ask_user`: when samples being added to
+  the comparative analysis are already there from an earlier run, the run
+  lists them and asks whether to replace them. With no answer it replaces
+  them, as before. Set `--set already_in_ca=replace` to skip the question.
+
 * Each sample's resistance result is now also written as one flat table,
   `<ID>_resistance_table.tsv`, next to the resistance report (in the run's
   `Resistance/` and in `master_dir/Resistance/`): one row per mutation, with

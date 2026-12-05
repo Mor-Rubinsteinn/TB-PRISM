@@ -132,10 +132,14 @@ step_add_2_comparative_analysis = function(config, draft_table, pipeline_dir, pr
     metadata = metadata[!metadata$ID %in% x, ]
     prev_dir = prev_dir[!names(prev_dir) %in% x]
     
-    # Choosing what to do with files already present from previous runs
-    metadata =  already_in_ca_decide(metadata = metadata,
-                                     prev_dir = prev_dir,
-                                     already_in_ca = config$parameters$already_in_ca)
+    # Choosing what to do with files already present from previous runs.
+    # Only when some are left: if every one came from this same project
+    # there is nothing to decide, and ask_user_already_ca() can't take an
+    # empty prev_dir.
+    if (length(prev_dir) > 0)
+      metadata =  already_in_ca_decide(metadata = metadata,
+                                       prev_dir = prev_dir,
+                                       already_in_ca = config$parameters$already_in_ca)
   }
   # Not an early return when metadata is now empty: every one of these
   # samples was already reported above as present from this exact project

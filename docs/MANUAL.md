@@ -308,7 +308,7 @@ says which answer it used:
 |---|---|---|
 | Samples that failed QC: map them anyway? | `mtb_include_policy` | Skips the failed samples |
 | Samples with low coverage: add to the comparative analysis? | `comparative_analysis_include_policy` | Skips them |
-| Sample already in the comparative analysis from another run | `already_in_ca` | Replaces the earlier results (default setting doesn't ask) |
+| Sample already in the comparative analysis from another run | `already_in_ca` | Replaces the earlier results |
 | Resistance results differ from an earlier run | `update_policy.resistance` | Keeps the earlier results in `master_dir` (as `skip`); this run's own report still has the new ones |
 | Kraken2 results differ from an earlier run | `update_policy.kraken` | Keeps the earlier results (default setting doesn't ask) |
 | Delete intermediate directories? | `delete_temp_dirs_policy` | Leaves them in place |
@@ -618,11 +618,14 @@ below `cutoffs.min_cover`.
 - `quit`: stop the run
 - `ask_user`: ask
 
-**`already_in_ca`** (default `replace`): a sample that is already in the
+**`already_in_ca`** (default `ask_user`): a sample that is already in the
 comparative analysis from an earlier run.
 - `skip`: keep the earlier data
 - `replace`: use this run's data
-- `ask_user`: ask
+- `ask_user`: list the samples and the run each was added from, and ask
+  whether to replace them (all, none, or each separately). If nobody
+  answers within 5 minutes, or no terminal is attached, this run's data
+  replaces the earlier data and the log says so.
 
 **`update_policy.resistance`** (default `ask_user`): a sample's resistance
 result differs from the one already stored in `master_dir`.

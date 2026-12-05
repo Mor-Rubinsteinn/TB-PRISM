@@ -86,8 +86,9 @@ update_policy:
  #    skip - keep previous results
  #    replace - replace previous results with new ones
  #    quit - quit and report error
- #    ask_user - let user decide
-already_in_ca: "replace"
+ #    ask_user - let user decide (default); if nobody answers within 5 minutes
+ #               (or there is no terminal attached), the run replaces them
+already_in_ca: "ask_user"
 
  # What to do when a sample does not meet creteria for including in MTBseq.
  # Can have the following values:
