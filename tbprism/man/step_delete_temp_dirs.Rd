@@ -6,7 +6,8 @@
 \usage{
 step_delete_temp_dirs(
   config,
-  temp_dirs = c("snakemake_logs", "Mpileup", "Bam", "Trimmed", "GATK_Bam"),
+  temp_dirs = c("snakemake_logs", "Mpileup", "Bam", "Trimmed", "GATK_Bam", "Joint",
+    "Amend", "Groups"),
   project_dir
 )
 }
@@ -24,7 +25,8 @@ this step is a no-op when run fully unattended unless the policy is
 set explicitly.}
 
 \item{temp_dirs}{Character vector of directory names (relative to the
-project directory) to delete. Defaults to \code{c("snakemake_logs", "Mpileup", "Bam", "Trimmed", "GATK_Bam")}.}
+project directory) to delete. Defaults to \code{c("snakemake_logs", "Mpileup", "Bam", "Trimmed", "GATK_Bam", "Joint", "Amend", "Groups")}.
+"Groups" is deleted only if is is are empty}
 
 \item{project_dir}{Path to this sequencing run's project directory.}
 }
