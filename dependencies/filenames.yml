@@ -16,6 +16,8 @@ snakefile: "Snakefile"
 ref_genome: "M._tuberculosis_H37Rv_2015-11-13.fasta"
 lineage: "Strain_Classification.tab"
 resistance: "ID_resistance_report.tsv"
+# The same result as one flat table (see io_write_res_table()).
+resistance_table: "ID_resistance_table.tsv"
 mtbseq_statistics: "Mapping_and_Variant_Statistics.tab"
 all_sample_ids: "SampleID_ALL"
 cluster_file: "groups.tab"

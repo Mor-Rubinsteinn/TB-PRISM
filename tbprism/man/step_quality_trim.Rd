@@ -20,4 +20,7 @@ Runs Trimmomatic in paired-end mode on all samples in the project, using
 the trimming parameters defined in \code{config$parameters$trim_param}. Samples
 that already have trimmed files are skipped. Paths to the trimmed files are
 added to the metadata table and written back to \code{sample_info.tsv}.
+With \code{quality_trim_policy: skip} nothing is trimmed, and the raw reads'
+paths are written in the trimmed-file columns instead, so the later steps
+use the raw reads.
 }

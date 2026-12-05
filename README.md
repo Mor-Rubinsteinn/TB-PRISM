@@ -130,9 +130,8 @@ one we recommend.** The image contains R, the `tbprism` package and every
 external tool (MTBseq, Kraken2, Trimmomatic, FastQC, MultiQC, Snakemake,
 bwa, samtools, bcftools, freebayes, SnpEff), at versions that are pinned and
 tested together (see [`docs/TOOLS.md`](docs/TOOLS.md)). You only need Docker
-itself. Installing without Docker means building several R packages from
-source and setting up five conda environments yourself; use it only if you
-can't run Docker.
+itself. Installing without Docker means setting up two conda environments
+yourself, with the same tool versions; use it if you can't run Docker.
 
 Either way, TB-PRISM runs on **Linux** only (see
 [Known limitations](#known-limitations)).
@@ -304,23 +303,21 @@ Things to know about running in Docker:
   semantics, `file.symlink()`, and `parallel::mclapply()` (which forks, and
   silently drops to a single core on Windows). It will not run on Windows
   and has not been tested on macOS.
-- **R** (developed with R ≥ 4.x), the packages listed in
-  [`tbprism/DESCRIPTION`](tbprism/DESCRIPTION), and a compiler toolchain:
-  several of them (`vcfR`, `Biostrings`, `data.table`, `fs`, ...) are built
-  from source.
-- **External command-line tools**, reachable either directly on `PATH` or
-  through `conda run -n <env>` (the environment names are set per tool in
-  [`dependencies/conda_env.yaml`](dependencies/conda_env.yaml)):
-  - [MTBseq](https://github.com/ngs-fzb/MTBseq_source): mapping and variant calling
-  - [Kraken2](https://github.com/DerrickWood/kraken2): taxonomic classification
-  - [Trimmomatic](http://www.usadellab.org/cms/?page=trimmomatic): read trimming
-  - [FastQC](https://www.bioinformatics.babraham.ac.uk/projects/fastqc/) / [MultiQC](https://multiqc.info/): quality reporting
-  - [Snakemake](https://snakemake.readthedocs.io/): runs the resistance-region
-    variant-calling workflow in `snakefiles/`, which calls `bwa`, `samtools`,
-    `bcftools`, `tabix`/`bgzip`, `freebayes` and `snpeff` (with the
-    `Mycobacterium_tuberculosis_h37rv` SnpEff database installed)
+- **conda with mamba** (e.g. [Miniforge](https://github.com/conda-forge/miniforge)).
+  Use `mamba`: conda's own solver can take hours on these environments.
 - **A Kraken2 database**, downloaded as described
-  [above](#download-a-kraken2-database-needed-for-both-options).
+  [above](#download-a-kraken2-database-needed-for-both-options), unless you
+  run without Kraken2 (`--set read_taxonomy_policy=skip`).
+
+Everything else comes in two conda environments, with the versions pinned
+to the ones in the Docker image (see [`docs/TOOLS.md`](docs/TOOLS.md)):
+
+- [`envs/tbprism-tools.yml`](envs/tbprism-tools.yml): R and every R package
+  TB-PRISM uses, plus Kraken2, FastQC, Trimmomatic, MultiQC, Snakemake, bwa,
+  samtools, bcftools, freebayes, htslib and SnpEff. Nothing is compiled.
+- [`envs/bioconda.yml`](envs/bioconda.yml): MTBseq, in its own environment
+  because it needs older samtools, bwa and Java than the rest. The pipeline
+  runs it with `conda run -n bioconda`.
 
 **Steps**
 
@@ -329,20 +326,26 @@ git clone https://github.com/Mor-Rubinsteinn/TB-PRISM.git
 cd TB-PRISM
 ```
 
-```r
-install.packages("remotes")
-remotes::install_local("tbprism", dependencies = TRUE)
+```bash
+mamba env create -f envs/tbprism-tools.yml
+mamba env create -f envs/bioconda.yml
 ```
 
-Then set up the conda environments referenced in `dependencies/conda_env.yaml`
-for the tools run through `conda run`: MTBseq, MultiQC and Snakemake. They are
-sensitive to versions, so use the ready-made specs in `envs/`
-(`conda env create -f envs/bioconda.yml`, etc.), which pin versions known to
-work together. `envs/tbprism-tools.yml` and `envs/trimmomatic.yml` cover the
-remaining tools (Kraken2, FastQC, bwa, samtools, bcftools, freebayes, snpeff,
-Trimmomatic), which the pipeline expects directly on `PATH` rather than via
-`conda run`, so activate those two environments before running the pipeline,
-not just create them.
+```bash
+conda activate tbprism-tools
+```
+
+```bash
+snpEff download -v Mycobacterium_tuberculosis_h37rv
+```
+
+```bash
+R CMD INSTALL tbprism
+```
+
+`snpEff download` fetches the SnpEff genome database, which isn't part of
+the conda package. Activate `tbprism-tools` before every run: the pipeline
+expects its tools on `PATH`.
 
 To use the `tbprism` command from a shell, put it on your `PATH`:
 
@@ -350,8 +353,12 @@ To use the `tbprism` command from a shell, put it on your `PATH`:
 ln -s "$(Rscript -e 'cat(system.file("bin", "tbprism", package = "tbprism"))')" ~/bin/tbprism
 ```
 
-Set `TB_PRISM_CONDA_BIN` if `conda` isn't found when the pipeline runs (see
-[Configuration](#configuration)).
+[`dependencies/conda_env.yaml`](dependencies/conda_env.yaml) names the
+environment each of MTBseq, MultiQC and Snakemake runs in. MultiQC and
+Snakemake are named `multiqc` and `snakemake` there, as in the Docker image;
+when no environment of that name exists, the pipeline runs them from
+`PATH`, that is, from `tbprism-tools`. Set `TB_PRISM_CONDA_BIN` if `conda`
+isn't found when the pipeline runs (see [Configuration](#configuration)).
 
 ### What's already included
 
@@ -399,9 +406,11 @@ list by `load_config()`:
   should handle samples that
   disagree with previous results (`skip` / `replace` / `quit` /
   `ask_user`/`ask_user_all`/`ask_user_onebyone`, depending on the setting).
-  Note that any policy set to `ask_user` makes that step interactive, which
-  will hang if the pipeline is invoked from an unattended batch job/scheduler
-  — set those to a non-interactive value for production/automated use.
+  A policy set to `ask_user` asks during the run. When nobody can answer
+  (an unattended job, or `docker run` without `-i`), the run goes on with a
+  safe default answer and says so in the log; see
+  [Unattended runs](docs/MANUAL.md#6-unattended-runs) for each question's
+  default. To decide them yourself, set the policies before the run.
 
 Four environment variables let a fresh clone be pointed at your own
 machine-specific paths without editing the tracked YAML files:

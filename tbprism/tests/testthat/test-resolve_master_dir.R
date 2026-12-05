@@ -31,3 +31,13 @@ test_that("resolve_master_dir aborts with a clear message for a nonexistent dire
   expect_error(resolve_master_dir(missing_dir))
   expect_true(any(grepl("TB_PRISM_MASTER_DIR", log())))
 })
+
+test_that("TB_PRISM_MASTER_DIR pointing at a missing directory stops the run with a clear message", {
+  missing = file.path(withr::local_tempdir(), "test_master_dir")
+  withr::local_envvar(TB_PRISM_MASTER_DIR = missing)
+  log = local_log_capture()
+  expect_error(load_config(pipeline_dir = system.file(package = "tbprism"),
+                           need_kraken_database = FALSE))
+  expect_true(any(grepl(paste("TB_PRISM_MASTER_DIR is set to", missing), log(), fixed = TRUE)))
+  expect_false(dir.exists(missing))
+})

@@ -94,7 +94,7 @@ io_run_trimmomatic <- function(input_files,
 
     args = c(base_args, shQuote(r1), shQuote(r2), "-baseout", shQuote(tmp_baseout), trim_steps)
 
-    res = io_run_external("TrimmomaticPE", args)
+    res = io_run_external(trimmomatic_cmd(), c(trimmomatic_mode_arg(), args))
     if (res$status != 0) {
       unlink(tmp_files)
       x = c(r1, r2)
@@ -114,3 +114,15 @@ io_run_trimmomatic <- function(input_files,
 }
 
 
+
+# The standalone Trimmomatic and some installs provide `TrimmomaticPE`;
+# bioconda's package (envs/tbprism-tools.yml) provides one `trimmomatic`
+# launcher that takes the mode as its first argument instead. The Docker
+# image adds a TrimmomaticPE wrapper, so both work there.
+trimmomatic_cmd = function() {
+  if (nzchar(Sys.which("TrimmomaticPE")) || !nzchar(Sys.which("trimmomatic")))
+    "TrimmomaticPE" else "trimmomatic"
+}
+trimmomatic_mode_arg = function() {
+  if (trimmomatic_cmd() == "trimmomatic") "PE" else character(0)
+}

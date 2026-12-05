@@ -1,43 +1,60 @@
-# Unlike bioconda.yml/multiqc.yml/snakemake.yml (each invoked explicitly via
-# `conda run -n <env>` from dependencies/conda_env.yaml), the R code has no
-# `env=` mapping at all for these tools - io_run_fastqc(), io_run_kraken2()
-# call "fastqc"/"kraken2" directly, and the Snakefile's own shell: blocks
-# call bwa/samtools/bcftools/freebayes/tabix/bgzip/snpeff directly too. All
-# of them are expected to already be on PATH.
+# Everything TB-PRISM needs, except MTBseq, in one environment: R and every
+# R package tbprism uses, plus Kraken2, FastQC, Trimmomatic, MultiQC,
+# Snakemake, bwa, samtools, bcftools, freebayes, htslib and SnpEff. For an
+# install without Docker:
 #
-# So this env must be ACTIVATED (`conda activate tbprism-tools`), not run
-# via `conda run -n`, before starting R / running the pipeline - creating
-# it alone is not enough. Trimmomatic (io_run_trimmomatic() - also always
-# called with no `env=`) is deliberately NOT here: its bioconda build pins
-# Python <=3.9, which fights any env that also wants a modern Python for
-# something else - see envs/trimmomatic.yml, which needs the same
-# activate-onto-PATH treatment as this one.
+#   mamba env create -f envs/tbprism-tools.yml
+#   mamba env create -f envs/bioconda.yml        # MTBseq, in its own env
+#   conda activate tbprism-tools
+#   snpEff download -v Mycobacterium_tuberculosis_h37rv
+#   R CMD INSTALL tbprism
 #
-# Deliberately unpinned: pinning these to the exact versions this machine
-# happens to have installed doesn't actually solve (confirmed via mamba
-# dry-run - e.g. samtools=1.13 needs an old ncurses that conflicts with a
-# modern Python), because those copies were never installed together as
-# one conda set in the first place (mostly apt, installed separately over
-# time). None of these versions are load-bearing the way MTBseq's
-# samtools 1.6 is (see envs/bioconda.yml) - nothing in the R code or the
-# Snakefile depends on a specific point version of any of these, so
-# letting the solver pick a modern, mutually-compatible set is both
-# correct and far more maintainable.
+# MTBseq can't join: MTBseq 1.0.4 needs samtools 1.6, bwa 0.7.17 and Java 8,
+# while the resistance step uses samtools/bcftools 1.24 and SnpEff 5.4. The
+# pipeline runs it with `conda run -n bioconda` (dependencies/conda_env.yaml).
+# MultiQC and Snakemake are also named there (envs "multiqc" and
+# "snakemake", as in the Docker image); when no env of that name exists, the
+# pipeline runs them from PATH, i.e. from this env.
 #
-# snpeff still needs its Mycobacterium_tuberculosis_h37rv genome database
-# installed separately (`snpeff download Mycobacterium_tuberculosis_h37rv`)
-# and kraken2 needs a database built/downloaded separately (see README) -
-# neither ships with the conda package.
+# The versions are pinned to the ones in the tbprism:dev Docker image
+# (docs/TOOLS.md), so both installs run the same tools. All of them solved
+# together on 2026-12-01 (mamba dry-run). The one difference from the image
+# is Biostrings 2.74.0 (the image has 2.74.1, which bioconda doesn't have).
+# When changing a version, change it in the Dockerfile and docs/TOOLS.md too.
 name: tbprism-tools
 channels:
-  - bioconda
   - conda-forge
+  - bioconda
 dependencies:
-  - kraken2
-  - fastqc
-  - bwa
-  - samtools
-  - bcftools
-  - freebayes
-  - htslib
-  - snpeff
+  # R and Python
+  - r-base=4.4.3
+  - python=3.12
+  # Command-line tools
+  - kraken2=2.17.1
+  - fastqc=0.12.1
+  - trimmomatic=0.39
+  - multiqc=1.18
+  - snakemake=8.11.3
+  - bwa=0.7.19
+  - samtools=1.24
+  - bcftools=1.24
+  - freebayes=1.3.10
+  - htslib=1.24
+  - snpeff=5.4.0c
+  # R packages tbprism imports (tbprism/DESCRIPTION)
+  - r-ape=5.8.1
+  - bioconductor-biostrings=2.74.0
+  - bioconductor-shortread=1.64.0
+  - r-data.table=1.18.6.1
+  - r-dplyr=1.2.1
+  - r-fs=2.1.0
+  - r-logger=0.4.3
+  - r-stringr=1.6.0
+  - r-svdialogs=1.1.2
+  - r-tidyr=1.3.2
+  - r-vcfr=1.16.0
+  - r-yaml=2.3.12
+  # For the tests, and for running bin/tbprism from a checkout
+  - r-testthat=3.3.2
+  - r-withr=3.0.3
+  - r-pkgload=1.5.3

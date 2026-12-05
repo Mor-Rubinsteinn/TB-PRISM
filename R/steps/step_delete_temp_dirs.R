@@ -58,10 +58,7 @@ step_delete_temp_dirs <- function(config,
   
   # If we have NTMs, we may want to use their trimmed files later
   if ("Trimmed" %in% basename(dirs_to_delete)) {
-    kraken_summary_file = file.path(project_dir, 
-                                    config$dirs$this_project$read_taxonomy_dir, 
-                                    config$filenames$kraken_summary$summary_file)
-    kraken_summary = io_read_table(kraken_summary_file)
+    kraken_summary = read_project_kraken_summary(project_dir, config)
     metadatafile = file.path(project_dir,
                              config$filenames$metadata)
     metadata = io_read_table(filename = metadatafile)
@@ -75,7 +72,7 @@ step_delete_temp_dirs <- function(config,
         msg2 = "Do you want to keep their trimmed files:"
         msg3 = paste(metadata$ID[!mtbc$good], collapse ="\n")
         x = ask_user(msg = paste(msg1, msg2, "\n", msg3), 
-                     options = c("Yes", "No", "Quit"))
+                     options = c("Yes", "No", "Quit"), default = "Yes")
         if (x == "Quit") {
           log_abort(step_name = step_name, 
                     msg = paste(msg1, msg3, "User chose to quit.", sep = "\n"))

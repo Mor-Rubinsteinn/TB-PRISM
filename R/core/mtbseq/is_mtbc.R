@@ -17,7 +17,11 @@
 is_mtbc = function(metadata,
                    kraken_summary,
                    kraken_cutoffs) {
-  
+  # No summary: Kraken2 was skipped (read_taxonomy_policy: skip), so the
+  # species was not checked and no sample is excluded for it.
+  if (is.null(kraken_summary))
+    return(list(good = rep(TRUE, nrow(metadata)), failed = rep("", nrow(metadata))))
+
   kraken_summary = id_in_kraken_summary(metadata,
                                   kraken_summary)
   

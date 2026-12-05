@@ -153,7 +153,10 @@ rule annotation:
         'snakemake_logs/annotation/{sample}.log'
     shell:
         '''
-        snpeff -v Mycobacterium_tuberculosis_h37rv {input} > {output} 2> {log}
+        # bioconda's SnpEff is `snpEff`; some installs (and the Docker
+        # image, via a symlink) also have `snpeff`.
+        SNPEFF=$(command -v snpeff || command -v snpEff)
+        "$SNPEFF" -v Mycobacterium_tuberculosis_h37rv {input} > {output} 2> {log}
         '''
 
 rule move:

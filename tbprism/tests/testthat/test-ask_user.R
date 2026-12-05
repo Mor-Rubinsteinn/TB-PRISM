@@ -70,3 +70,31 @@ test_that("ask_user returns a real number-prompt answer given via stdin", {
   result = ask_user(msg = "Enter a number", datatype = "number")
   expect_equal(result, 42)
 })
+
+# 2026-12: without `docker run -i` a run with a question in it stopped
+# ("it just crashed"), e.g. at the default update_policy.resistance:
+# ask_user when a re-run sample's result differed from the stored one.
+# A question with a default now goes on with it, and says so in the log.
+test_that("with a default, an unanswered question returns the default and logs a warning", {
+  testthat::local_mocked_bindings(read_stdin_line = function(prompt) NA_character_)
+  log = local_log_capture()
+  expect_equal(ask_user("Replace?", options = c("No", "Yes"), default = "No"), "No")
+  expect_true(any(grepl("Nobody answered.*Using the default answer: No", log())))
+  expect_equal(ask_user("Sequencing run name?", default = ""), "")
+  expect_true(any(grepl("default answer: \\(blank\\)", log())))
+  expect_equal(ask_user("Sequencing date?", datatype = "date", default = ""), "")
+})
+
+test_that("with a default, a real answer still wins", {
+  testthat::local_mocked_bindings(read_stdin_line = function(prompt) "2")
+  expect_equal(ask_user("Replace?", options = c("No", "Yes"), default = "No"), "Yes")
+})
+
+test_that("an unanswered resistance-update question keeps the stored results", {
+  testthat::local_mocked_bindings(read_stdin_line = function(prompt) NA_character_)
+  local_log_capture()
+  ids = c("S1", "S2", "S3")
+  difflist = list(S1 = "RIF: R -> S", S2 = "INH: S -> R")
+  expect_equal(ask_user_update_resistance(ids, msg = "Results differ for these samples", difflist),
+               "S3")
+})

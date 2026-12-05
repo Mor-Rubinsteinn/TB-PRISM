@@ -7,14 +7,14 @@ the `Dockerfile` since 2026-11-18).
 | Tool | Version in image | Pipeline step | What it does | Pinned? |
 |---|---|---|---|---|
 | FastQC | 0.12.1 | `fastqc` | Per-file read QC | Yes (`Dockerfile`) |
-| MultiQC | 1.18 | `fastqc` | Combines FastQC reports (the QC table that `map` reads) | Yes (`envs/multiqc.yml`) |
+| MultiQC | 1.18 | `fastqc` | Combines FastQC reports (the QC table that `map` reads) | Yes (`envs/multiqc.yml`, `envs/tbprism-tools.yml`) |
 | Trimmomatic | 0.39 | `quality_trim` | Paired-end trimming (`TrimmomaticPE`) | Yes |
 | Kraken2 | 2.17.1 | `read_taxonomy` | Read classification against the Kraken2 database | Yes (`Dockerfile`) |
 | bwa | 0.7.17 (in the `bioconda` env, via MTBseq) | `map` | `bwa mem` alignment to H37Rv | Through MTBseq's environment |
 | samtools | 1.6 (same env) | `map` | sort, index, `rmdup` | Pinned by MTBseq's environment |
 | MTBseq | 1.0.4 (the binary prints "1.0.3") | `mtbseq` | `TBpile`, `TBlist`, `TBvariants`, `TBstats`, `TBstrains` | Yes (`envs/bioconda.yml`) |
 | MTBseq | same | `cluster_detection` | `TBjoin`, `TBamend`, `TBgroups` (SNP-distance clustering) | Yes |
-| Snakemake | 8.11.3 | `resistance` | Runs the variant-calling workflow | Yes (`envs/snakemake.yml`) |
+| Snakemake | 8.11.3 | `resistance` | Runs the variant-calling workflow | Yes (`envs/snakemake.yml`, `envs/tbprism-tools.yml`) |
 | samtools | 1.24 (base env) | `resistance` (Snakefile) | Restricts the BAM to resistance regions, then indexes it | Yes (`Dockerfile`) |
 | freebayes | 1.3.10 | `resistance` (Snakefile) | Variant calling | Yes (`Dockerfile`) |
 | bcftools | 1.24 | `resistance` (Snakefile) | `filter` (QUAL, AO, strand bias) and `norm` | Yes (`Dockerfile`) |
@@ -45,5 +45,9 @@ the `Dockerfile` since 2026-11-18).
 - **Not wired in:** `snakefiles/Snakefile_mapping.smk` and
   `snakefiles/scripts/bam_to_position_table.py` (which needs `pysam`) are in
   the repo, but no R code calls them and `pysam` is not in the image.
+- **Without Docker,** `envs/tbprism-tools.yml` installs the same versions
+  of everything above except MTBseq and its bwa/samtools (in
+  `envs/bioconda.yml`), in one environment. The only difference: Biostrings
+  2.74.0 instead of 2.74.1, which bioconda doesn't have.
 - **Basic Unix tools** are also called: `gzip`, `cp`, `df`, `nproc`, `head`,
   `tail`, `sed` and `bash`.

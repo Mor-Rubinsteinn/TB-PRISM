@@ -300,18 +300,29 @@ sudo chown -R "$(id -u):$(id -g)" /data/tb/master_dir
 
 Some settings make the pipeline **ask you** what to do, for example when a
 sample fails QC. When nobody answers (at once if no terminal is connected,
-as in a scheduled job; otherwise after 5 minutes), the run does this:
+as in a scheduled job or `docker run` without `-i`; otherwise after 5
+minutes), the run goes on with the answer in the last column, and the log
+says which answer it used:
 
 | Question | Setting | If nobody answers |
 |---|---|---|
 | Samples that failed QC: map them anyway? | `mtb_include_policy` | Skips the failed samples |
 | Samples with low coverage: add to the comparative analysis? | `comparative_analysis_include_policy` | Skips them |
 | Sample already in the comparative analysis from another run | `already_in_ca` | Replaces the earlier results (default setting doesn't ask) |
-| Resistance results differ from an earlier run | `update_policy.resistance` | **Stops the run** |
-| Kraken2 results differ from an earlier run | `update_policy.kraken` | **Stops the run** (default setting doesn't ask) |
+| Resistance results differ from an earlier run | `update_policy.resistance` | Keeps the earlier results in `master_dir` (as `skip`); this run's own report still has the new ones |
+| Kraken2 results differ from an earlier run | `update_policy.kraken` | Keeps the earlier results (default setting doesn't ask) |
 | Delete intermediate directories? | `delete_temp_dirs_policy` | Leaves them in place |
-| Keep the trimmed reads of non-tuberculosis samples? | `keep_NTM_trimmed` | **Stops the run** (default setting doesn't ask) |
-| Sequencing date / platform / run name | `seqdate`, `seqplatform`, `seqrun` | **Stops the run** (defaults don't ask) |
+| Keep the trimmed reads of non-tuberculosis samples? | `keep_NTM_trimmed` | Keeps them (default setting doesn't ask) |
+| Sequencing date / platform / run name | `seqdate`, `seqplatform`, `seqrun` | Leaves it blank (defaults don't ask) |
+| `build_mst`: the full-genome comparison will take long; go ahead? | `mst_runtime_warning_minutes` | Runs the full-genome comparison |
+| `remove_sample`: remove these samples? | (always asks) | Cancels; nothing is removed |
+
+The answers used when nobody answers never delete anything or replace
+results already in `master_dir`. Only two questions still stop the run when
+nobody answers, because there is no safe guess: where `master_dir` is and
+where the Kraken2 database is, on the very first run. Set
+`TB_PRISM_MASTER_DIR` and `TB_PRISM_KRAKEN_DB` (the Docker setup in
+section 5 does) and they are never asked.
 
 For unattended runs, decide each of these in advance. Keep the choices in a
 YAML file and pass it to every scheduled run:
@@ -431,6 +442,50 @@ order given, so a later one wins:
 tbprism -p "$RUN" --config strict_qc.yml --set cutoffs.min_cover=35
 ```
 
+### With Docker
+
+`--set` and `--config` go after `tbprism`, exactly as without Docker. With
+the `tbprism-docker` function from [section 5](#5-running-with-docker):
+
+```bash
+# Without Docker
+tbprism -p "$RUN" -i "$RUN/input_files.txt" --set nc=16 --set mtb_include_policy=skip
+
+# With Docker, through the tbprism-docker function
+tbprism-docker -p "$RUN" -i "$RUN/input_files.txt" --set nc=16 --set mtb_include_policy=skip
+```
+
+The same run with a plain `docker run`, spelling out the mounts the
+function adds:
+
+```bash
+docker run --rm -i --shm-size=100g \
+  -v /data/tb/master_dir:/data/tb/master_dir \
+  -v /data/kraken2/k2_standard_08gb:/data/kraken2/k2_standard_08gb \
+  -v /data/sequencer:/data/sequencer:ro \
+  -e TB_PRISM_MASTER_DIR=/data/tb/master_dir \
+  -e TB_PRISM_KRAKEN_DB=/data/kraken2/k2_standard_08gb \
+  tbprism:dev tbprism -p "$RUN" -i "$RUN/input_files.txt" \
+    --set nc=16 --set mtb_include_policy=skip
+```
+
+Here `$RUN` must be inside one of the mounted directories (normally
+`master_dir/seqruns/...`). A `--config` file must be too: the container only
+sees mounted directories, so keep such files in `master_dir` or in the
+directory you run `tbprism-docker` from, which the function mounts:
+
+```bash
+# Without Docker
+tbprism -p "$RUN" -i "$RUN/input_files.txt" --config ~/tb/strict_qc.yml
+
+# With Docker: the file is in the current directory, which tbprism-docker mounts
+cd ~/tb
+tbprism-docker -p "$RUN" -i "$RUN/input_files.txt" --config strict_qc.yml
+```
+
+Quote a `--set` whose name or value has spaces, as without Docker:
+`--set "cutoffs.mtbseq.kraken.species-complex.Mycobacterium tuberculosis complex=85"`.
+
 ### Checking a change before running
 
 `--show-config` prints the settings with your changes applied, and exits
@@ -478,71 +533,186 @@ changes for re-analyses and tests.
 
 ## 8. Settings reference
 
-The settings in `dependencies/parameters.yml`, with their defaults. Names
-are given as used with `--set`.
+Every setting you can change with `--set` or `--config`, with its default.
+Names are given as used with `--set`; settings in `parameters.yml` need no
+prefix, the others start with their file name (`resistance.`, `dirs.`, ...).
+`tbprism --show-config` prints the current values.
 
-**Resources and input**
+### Resources and input
 
-| Setting | Default | Meaning |
+| Setting | Default | What it does |
 |---|---|---|
-| `nc` | `available` | Number of cores: a number, or `available` for all of them |
-| `import_mode` | `symlink` | How raw FASTQ files are brought in: `symlink` or `copy` |
-| `kraken_db_path` | (placeholder) | Kraken2 database; usually set with `TB_PRISM_KRAKEN_DB` |
-| `kraken_db_load` | `memory_map` | How Kraken2 loads the database |
+| `nc` | `available` | Number of cores to use: a number, or `available` for all of them |
+| `import_mode` | `symlink` | How the raw FASTQ files are brought into the run: `symlink` (a link to the original file; saves space) or `copy` (a copy; use when the originals may move or be deleted) |
+| `kraken_db_path` | (placeholder) | The Kraken2 database. Usually set with `TB_PRISM_KRAKEN_DB` instead |
+| `kraken_db_load` | `memory_map` | How Kraken2 reads the database: `memory_map` (copy it into memory once and use it for every sample; faster, needs RAM as large as the database) or `disk` (read it from disk for every sample) |
 
-**Quality control and taxonomy cutoffs**
+### Turning steps off
 
-| Setting | Default | Meaning |
+| Setting | Default | Options |
 |---|---|---|
-| `cutoffs.mtbseq.fastqc.nbase` | `1.5e+08` | Minimum total bases per sample |
-| `cutoffs.mtbseq.fastqc.mingc` / `maxgc` | `63` / `67` | Accepted GC percentage range |
-| `cutoffs.mtbseq.kraken.genus.Mycobacterium` | `90` | Minimum % of reads classified as *Mycobacterium* |
+| `quality_trim_policy` | `run` | `run`: trim the reads with Trimmomatic. `skip`: don't trim; the later steps use the raw reads as they are |
+| `read_taxonomy_policy` | `run` | `run`: classify the reads with Kraken2 and flag samples that are not mostly *M. tuberculosis* complex. `skip`: don't run Kraken2 and don't need a Kraken2 database; every sample is treated as *M. tuberculosis* complex, and the report says the species was "Not checked (Kraken2 skipped)" |
+
+Skipping a step this way is not the same as leaving it out of `--steps`: the
+later steps know it was skipped and use the raw reads or skip the species
+check, instead of looking for files that were never made. Both settings
+change what goes into `master_dir` (untrimmed reads, samples whose species
+was not checked), so the log marks them as warnings (see
+[A warning about shared data](#a-warning-about-shared-data)).
+
+```bash
+# No trimming and no Kraken2
+tbprism -p "$RUN" -i "$RUN/input_files.txt" \
+  --set quality_trim_policy=skip --set read_taxonomy_policy=skip
+tbprism-docker -p "$RUN" -i "$RUN/input_files.txt" \
+  --set quality_trim_policy=skip --set read_taxonomy_policy=skip
+```
+
+### Quality control and taxonomy cutoffs
+
+| Setting | Default | What it does |
+|---|---|---|
+| `cutoffs.mtbseq.fastqc.nbase` | `1.5e+08` | Minimum total number of bases a sample needs |
+| `cutoffs.mtbseq.fastqc.mingc` / `maxgc` | `63` / `67` | Accepted range of GC content, in percent |
+| `cutoffs.mtbseq.kraken.genus.Mycobacterium` | `90` | Minimum % of reads Kraken2 classifies as *Mycobacterium* |
 | `cutoffs.mtbseq.kraken.species-complex.Mycobacterium tuberculosis complex` | `90` | Minimum % of reads classified as *M. tuberculosis* complex |
-| `cutoffs.min_cover` | `25` | Minimum coverage depth for the comparative analysis |
-| `cutoffs.kraken_compare.percentage_diff` / `max_percentge` | `2` / `1` | How different Kraken2 results may be from an earlier run's before they count as changed |
-| `top_taxa.taxonnames`, `top_taxa.taxonsymbols`, `top_taxa.ntop` | | Which taxonomic levels, and how many top taxa per level, go into the taxonomy summary |
+| `cutoffs.min_cover` | `25` | Minimum coverage depth for a sample to join the comparative analysis |
+| `cutoffs.kraken_compare.percentage_diff` | `2` | How many percentage points a sample's Kraken2 result may differ from an earlier run's before it counts as changed |
+| `cutoffs.kraken_compare.max_percentge` | `1` | Taxa below this percentage in both runs are ignored in that comparison |
+| `top_taxa.taxonnames` | `genus, species-complex, species, sub-species` | The taxonomic levels in the taxonomy summary |
+| `top_taxa.taxonsymbols` | `G, G1, S, S1` | Kraken2's codes for those levels, in the same order |
+| `top_taxa.ntop` | `2` | How many top taxa per level the summary lists |
 
-**Trimming (Trimmomatic)**
+A sample that fails a QC cutoff is handled by `mtb_include_policy`, and one
+below `min_cover` by `comparative_analysis_include_policy` (see Decisions,
+below).
 
-| Setting | Default | Meaning |
+### Trimming (Trimmomatic)
+
+| Setting | Default | What it does |
 |---|---|---|
-| `trim_param.HEADCROP` | `17` | Bases removed from the start of each read |
-| `trim_param.SLIDINGWINDOW_Window_length` | `4` | Sliding-window size |
-| `trim_param.SLIDINGWINDOW_quality_cutoff` | `15` | Minimum average quality in the window |
-| `trim_param.MINLEN` | `50` | Minimum read length kept |
+| `trim_param.HEADCROP` | `17` | Number of bases removed from the start of each read |
+| `trim_param.SLIDINGWINDOW_Window_length` | `4` | Size of the sliding window, in bases |
+| `trim_param.SLIDINGWINDOW_quality_cutoff` | `15` | A read is cut where the window's average quality falls below this |
+| `trim_param.MINLEN` | `50` | Reads shorter than this after trimming are dropped |
 
-**Decisions** (see also [Unattended runs](#6-unattended-runs))
+### Decisions
 
-| Setting | Default | Allowed values |
+These settings say what to do when the pipeline meets a choice. Each
+option is listed below. `ask_user` asks you during the run; when nobody
+answers, the run goes on as described in
+[Unattended runs](#6-unattended-runs).
+
+**`mtb_include_policy`** (default `ask_user`): samples that fail the QC or
+species cutoffs above.
+- `skip`: leave them out of mapping and everything after it
+- `takeall`: analyse them anyway
+- `quit`: stop the run
+- `ask_user`: ask which to include
+
+**`comparative_analysis_include_policy`** (default `ask_user`): samples
+below `cutoffs.min_cover`.
+- `skip`: leave them out of the comparative analysis (clusters and trees)
+- `takeall`: add them anyway
+- `quit`: stop the run
+- `ask_user`: ask
+
+**`already_in_ca`** (default `replace`): a sample that is already in the
+comparative analysis from an earlier run.
+- `skip`: keep the earlier data
+- `replace`: use this run's data
+- `ask_user`: ask
+
+**`update_policy.resistance`** (default `ask_user`): a sample's resistance
+result differs from the one already stored in `master_dir`.
+- `skip`: keep the stored result
+- `replace`: store this run's result
+- `quit`: stop the run
+- `ask_user`: show the differences and ask
+
+The run's own report always has this run's result; the policy only decides
+what is stored in `master_dir`.
+
+**`update_policy.kraken`** (default `skip`): the same, for Kraken2 results.
+Same options.
+
+**`delete_temp_dirs_policy`** (default `ask_user`): at the end of the run,
+the large intermediate directories (`Bam`, `GATK_Bam`, `Mpileup`, `Trimmed`,
+`snakemake_logs`, ...).
+- `ask_user`: list them and ask before deleting
+- `auto_confirm`: delete them without asking
+- `skip`: never delete them
+
+**`keep_NTM_trimmed`** (default `TRUE`): when the intermediate directories
+are deleted, whether to keep the trimmed reads of samples that are not
+*M. tuberculosis* complex, for analysing them later with other tools.
+- `TRUE`: keep them
+- `FALSE`: delete them with the rest
+- `ask_user`: ask
+
+**`mst_runtime_warning_minutes`** (default `180`): for `build_mst`, the
+estimated runtime, in minutes, above which it asks before a full-genome
+comparison (and offers the faster draft-level one). `null`: never ask.
+
+### Reports
+
+**`report_res_mutations.first_line_mutations`** (default `no_synonymous`):
+which mutations the sample report lists for first-line drugs.
+- `status`: the resistance prediction only, no mutations
+- `high`: plus mutations with a high probability of resistance (WHO grades 1 and 2)
+- `high_unknown`: plus mutations of unknown effect (grade 3)
+- `no_synonymous`: every mutation except synonymous ones
+- `all`: every mutation
+
+**`report_res_mutations.report_2line`** (default `yes`): whether the report
+includes second-line drugs.
+- `yes`: always
+- `no`: never
+- `high_1line`: only when resistance to a first-line drug is likely
+
+**`report_res_mutations.second_line_mutations`** (default `no_synonymous`):
+as `first_line_mutations`, for second-line drugs.
+
+These change only the sample report (`write_reports`). The resistance
+report and table in `Resistance/` always list every mutation.
+
+**`seqdate`** (default `seqfile_date`): the sequencing date in the report.
+- `seqfile_date`: the date of the raw FASTQ file
+- `skip`: leave it blank
+- `ask_user`: ask
+
+**`seqplatform`** (default `skip`): the sequencing platform.
+- `skip`: leave it blank
+- `ask_user`: ask
+
+**`seqrun`** (default `origdirname`): the sequencing run's name.
+- `origdirname`: the name of the directory the raw FASTQ files are in
+- `skip`: leave it blank
+- `ask_user`: ask
+
+### Other settings in `parameters.yml`
+
+| Setting | Default | What it does |
 |---|---|---|
-| `mtb_include_policy` | `ask_user` | `skip` (leave out samples failing QC), `takeall`, `quit`, `ask_user` |
-| `comparative_analysis_include_policy` | `ask_user` | `skip` (leave out low-coverage samples), `takeall`, `quit`, `ask_user` |
-| `already_in_ca` | `replace` | `skip` (keep earlier results), `replace`, `ask_user` |
-| `update_policy.kraken` | `skip` | `skip` (keep earlier results), `replace`, `quit`, `ask_user` |
-| `update_policy.resistance` | `ask_user` | `skip`, `replace`, `quit`, `ask_user` |
-| `delete_temp_dirs_policy` | `ask_user` | `ask_user`, `auto_confirm` (delete without asking), `skip` (never delete) |
-| `keep_NTM_trimmed` | `TRUE` | `TRUE`, `FALSE`, `ask_user` |
-| `mst_runtime_warning_minutes` | `180` | Estimated minutes above which `build_mst` asks before a full-genome comparison; `null` to never ask |
+| `max_backups.dir_size` | `3000000` | Old versions of the shared tables in `master_dir` are kept as dated backups; the oldest are deleted once a table's backups pass this many bytes |
+| `is_BCG.*` | | Primer positions and thresholds for recognising BCG strains. Change them only if you know the method |
 
-**Reports**
+### Other files
 
-| Setting | Default | Allowed values |
+| Setting | Default | What it does |
 |---|---|---|
-| `report_res_mutations.first_line_mutations` | `no_synonymous` | `status` (resistance only), `high` (+ high-probability mutations), `high_unknown` (+ mutations of unknown effect), `no_synonymous` (all but synonymous), `all` |
-| `report_res_mutations.report_2line` | `yes` | `yes`, `no`, `high_1line` (only when first-line resistance is likely) |
-| `report_res_mutations.second_line_mutations` | `no_synonymous` | as for first line |
-| `seqdate` | `seqfile_date` | `seqfile_date` (date of the raw file), `skip`, `ask_user` |
-| `seqplatform` | `skip` | `skip`, `ask_user` |
-| `seqrun` | `origdirname` | `origdirname` (name of the raw files' directory), `skip`, `ask_user` |
+| `resistance.res_catalog` | `WHO-UCN-TB-2023.5` | The catalog name written in the reports. It doesn't select the catalog: the catalog files are in `dependencies/resistance_catalog/` |
+| `resistance.LoF_grade2.effect` | | Variant effects that count as loss of function |
+| `resistance.LoF_grade2.gene` | | Genes in which a loss-of-function variant is graded "2) Assoc w R - Interim", and for which drugs (WHO catalogue, table 1) |
+| `resistance.highlevel_res` | | Mutations reported as conferring high-level resistance |
+| `drugs.first_line`, `drugs.second_line` | | The drugs reported, by code and name |
+| `dirs.master_dir` | (placeholder) | The master directory. Usually set with `TB_PRISM_MASTER_DIR` instead |
+| `conda_env.mtbseq`, `conda_env.multiqc`, `conda_env.snakemake` | `bioconda`, `multiqc`, `snakemake` | The conda environments these tools are run in. When no environment of that name exists, the tool is run from `PATH` |
 
-**BCG detection** (`is_BCG.*`): primer positions and thresholds used to
-recognise BCG strains. Change these only if you know the method.
-
-The other YAML files hold directory and file names (`dirs.yml`,
-`filenames.yml`, `filename_patterns.yml`), the drug list (`drugs.yml`), the
-resistance catalog settings (`resistance.yml`) and the conda environment
-names (`conda_env.yaml`). They can be changed the same way (for example
-`--set conda_env.snakemake=my_snakemake_env`), but rarely need to be.
+The rest of `dirs.yml`, `filenames.yml` and `filename_patterns.yml` holds
+directory and file names. Changing them for one run would leave the results
+where later runs don't look for them, so leave them alone.
 
 ## 9. Stand-alone steps: trees and removing samples
 
@@ -669,7 +839,7 @@ In the **project directory** (`master_dir/seqruns/<run>`):
 | `Read_taxonomy/` | Kraken2 reports and the top-taxa summary |
 | `Called/`, `Position_Tables/`, `Statistics/`, ... | MTBseq output: variants, coverage, mapping statistics, lineage |
 | `res_region_variants/` | Variants in resistance-related genes |
-| `Resistance/` | Resistance predictions per sample |
+| `Resistance/` | Resistance predictions per sample, in two forms (below) |
 | `Clusters/` | The run's samples' transmission clusters |
 | `Reports/` | **The final report for each sample** |
 | `TB-PRISM_<user>.log` | The log |
@@ -677,6 +847,38 @@ In the **project directory** (`master_dir/seqruns/<run>`):
 
 In **`master_dir`**: the cumulative archives and the comparative-analysis
 pool described in [section 1](#1-how-tb-prism-organises-data).
+
+**Resistance results.** Each sample's resistance prediction is written in
+two forms, in the run's `Resistance/` and in `master_dir/Resistance/`:
+
+- `<ID>_resistance_report.tsv`, for reading: a block per drug, with the
+  drug's prediction and a table of its mutations.
+- `<ID>_resistance_table.tsv`, for programs and spreadsheets: one table,
+  one row per mutation, with the columns `Sample`, `Drug` and `Prediction`
+  followed by the mutation's columns (position, ref, alt, gene,
+  substitution, effect, frequency, coverage, WHO grade, ...). A drug with no
+  mutations has one row with the mutation columns empty. Lines at the top
+  starting with `#` give the sample, the catalog and the pipeline version:
+
+  ```
+  # Resistance table for 24TBS0001
+  # Mutation catalog: WHO-UCN-TB-2023.5
+  # tbprism v0.2.0
+  Sample     Drug        Prediction                                Genomic Position  Ref  ...
+  24TBS0001  Isoniazid   Mutation conferring high level resistance  2155168           C    ...
+  24TBS0001  Isoniazid   Mutation conferring high level resistance  1673425           C    ...
+  24TBS0001  Rifampicin  Mutation conferring resistance             761155            C    ...
+  ```
+
+  Read it with the `#` lines as comments, e.g. in R
+  `read.delim(f, comment.char = "#", check.names = FALSE)`, in Python
+  `pandas.read_csv(f, sep="\t", comment="#")`. Every table has the same
+  columns, so all samples' tables stack into one; for example, in
+  `master_dir/Resistance/`:
+
+  ```bash
+  grep -hv '^#' *_resistance_table.tsv | awk 'NR == 1 || $1 != "Sample"' > all_samples.tsv
+  ```
 
 ## 11. Troubleshooting
 

@@ -47,7 +47,9 @@
 #' @param args Character vector of command-line arguments, one element per
 #'   flag/value (see quoting notes above).
 #' @param env Optional name of a conda environment to run `cmd` inside via
-#'   `conda run -n <env>`; if `NULL` (default), `cmd` is run directly.
+#'   `conda run -n <env>`; if `NULL` (default), `cmd` is run directly. When
+#'   no environment of that name exists and `cmd` is on `PATH`, `cmd` is
+#'   run directly too (the one-environment install, `envs/tbprism-tools.yml`).
 #' @param stdout Passed through to [system2()]; controls how the command's
 #'   standard output is captured/displayed (default `TRUE`).
 #' @param stderr Passed through to [system2()]; controls how the command's
@@ -62,6 +64,13 @@
 io_run_external = function(cmd, args = character(), env = NULL,
                            stdout = TRUE, stderr = TRUE, timeout = 0, 
                            verbose = TRUE) {
+  # A named env that doesn't exist, for a tool that is on PATH, means the
+  # one-environment install (envs/tbprism-tools.yml): run it from PATH.
+  if (!is.null(env) && !conda_env_exists(env) && nzchar(Sys.which(cmd))) {
+    logger::log_info(paste0("No conda environment '", env, "'; running ", cmd,
+                            " from PATH (", Sys.which(cmd), ")."))
+    env = NULL
+  }
   if (!is.null(env)) {
     # Bare "conda" relies on it being on PATH, which system2() does not
     # necessarily inherit the same way an interactive shell does (notably:
@@ -86,8 +95,47 @@ io_run_external = function(cmd, args = character(), env = NULL,
   # specific command can pass one explicitly. On timeout, system2() kills
   # the process and sets a non-zero status (124), so it's picked up below
   # exactly like any other command failure.
-  out = system2(full_cmd, full_args, stdout = stdout, stderr = stderr, timeout = timeout)
+  # With output captured, system2() also warns "running command ... had
+  # status N" for any non-zero exit. The status is returned below and every
+  # caller checks it (MTBseq's exit 1 is often its expected "nothing to do
+  # here", see io_run_mtbseq()), so the warning only alarms users: at the
+  # end of a run R printed it as "Warning messages: ... had status 1".
+  out = withCallingHandlers(
+    system2(full_cmd, full_args, stdout = stdout, stderr = stderr, timeout = timeout),
+    warning = function(w) {
+      if (grepl("had status [0-9]+", conditionMessage(w)))
+        invokeRestart("muffleWarning")
+    })
   status = attr(out, "status")
   if (is.null(status)) status = 0
   list(status = status, output = out, cmd_str = paste(c(cmd, args), collapse = " "))
 }
+
+# The names of the existing conda environments, read once per R session.
+conda_env_names = local({
+  names = NULL
+  function() {
+    if (is.null(names)) {
+      conda = Sys.getenv("TB_PRISM_CONDA_BIN", unset = "conda")
+      out = tryCatch(suppressWarnings(system2(conda, c("env", "list", "--json"),
+                                              stdout = TRUE, stderr = FALSE)),
+                     error = function(e) character(0))
+      prefixes = tryCatch(unlist(conda_env_prefixes(out)), error = function(e) character(0))
+      names <<- unique(c(basename(prefixes), if (length(prefixes)) "base"))
+    }
+    names
+  }
+})
+
+# `conda env list --json` lists env prefixes, one per "envs" array entry;
+# pulled out with a regex so this doesn't need a JSON package.
+conda_env_prefixes = function(json_lines) {
+  json = paste(json_lines, collapse = "")
+  envs = regmatches(json, regexpr('"envs" *: *\\[[^]]*\\]', json))
+  if (length(envs) == 0) return(character(0))
+  regmatches(envs, gregexpr('"/[^"]*"', envs))[[1]] |> gsub(pattern = '"', replacement = "")
+}
+
+#' Does a conda environment of this name exist?
+#' @noRd
+conda_env_exists = function(env) env %in% conda_env_names()

@@ -21,7 +21,7 @@ get_seqrun = function(runby ="",
                    ask_user = "ask_user")
   if (runby == "ask_user") {
     question = "Please enter sequencing run name"
-    filerun = ask_user(msg = question)
+    filerun = ask_user(msg = question, default = "")
   }
   return(filerun)
 }
@@ -49,7 +49,7 @@ get_seqdate = function(dateby ="",
                     ask_user = "ask_user")
   if (dateby == "ask_user") {
     question = "Please enter sequencing date"
-    filedate = ask_user(msg = question,
+    filedate = ask_user(msg = question, default = "",
                         datatype = "date"
     )
   }
@@ -84,7 +84,7 @@ get_seqplatform = function(platformby ="") {
                    ask_user = "ask_user")
   if (platformby == "ask_user") {
     question = "Please enter sequencing platform"
-    filerun = ask_user(msg = question)
+    filerun = ask_user(msg = question, default = "")
   }
   return(filerun)
 }
@@ -175,23 +175,28 @@ sort_table = function(ids,
 
 #' Build the taxonomy columns of the final report from Kraken2 results
 #'
-#' Reads and reorders the Kraken2 summary to match `metadata`'s sample order
+#' Reorders the Kraken2 summary to match `metadata`'s sample order
 #' (see [sort_table()]), extracts the top species/sub-species calls, blanks
 #' the sub-species column for *M. canettii* (its "sub-species" call is not
 #' meaningful/reportable there), and flags samples as possible mixtures (see
 #' [is_mixture()]).
 #'
 #' @param metadata Sample metadata with an `ID` column, in report order.
-#' @param kraken2file Path to the Kraken2 summary results file.
+#' @param kraken The Kraken2 summary table (see
+#'   [read_project_kraken_summary()]), or `NULL` when Kraken2 was skipped,
+#'   in which case every sample's species is "Not checked (Kraken2 skipped)".
 #' @param mix_cutoff Cutoff config passed through to [is_mixture()].
 #' @return A data.frame with `species`, `sub-species`, and `comment`
 #'   columns, one row per `metadata` row.
 #' @noRd
 get_taxonomy_info = function(metadata,
-                             kraken2file,
+                             kraken,
                              mix_cutoff) {
-  kraken = io_read_table(kraken2file)
-  kraken = sort_table(ids = metadata$ID, df = kraken, dfname = kraken2file)
+  # Kraken2 skipped (read_taxonomy_policy: skip): nothing to report.
+  if (is.null(kraken))
+    return(data.frame(species = rep("Not checked (Kraken2 skipped)", nrow(metadata)),
+                      `sub-species` = "", comment = "", check.names = FALSE))
+  kraken = sort_table(ids = metadata$ID, df = kraken, dfname = "Kraken2 summary")
   toptaxa = kraken[c("1st species", "1st sub-species")]
   names(toptaxa) = gsub("1st ", "", names(toptaxa))
   toptaxa$`sub-species`[grep("^Mycobacterium canettii", toptaxa$`sub-species`)] <- ""

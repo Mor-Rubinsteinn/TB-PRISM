@@ -34,9 +34,24 @@ ask_user_no_answer = function(step, msg) {
   ))
 }
 
-ask_user = function(msg, options = NULL, datatype = "text", step = "") {
+# `default`: the answer to use when nobody is there to answer (a run with no
+# terminal attached, e.g. `docker run` without -i, or a batch job). Without
+# one, an unanswered question stops the run (ask_user_no_answer()); with
+# one, the run goes on with that answer and a warning in the log saying so.
+# Questions that change shared results or delete data get the answer that
+# changes nothing.
+ask_user = function(msg, options = NULL, datatype = "text", step = "",
+                    default = NULL) {
 
   msg = paste(msg, collapse = "\n")
+  no_answer = function() {
+    if (is.null(default)) ask_user_no_answer(step, msg)
+    logger::log_warn(paste0(
+      "Nobody answered the question above (no terminal attached; add -i to ",
+      "`docker run` to answer it yourself). Using the default answer: ",
+      if (identical(default, "")) "(blank)" else default))
+    default
+  }
 
   if (!is.null(options)) {
     if (interactive()) {
@@ -54,7 +69,7 @@ ask_user = function(msg, options = NULL, datatype = "text", step = "") {
       cat(msg, "\n")
       for (i in seq_along(options)) cat(i, ":", options[i], "\n")
       answer = read_stdin_line("Enter number: ")
-      if (is.na(answer)) ask_user_no_answer(step, msg)
+      if (is.na(answer)) return(no_answer())
       idx = suppressWarnings(as.integer(answer))
       if (is.na(idx) || idx < 1 || idx > length(options)) stop("Invalid selection.")
       raw = options[idx]
@@ -71,7 +86,7 @@ ask_user = function(msg, options = NULL, datatype = "text", step = "") {
       )
     } else {
       raw = read_stdin_line(paste0(msg, " "))
-      if (is.na(raw)) ask_user_no_answer(step, msg)
+      if (is.na(raw)) return(no_answer())
     }
     value = suppressWarnings(as.Date(raw))
     if (is.na(value)) stop(paste("Expected a date (YYYY-MM-DD), got:", raw))
@@ -85,7 +100,7 @@ ask_user = function(msg, options = NULL, datatype = "text", step = "") {
     )
   } else {
     raw = read_stdin_line(paste0(msg, " "))
-    if (is.na(raw)) ask_user_no_answer(step, msg)
+    if (is.na(raw)) return(no_answer())
   }
   if (is.null(raw)) stop("No input provided.")
 

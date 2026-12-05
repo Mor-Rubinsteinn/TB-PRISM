@@ -258,12 +258,23 @@ load_config <- function(pipeline_dir = system.file(package = "tbprism"),
       log_abort(step_name = "Configuration", msg = paste(
         "master_dir given as an override does not exist:", config$dirs$master_dir))
   }
-  else if (!is.na(master_dir_override))
+  else if (!is.na(master_dir_override)) {
+    # Checked here, not left to the first step that writes there: an
+    # unchecked one surfaced only later, as warnings such as
+    # 'path[1]="/path/to/test_master_dir/Resistance": No such file or directory'.
+    if (!dir.exists(master_dir_override))
+      log_abort(step_name = "Configuration", msg = paste0(
+        "TB_PRISM_MASTER_DIR is set to ", master_dir_override, ", which does ",
+        "not exist. Create it (mkdir -p ", master_dir_override, ") or point ",
+        "TB_PRISM_MASTER_DIR at your existing master_dir."))
     config$dirs$master_dir = master_dir_override
+  }
   else
     config$dirs$master_dir = resolve_master_dir(config$dirs$master_dir)
   
-  if (need_kraken_database) {
+  # With read_taxonomy_policy: skip, the read_taxonomy step doesn't run
+  # Kraken2, so no database is needed (nor asked for).
+  if (need_kraken_database && !kraken_skipped(config)) {
     kraken_db_override = Sys.getenv("TB_PRISM_KRAKEN_DB", unset = NA)
     if (config_overridden(config, "parameters.kraken_db_path")) {
       if (!file.exists(file.path(config$parameters$kraken_db_path, "hash.k2d")))

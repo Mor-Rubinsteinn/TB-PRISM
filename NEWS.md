@@ -1,3 +1,33 @@
+# tbprism (development version)
+
+* Each sample's resistance result is now also written as one flat table,
+  `<ID>_resistance_table.tsv`, next to the resistance report (in the run's
+  `Resistance/` and in `master_dir/Resistance/`): one row per mutation, with
+  `Sample`, `Drug` and `Prediction` columns and run information on `#`
+  lines at the top. The report itself is unchanged.
+* Trimming and Kraken2 can be turned off: `--set quality_trim_policy=skip`
+  (the later steps use the raw reads) and `--set read_taxonomy_policy=skip`
+  (no Kraken2 database needed; the species is reported as not checked).
+* A run with nobody to answer its questions (`docker run` without `-i`, a
+  batch job) no longer stops at a question such as whether to replace a
+  stored resistance result: each question has a safe default answer, which
+  is logged. Only the first-run questions for `master_dir` and the Kraken2
+  database still stop the run.
+* `envs/tbprism-tools.yml` is one conda environment with R, every R package
+  and every tool except MTBseq, pinned to the Docker image's versions, for
+  installing without Docker (MTBseq stays in `envs/bioconda.yml`). MultiQC
+  and Snakemake run from `PATH` when their named environments don't exist,
+  and bioconda's `trimmomatic` and `snpEff` launchers are accepted.
+* No more warnings at the end of a run on a new `master_dir`
+  ("No such file or directory" for `Resistance` and `Taxa_summary_all`) or
+  after MTBseq's expected exit status 1 ("had status 1").
+  `TB_PRISM_MASTER_DIR` pointing at a missing directory now stops the run at
+  once with a clear message.
+* Kraken2's per-read output is written to `/dev/null` by Kraken2 itself; it
+  was being read into memory and discarded.
+* `docs/MANUAL.md` lists every setting with each of its options, with
+  `--set` examples with and without Docker.
+
 # tbprism 0.2.0
 
 * A `Dockerfile` bundles every external tool dependency (MTBseq, Kraken2,

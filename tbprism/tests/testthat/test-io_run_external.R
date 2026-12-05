@@ -17,3 +17,10 @@ test_that("io_run_external kills a hung command once its timeout is exceeded", {
 
   expect_true(result$status != 0)
 })
+
+test_that("a failing command returns its status without R's 'had status' warning", {
+  expect_no_warning(res <- io_run_external("bash", c("-c", shQuote("echo out; exit 1")),
+                                           verbose = FALSE))
+  expect_equal(res$status, 1)
+  expect_equal(res$output[1], "out")
+})
