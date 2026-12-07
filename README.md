@@ -542,6 +542,96 @@ or a nested list.
 - An override of `dirs.master_dir` or `parameters.kraken_db_path` takes
   precedence over `TB_PRISM_MASTER_DIR`/`TB_PRISM_KRAKEN_DB`.
 
+#### Settings you can change
+
+Every setting you can change, with its default and what it affects. Keys are
+as used with `--set`: `parameters.yml` settings need no prefix, the others
+start with their file name (`resistance.`, `drugs.`, `conda_env.`, `dirs.`).
+`tbprism --show-config` prints the current values. The
+[manual](docs/MANUAL.md#8-settings-reference) explains each option in more
+detail.
+
+**Resources and input**
+
+| Setting | Default | What it does |
+|---|---|---|
+| `nc` | `available` | Cores to use: a number, or `available` for all of them |
+| `import_mode` | `symlink` | `symlink`: link the raw FASTQ files (saves space). `copy`: copy them (use when the originals may move) |
+| `kraken_db_path` | placeholder | The Kraken2 database; usually set with `TB_PRISM_KRAKEN_DB` |
+| `kraken_db_load` | `memory_map` | `memory_map`: load the database into memory once and share it between samples (faster, needs RAM as large as the database). `disk`: read it from disk for every sample |
+| `dirs.master_dir` | placeholder | The master directory; usually set with `TB_PRISM_MASTER_DIR` |
+
+**Turning steps off**
+
+| Setting | Default | What it does |
+|---|---|---|
+| `quality_trim_policy` | `run` | `run`: trim with Trimmomatic. `skip`: no trimming; later steps use the raw reads |
+| `read_taxonomy_policy` | `run` | `run`: classify reads with Kraken2 and flag samples that are not mostly *M. tuberculosis* complex. `skip`: no Kraken2 and no database needed; the species is reported as "Not checked (Kraken2 skipped)" |
+
+**Quality control and taxonomy cutoffs**
+
+| Setting | Default | What it does |
+|---|---|---|
+| `cutoffs.mtbseq.fastqc.nbase` | `1.5e+08` | Minimum total bases per sample |
+| `cutoffs.mtbseq.fastqc.mingc`, `.maxgc` | `63`, `67` | Accepted GC content range, in % |
+| `cutoffs.mtbseq.kraken.genus.Mycobacterium` | `90` | Minimum % of reads classified as *Mycobacterium* |
+| `cutoffs.mtbseq.kraken.species-complex.Mycobacterium tuberculosis complex` | `90` | Minimum % of reads classified as *M. tuberculosis* complex |
+| `cutoffs.min_cover` | `25` | Minimum coverage depth to join the comparative analysis |
+| `cutoffs.kraken_compare.percentage_diff` | `2` | Percentage points a sample's Kraken2 result may differ from an earlier run's before it counts as changed |
+| `cutoffs.kraken_compare.max_percentge` | `1` | Taxa below this % in both runs are ignored in that comparison |
+| `top_taxa.taxonnames`, `.taxonsymbols`, `.ntop` | genus, species-complex, species, sub-species; `G, G1, S, S1`; `2` | Taxonomic levels in the taxonomy summary, Kraken2's codes for them, and how many top taxa per level to list |
+
+**Trimming**
+
+| Setting | Default | What it does |
+|---|---|---|
+| `trim_param.HEADCROP` | `17` | Bases removed from the start of each read |
+| `trim_param.SLIDINGWINDOW_Window_length` | `4` | Sliding-window size, in bases |
+| `trim_param.SLIDINGWINDOW_quality_cutoff` | `15` | A read is cut where the window's average quality falls below this |
+| `trim_param.MINLEN` | `50` | Reads shorter than this after trimming are dropped |
+
+**Decisions: what to do when the pipeline meets a choice.** `ask_user` asks
+during the run; with nobody to answer, the run uses a safe default and says
+so in the log ([Unattended runs](docs/MANUAL.md#6-unattended-runs)).
+
+| Setting | Default | Options |
+|---|---|---|
+| `mtb_include_policy` | `ask_user` | Samples failing the QC or species cutoffs: `skip` (leave them out of mapping and later steps), `takeall` (analyse them), `quit`, `ask_user` |
+| `comparative_analysis_include_policy` | `ask_user` | Samples below `cutoffs.min_cover`: `skip` (leave them out of clusters and trees), `takeall`, `quit`, `ask_user` |
+| `already_in_ca` | `ask_user` | Sample already in the comparative analysis from an earlier run: `skip` (keep the earlier data), `replace` (use this run's), `ask_user` (no answer replaces) |
+| `update_policy.resistance` | `ask_user` | Resistance result differs from the one in `master_dir`: `skip` (keep stored), `replace`, `quit`, `ask_user`. The run's own report always has this run's result |
+| `update_policy.kraken` | `skip` | The same for Kraken2 results |
+| `delete_temp_dirs_policy` | `ask_user` | The large intermediate directories at the end of a run: `ask_user` (list and ask), `auto_confirm` (delete), `skip` (keep) |
+| `keep_NTM_trimmed` | `TRUE` | When deleting them, keep the trimmed reads of non-*M. tuberculosis* complex samples: `TRUE`, `FALSE`, `ask_user` |
+| `mst_runtime_warning_minutes` | `180` | `build_mst`: estimated minutes above which it asks before a full-genome comparison; `null` never asks |
+
+**Reports** (these change only the sample report; the `Resistance/` report and table always list every mutation)
+
+| Setting | Default | Options |
+|---|---|---|
+| `report_res_mutations.first_line_mutations` | `no_synonymous` | Mutations listed for first-line drugs: `status` (none, prediction only), `high` (+ high probability of resistance, WHO grades 1-2), `high_unknown` (+ grade 3), `no_synonymous` (all but synonymous), `all` |
+| `report_res_mutations.second_line_mutations` | `no_synonymous` | The same for second-line drugs |
+| `report_res_mutations.report_2line` | `yes` | Report second-line drugs: `yes`, `no`, `high_1line` (only when first-line resistance is likely) |
+| `seqdate` | `seqfile_date` | Sequencing date in the report: `seqfile_date` (date of the FASTQ file), `skip` (blank), `ask_user` |
+| `seqplatform` | `skip` | Sequencing platform: `skip` (blank), `ask_user` |
+| `seqrun` | `origdirname` | Run name: `origdirname` (name of the FASTQ files' directory), `skip` (blank), `ask_user` |
+
+**Other settings**
+
+| Setting | Default | What it does |
+|---|---|---|
+| `max_backups.dir_size` | `3000000` | Old versions of the shared tables in `master_dir` are kept as dated backups; the oldest are deleted once a table's backups pass this many bytes |
+| `is_BCG.*` | | Primer positions and thresholds for recognising BCG strains; change only if you know the method |
+| `resistance.res_catalog` | `WHO-UCN-TB-2023.5` | The catalog name written in the reports; it doesn't select the catalog (the files are in `dependencies/resistance_catalog/`) |
+| `resistance.LoF_grade2.*` | | Variant effects counted as loss of function, and the genes (with their drugs) in which they are graded "2) Assoc w R - Interim" |
+| `resistance.highlevel_res.*` | | Mutations reported as high-level resistance |
+| `drugs.first_line.*`, `drugs.second_line.*` | | The drugs reported, by code and name |
+| `conda_env.mtbseq`, `.multiqc`, `.snakemake` | `bioconda`, `multiqc`, `snakemake` | The conda environments these tools run in; when none of that name exists, the tool runs from `PATH` |
+
+The rest of `dirs.yml`, `filenames.yml` and `filename_patterns.yml` holds
+directory and file names. Changing them for one run would leave results where
+later runs don't look, so leave them alone.
+
 ## Examples
 
 Each example is shown without Docker (`tbprism`) and with Docker
