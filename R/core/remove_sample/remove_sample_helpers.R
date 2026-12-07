@@ -127,8 +127,9 @@ find_sample_removal_targets = function(sample_ids, config) {
   # The sample's report in the cross-run resistance archive.
   res_dir = file.path(master_dir, config$dirs$all$resistance)
   for (id in sample_ids) {
-    f = file.path(res_dir, sub("ID", id, config$filenames$resistance))
-    if (file.exists(f)) files_to_delete = c(files_to_delete, f)
+    f = file.path(res_dir, sub("ID", id, c(config$filenames$resistance,
+                                           config$filenames$resistance_table)))
+    files_to_delete = c(files_to_delete, f[file.exists(f)])
   }
 
   ca_dir = file.path(master_dir, config$dirs$all$comperative_analysis$topdir)

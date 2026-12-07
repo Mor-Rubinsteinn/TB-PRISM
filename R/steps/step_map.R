@@ -63,12 +63,7 @@ step_map <- function(config,
   failed = x$failed # The reason why bad samples failed
 
   # 5. Marking samples not suitable for MTBseq based on kraken2 results
-  kraken_summaryfile = normalizePath(
-    file.path(project_dir,
-              config$dirs$this_project$read_taxonomy_dir,
-              config$filenames$kraken_summary$summary_file))
-
-  kraken_summary = io_read_table(kraken_summaryfile)
+  kraken_summary = read_project_kraken_summary(project_dir, config)
   x = is_mtbc(metadata,
               kraken_summary,
               config$parameters$cutoffs$mtbseq$kraken)

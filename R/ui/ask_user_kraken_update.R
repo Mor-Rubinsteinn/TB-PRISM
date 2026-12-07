@@ -65,7 +65,8 @@ ask_user_kraken_update = function(all_kraken,
   if (length(kraken_compare) > 1)
     options = c(options,
                 "Decide separately for each sample")
-  x = ask_user(msg = msg, options = options, step = kraken_step)
+  x = ask_user(msg = msg, options = options, step = kraken_step,
+               default = "No")
   if (x == "Decide separately for each sample") {
     # A table with samples which only appear in one table, so they will definitly be
     # in the final table
@@ -86,7 +87,8 @@ ask_user_kraken_update = function(all_kraken,
       nomsg = paste(c("The following samples will NOT be replaced in the table of all kraken2 resulsts:",
                       diff_from_old,
                       "Confirm?"), collapse = "\n")
-      x = ask_user(msg = nomsg, options =  c("No", "Yes"), step = kraken_step)
+      x = ask_user(msg = nomsg, options =  c("No", "Yes"), step = kraken_step,
+                   default = "Yes")
       if (x == "No") {
         kraken = ask_user_kraken_update(all_kraken = all_kraken,
                                         new_kraken = new_kraken,
@@ -100,7 +102,8 @@ ask_user_kraken_update = function(all_kraken,
       yesmsg = paste(c("The following samples WILL be replaced in the table of all kraken2 resulsts:",
                        diff_from_old,
                        "Confirm?"), collapse = "\n")
-      x = ask_user(msg = yesmsg, options =  c("No", "Yes"), step = kraken_step)
+      x = ask_user(msg = yesmsg, options =  c("No", "Yes"), step = kraken_step,
+                   default = "No")
       if (x == "No") {
         kraken = ask_user_kraken_update(all_kraken = all_kraken,
                                         new_kraken = new_kraken,

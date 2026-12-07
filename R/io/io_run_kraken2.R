@@ -7,7 +7,8 @@
 #' sample, runs `kraken2 --db <kraken_db_path> --paired [--threads N]
 #' [--memory-mapping] --report <report_file> <R1_trimmed> <R2_trimmed>` via
 #' [io_run_external()]. Kraken2's per-read classification stdout is
-#' discarded (`stdout = FALSE`) since only the `--report` file is needed.
+#' sent to `/dev/null` (`--output /dev/null`) since only the `--report` file
+#' is needed.
 #'
 #' If a run fails while `memory_map` is enabled, memory-mapping is turned
 #' off and the same sample is retried once before giving up - a `kraken2`
@@ -77,15 +78,19 @@ io_run_kraken2 <- function(output_dir,
       args = c(args, "--memory-mapping")
     args = c(args, "--report", shQuote(report_file), shQuote(r1), shQuote(r2))
 
-    # stdout = FALSE discards kraken2's per-read classification output (we
-    # only need the --report file), equivalent to the "> /dev/null" this
-    # replaced.
-    res = io_run_external("kraken2", args, stdout = FALSE, stderr = TRUE)
+    # kraken2's per-read classification output isn't needed (only the
+    # --report file), so kraken2 writes it to /dev/null itself. It used to
+    # be dropped with stdout = FALSE, but R's system2() can't capture stderr
+    # without stdout: it warned "setting stdout = TRUE" and then held every
+    # read's line in memory.
+    args = c("--output", "/dev/null", args)
+    res = io_run_external("kraken2", args, stdout = TRUE, stderr = TRUE)
     if (res$status != 0 & memory_map) {
       logger::log_info("Turning off memory-mapping")
       memory_map = FALSE
-      args = c(base_args, "--report", shQuote(report_file), shQuote(r1), shQuote(r2))
-      res = io_run_external("kraken2", args, stdout = FALSE, stderr = TRUE)
+      args = c("--output", "/dev/null", base_args,
+               "--report", shQuote(report_file), shQuote(r1), shQuote(r2))
+      res = io_run_external("kraken2", args, stdout = TRUE, stderr = TRUE)
     }
     if (res$status != 0) {
       io_rm_from_ram(kraken_db_path)

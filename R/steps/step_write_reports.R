@@ -53,11 +53,7 @@ step_write_reports = function(config,
 
   # 5. Get Taxonomy information
   taxonomy = get_taxonomy_info(metadata,
-                             kraken2file =
-                               normalizePath(
-                                 file.path(project_dir,
-                                         config$dirs$this_project$read_taxonomy_dir,
-                                         config$filenames$kraken_summary$summary_file)),
+                             kraken = read_project_kraken_summary(project_dir, config),
                              mix_cutoff = config$parameters$cutoffs$mtbseq$kraken
   )
   names(taxonomy) = paste("taxonomy", names(taxonomy), sep = "_")

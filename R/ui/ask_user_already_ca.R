@@ -9,7 +9,7 @@
 ask_user_already_ca = function(ids,
                                prev_dir) {
 
-  if (sum(dir.exists(unlist(prev_dir))) == 0)
+  if (length(prev_dir) == 0 || sum(dir.exists(unlist(prev_dir))) == 0)
     return(ids)
 
   ca_step = "Adding new samples to comparative analysis"

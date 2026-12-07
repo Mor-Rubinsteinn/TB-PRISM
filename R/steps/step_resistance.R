@@ -156,8 +156,11 @@ step_resistance <- function(config,
 
   # 13. Compare to previous results, if they exist, and decide (per policy)
   # which samples' results should be written to the shared archive
-  all_res_dir = normalizePath(file.path(config$dirs$master_dir,
-                                    config$dirs$all$resistance))
+  # Created first: on the first run into a new master_dir it doesn't exist
+  # yet, and normalizePath() then warned "No such file or directory".
+  all_res_dir = file.path(config$dirs$master_dir, config$dirs$all$resistance)
+  io_create_dirs(all_res_dir)
+  all_res_dir = normalizePath(all_res_dir)
   # metadata is deliberately left as-is here (not narrowed to `ids`): every
   # sample this run computed a resistance result for still gets its own
   # project-level report below, regardless of whether update policy

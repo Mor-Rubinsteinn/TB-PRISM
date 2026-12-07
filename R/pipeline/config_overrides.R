@@ -33,10 +33,16 @@ config_allowed_values = function() {
     # step_delete_temp_dirs()
     "parameters.delete_temp_dirs_policy"    = c("ask_user", "auto_confirm", "skip"),
     "parameters.keep_NTM_trimmed"           = c("TRUE", "FALSE", "ask_user"),
+    # step_quality_trim(), step_read_taxonomy()
+    "parameters.quality_trim_policy"        = c("run", "skip"),
+    "parameters.read_taxonomy_policy"       = c("run", "skip"),
     # get_seqdate(), get_seqplatform(), get_seqrun()
     "parameters.seqdate"                    = c("skip", "seqfile_date", "ask_user"),
     "parameters.seqplatform"                = c("skip", "ask_user"),
     "parameters.seqrun"                     = c("skip", "origdirname", "ask_user"),
+    # step_read_taxonomy(): memory_map copies the database into RAM; any
+    # other value reads it from disk
+    "parameters.kraken_db_load"             = c("memory_map", "disk"),
     # io_import_files()
     "parameters.import_mode"                = c("symlink", "copy"),
     # drug_res_4_report()
@@ -58,6 +64,7 @@ config_shared_state_prefixes = function() {
     "parameters.is_BCG", "parameters.update_policy",
     "parameters.already_in_ca", "parameters.mtb_include_policy",
     "parameters.comparative_analysis_include_policy",
+    "parameters.quality_trim_policy", "parameters.read_taxonomy_policy",
     "dirs", "filenames", "filename_patterns", "resistance", "drugs")
 }
 

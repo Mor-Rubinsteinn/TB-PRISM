@@ -37,7 +37,8 @@ step_remove_sample = function(config, sample_ids) {
   msg = describe_removal_plan(plan)
   logger::log_info(msg)
 
-  answer = ask_user(msg = msg, options = c("Yes, remove", "No, cancel"), step = step_name)
+  answer = ask_user(msg = msg, options = c("Yes, remove", "No, cancel"), step = step_name,
+                    default = "No, cancel")
   if (answer != "Yes, remove") {
     logger::log_info("Removal cancelled by user.")
     return(invisible())

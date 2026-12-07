@@ -74,7 +74,7 @@ step_build_mst = function(config, sample_ids_file, output_dir, pipeline_dir,
     )
     answer = ask_user(msg = msg,
                       options = c("Full genome (slower, exact)", "Draft-level clustering (faster)"),
-                      step = step_name)
+                      step = step_name, default = "Full genome (slower, exact)")
     use_drafts = answer == "Draft-level clustering (faster)"
   }
 

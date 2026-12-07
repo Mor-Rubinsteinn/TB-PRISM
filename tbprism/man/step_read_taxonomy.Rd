@@ -21,4 +21,6 @@ Samples with existing Kraken2 reports are skipped. Optionally loads the
 Kraken database into a RAM-disk for faster repeated queries. Summarises the
 most abundant taxa per sample and updates the project-wide taxonomy summary
 file, respecting the update policy in \code{config$parameters$update_policy$kraken}.
+With \code{read_taxonomy_policy: skip}, Kraken2 is not run and the later steps
+treat every sample as M. tuberculosis complex.
 }

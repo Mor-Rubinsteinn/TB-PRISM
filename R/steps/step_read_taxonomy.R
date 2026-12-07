@@ -5,6 +5,8 @@
 #' Kraken database into a RAM-disk for faster repeated queries. Summarises the
 #' most abundant taxa per sample and updates the project-wide taxonomy summary
 #' file, respecting the update policy in `config$parameters$update_policy$kraken`.
+#' With `read_taxonomy_policy: skip`, Kraken2 is not run and the later steps
+#' treat every sample as M. tuberculosis complex.
 #'
 #' @param config Named list of pipeline configuration loaded from the YAML
 #'   files in `inst/dependencies/` (see [load_config()]).
@@ -21,6 +23,21 @@ step_read_taxonomy <- function(config,
   metadatafile = file.path(project_dir,
                            config$filenames$metadata)
   metadata = io_read_table(filename = metadatafile)
+
+  # Kraken2 turned off (read_taxonomy_policy: skip): no reports, no summary,
+  # and nothing added to master_dir's table of all Kraken2 results. The
+  # later steps then treat every sample as M. tuberculosis complex (see
+  # read_project_kraken_summary()).
+  if (kraken_skipped(config)) {
+    logger::log_info(paste("Kraken2 skipped (read_taxonomy_policy: skip):",
+                           "the species is not checked, and every sample is",
+                           "treated as M. tuberculosis complex."))
+    metadata$kraken_report_file = ""
+    metadata$top_species = ""
+    io_write_tsv(metadata, metadatafile)
+    logger::log_info("\n")
+    return(invisible(metadata))
+  }
 
   # 2. Validate inputs
   input_files <- io_list_input_files(c(metadata$R1_trimmed, metadata$R2_trimmed),
@@ -143,11 +160,15 @@ step_read_taxonomy <- function(config,
   # This whole read-modify-write sequence is locked because kraken_all_file
   # is shared across every project's pipeline run: without the lock, two
   # runs updating it concurrently could interleave writes and corrupt it.
+  # The directory is created first and the file may not exist yet, both on
+  # the first run into a new master_dir, where normalizePath() otherwise
+  # warned "No such file or directory".
+  kraken_all_dir = file.path(config$dirs$master_dir, config$dirs$all$kraken_summary)
+  io_create_dirs(kraken_all_dir)
   kraken_all_file = normalizePath(
-    file.path(
-      normalizePath(
-        file.path(config$dirs$master_dir, config$dirs$all$kraken_summary)),
-      config$filenames$kraken_summary$summary_all_file))
+    file.path(normalizePath(kraken_all_dir),
+              config$filenames$kraken_summary$summary_all_file),
+    mustWork = FALSE)
 
   io_with_lock(kraken_all_file, function() {
     #   11.a.  Reading the file with kraken results from all sequencing runs.

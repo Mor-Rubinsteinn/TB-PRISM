@@ -36,7 +36,8 @@ ask_user_update_resistance = function(ids,
 
   }
   
-  x = ask_user(msg = paste(c(msg, difflist_msg, add2msg), collapse = "\n\n"), options = options, step = res_step)
+  x = ask_user(msg = paste(c(msg, difflist_msg, add2msg), collapse = "\n\n"), options = options, step = res_step,
+               default = "No")
   if (x == "Decide separately for each sample") {
     for (id in difflist_id) {
       samples2take = c(samples2take,
@@ -51,7 +52,8 @@ ask_user_update_resistance = function(ids,
                             "resistance results from all runs"),
                       difflist_id,
                       "Confirm?"), collapse = "\n")
-      x = ask_user(msg = nomsg, options =  c("No", "Yes"), step = res_step)
+      x = ask_user(msg = nomsg, options =  c("No", "Yes"), step = res_step,
+                   default = "Yes")
       if (x == "No") {
         samples2take = ask_user_update_resistance(ids = ids,
                                                  msg = msg,
@@ -66,7 +68,8 @@ ask_user_update_resistance = function(ids,
                               "resistance results from all runs"),
                        difflist_id,
                        "Confirm?"), collapse = "\n")
-      x = ask_user(msg = yesmsg, options =  c("No", "Yes"), step = res_step)
+      x = ask_user(msg = yesmsg, options =  c("No", "Yes"), step = res_step,
+                   default = "No")
       if (x == "No") {
         samples2take = ask_user_update_resistance(ids = ids,
                                                   msg = msg,

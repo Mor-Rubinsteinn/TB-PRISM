@@ -47,3 +47,16 @@ test_that("already_in_ca_decide 'skip' excludes samples already present", {
 
   expect_equal(result$ID, "S2")
 })
+
+test_that("already_in_ca defaults to ask_user in the shipped parameters.yml", {
+  params = yaml::read_yaml(system.file("dependencies", "parameters.yml",
+                                       package = "tbprism"))
+  expect_identical(params$already_in_ca, "ask_user")
+})
+
+test_that("ask_user_already_ca keeps every sample, without asking, when prev_dir is empty", {
+  testthat::local_mocked_bindings(read_stdin_line = function(prompt, timeout_sec = 300)
+    stop("should not ask"))
+  expect_identical(ask_user_already_ca(ids = c("S1", "S2"), prev_dir = list()),
+                   c("S1", "S2"))
+})

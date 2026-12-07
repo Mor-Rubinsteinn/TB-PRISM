@@ -527,6 +527,12 @@ write_project_resistance_reports = function(metadata, resistance, res_dir,
                         druglist = druglist,
                         res_catalog = config$resistance$res_catalog,
                         pipeline_dir = pipeline_dir)
+    io_write_res_table(resistance = resistance[[id]],
+                       tablefile = file.path(res_dir, sub("ID", id, config$filenames$resistance_table)),
+                       samplename = id,
+                       druglist = druglist,
+                       res_catalog = config$resistance$res_catalog,
+                       pipeline_dir = pipeline_dir)
   }
 }
 
@@ -556,13 +562,19 @@ write_master_resistance_reports = function(ids, resistance, all_res_dir,
   for (id in ids) {
     f = file.path(all_res_dir,
                     sub("ID", id, config$filenames$resistance))
-    io_with_lock(f, function()
+    io_with_lock(f, function() {
       io_write_res_report(resistance = resistance[[id]],
                           resistancefile = f,
                           samplename = id,
                           druglist = druglist,
                           res_catalog = config$resistance$res_catalog,
                           pipeline_dir = pipeline_dir)
-    )
+      io_write_res_table(resistance = resistance[[id]],
+                         tablefile = file.path(all_res_dir, sub("ID", id, config$filenames$resistance_table)),
+                         samplename = id,
+                         druglist = druglist,
+                         res_catalog = config$resistance$res_catalog,
+                         pipeline_dir = pipeline_dir)
+    })
   }
 }

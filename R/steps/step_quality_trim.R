@@ -4,6 +4,9 @@
 #' the trimming parameters defined in `config$parameters$trim_param`. Samples
 #' that already have trimmed files are skipped. Paths to the trimmed files are
 #' added to the metadata table and written back to `sample_info.tsv`.
+#' With `quality_trim_policy: skip` nothing is trimmed, and the raw reads'
+#' paths are written in the trimmed-file columns instead, so the later steps
+#' use the raw reads.
 #'
 #' @param config Named list of pipeline configuration loaded from the YAML
 #'   files in `inst/dependencies/` (see [load_config()]).
@@ -27,6 +30,18 @@ step_quality_trim <- function(config,
   # 2. get metadata
   metadata = io_read_table(file.path(project_dir,
                                      config$filenames$metadata))
+
+  # Trimming turned off (quality_trim_policy: skip): the later steps read
+  # the reads from the R1_trimmed/R2_trimmed columns, so point those at the
+  # raw reads and stop here.
+  if (identical(config$parameters$quality_trim_policy, "skip")) {
+    logger::log_info("Trimming skipped (quality_trim_policy: skip): the raw reads are used as they are.")
+    metadata$R1_trimmed = metadata$R1_raw_file
+    metadata$R2_trimmed = metadata$R2_raw_file
+    io_write_tsv(metadata, file.path(project_dir, config$filenames$metadata))
+    logger::log_info("\n")
+    return(invisible(metadata))
+  }
   
   # 3. Create results directory
   trimmed_dir = file.path(project_dir, 

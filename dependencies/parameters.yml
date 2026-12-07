@@ -9,14 +9,34 @@ nc: "available"
  # and always run the full-genome comparison.
 mst_runtime_warning_minutes: 180
 
+# Whether to quality-trim the reads with Trimmomatic (step quality_trim).
+# Can have the following values:
+#    run - trim the reads (default); the later steps use the trimmed reads
+#    skip - don't trim; the later steps use the raw reads as they are
+quality_trim_policy: "run"
+
 trim_param:
   HEADCROP: 17
   SLIDINGWINDOW_Window_length: 4
   SLIDINGWINDOW_quality_cutoff: 15
   MINLEN: 50
 
+# Whether to classify the reads with Kraken2 (step read_taxonomy).
+# Can have the following values:
+#    run - run Kraken2 (default); samples whose reads are not mostly
+#          M. tuberculosis complex are flagged (see cutoffs.mtbseq.kraken
+#          and mtb_include_policy)
+#    skip - don't run Kraken2 and don't need a Kraken2 database. The species
+#           is then not checked: every sample is treated as M. tuberculosis
+#           complex, and the report says "Not checked (Kraken2 skipped)".
+read_taxonomy_policy: "run"
+
 kraken_db_path: "/path/to/kraken2_db"
 
+# How Kraken2 reads its database:
+#    memory_map - copy it into RAM (/dev/shm) once and use that copy for every
+#                 sample (only when there is more than one sample)
+#    disk - read it from disk for every sample (slower, needs less memory)
 kraken_db_load: "memory_map"
 
 top_taxa:
@@ -66,8 +86,9 @@ update_policy:
  #    skip - keep previous results
  #    replace - replace previous results with new ones
  #    quit - quit and report error
- #    ask_user - let user decide
-already_in_ca: "replace"
+ #    ask_user - let user decide (default); if nobody answers within 5 minutes
+ #               (or there is no terminal attached), the run replaces them
+already_in_ca: "ask_user"
 
  # What to do when a sample does not meet creteria for including in MTBseq.
  # Can have the following values:
