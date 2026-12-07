@@ -1,5 +1,10 @@
 # tbprism (development version)
 
+* When a question has a fallback answer (`mtb_include_policy`,
+  `comparative_analysis_include_policy`, `already_in_ca` set to `ask_user`)
+  and nobody answers, the log now shows one warning saying what the run does
+  instead. It used to show an error and an "--Abort" line first, as if the
+  run had stopped.
 * `already_in_ca` now defaults to `ask_user`: when samples being added to
   the comparative analysis are already there from an earlier run, the run
   lists them and asks whether to replace them. With no answer it replaces

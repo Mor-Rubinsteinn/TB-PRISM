@@ -18,6 +18,11 @@
 # they already did before ask_user() could ask over stdin at all. Every
 # other call site doesn't catch this class, so it still propagates up and
 # aborts exactly as before.
+#
+# The condition is signalled once first as a plain condition (not an error),
+# so that a call site with a fallback catches it before anything is logged
+# and logs its own single warning saying what it does instead. Only when
+# nobody catches it does this log the error and the abort line, and stop.
 ask_user_no_answer = function(step, msg) {
   full_msg = paste0(
     "This step needs a human decision, but nobody answered:\n", msg,
@@ -26,11 +31,16 @@ ask_user_no_answer = function(step, msg) {
     " terminal) so there's a real stdin to answer from, or set",
     " the relevant policy parameter in parameters.yml to a",
     " non-interactive value.")
+  call = sys.call(-1)
+  signalCondition(structure(
+    class = c("tbprism_ask_user_no_answer", "condition"),
+    list(message = full_msg, call = call)
+  ))
   logger::log_error(full_msg)
   logger::log_info(paste("--Abort", step, "---\n \n "))
   stop(structure(
     class = c("tbprism_ask_user_no_answer", "error", "condition"),
-    list(message = full_msg, call = sys.call(-1))
+    list(message = full_msg, call = call)
   ))
 }
 

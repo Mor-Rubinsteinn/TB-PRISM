@@ -98,3 +98,41 @@ test_that("an unanswered resistance-update question keeps the stored results", {
   expect_equal(ask_user_update_resistance(ids, msg = "Results differ for these samples", difflist),
                "S3")
 })
+
+test_that("a caller with a fallback gets the unanswered question before any error or abort is logged", {
+  testthat::local_mocked_bindings(read_stdin_line = function(prompt, timeout_sec = 300) NA_character_)
+  log = local_log_capture()
+  x = tryCatch(ask_user(msg = "Replace them?", options = c("No", "Yes"), step = "Some step"),
+               tbprism_ask_user_no_answer = function(e) "fallback")
+  expect_equal(x, "fallback")
+  expect_false(any(grepl("nobody answered|Abort", log())))
+})
+
+test_that("with no fallback an unanswered question still logs the error and the abort line", {
+  testthat::local_mocked_bindings(read_stdin_line = function(prompt, timeout_sec = 300) NA_character_)
+  log = local_log_capture()
+  err = tryCatch(ask_user(msg = "Replace them?", options = c("No", "Yes"), step = "Some step"),
+                 error = function(e) e)
+  expect_s3_class(err, "tbprism_ask_user_no_answer")
+  expect_true(any(grepl("nobody answered", log())))
+  expect_true(any(grepl("Abort Some step", log())))
+})
+
+test_that("a generic error handler doesn't swallow the unanswered question before it is logged", {
+  testthat::local_mocked_bindings(read_stdin_line = function(prompt, timeout_sec = 300) NA_character_)
+  log = local_log_capture()
+  tryCatch(ask_user(msg = "Replace them?", options = c("No", "Yes"), step = "Some step"),
+           error = function(e) NULL)
+  expect_true(any(grepl("nobody answered", log())))
+})
+
+test_that("an unanswered already_in_ca question logs one warning and no error", {
+  testthat::local_mocked_bindings(read_stdin_line = function(prompt, timeout_sec = 300) NA_character_)
+  log = local_log_capture()
+  d = withr::local_tempdir()
+  x = already_in_ca_decide(metadata = data.frame(ID = c("S1", "S2"), LibNumber = "L1"),
+                           prev_dir = list(S1 = d, S2 = d), already_in_ca = "ask_user")
+  expect_equal(x$ID, c("S1", "S2"))
+  expect_false(any(grepl("ERROR|Abort", log())))
+  expect_true(any(grepl("replacing the previous", log())))
+})
