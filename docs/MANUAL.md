@@ -261,17 +261,22 @@ when `master_dir` itself belongs to `root`. For a command that needs no
 `master_dir`, give your user directly:
 
 ```bash
-docker run --rm --user "$(id -u):$(id -g)" tbprism:dev tbprism --help
+docker run --rm -i --user "$(id -u):$(id -g)" tbprism:dev tbprism --help
 ```
 
-To share `master_dir` with colleagues, give it a common group once, and
-make new files inherit that group:
+To share `master_dir` with colleagues, keep it in a directory shared
+through a group (one with the setgid bit, such as `/data/sharedfolder`,
+group `users`), or set up an existing one once:
 
 ```bash
-sudo chgrp -R lab /data/tb/master_dir          # "lab": your group
-sudo chmod -R g+w /data/tb/master_dir
+sudo chgrp -R users /data/tb/master_dir        # "users": your group
+sudo chmod -R g+rwX /data/tb/master_dir
 sudo find /data/tb/master_dir -type d -exec chmod g+s {} +
 ```
+
+Everything TB-PRISM then creates there belongs to that group, which can
+read and write it, with or without Docker. See the
+[README](../README.md#sharing-master_dir-with-a-group).
 
 Other choices, as `-e` options to `docker run`:
 
