@@ -162,7 +162,7 @@ find_sample_removal_targets = function(sample_ids, config) {
       }
     }
 
-    zerosnp_file = file.path(dlevel_dir, "Clusters_0SNPs", config$filenames$cluster_file)
+    zerosnp_file = file.path(dlevel_dir, "Isogenic_groups", config$filenames$cluster_file)
     row_removals[[paste0("0-SNP cluster table (", level, ")")]] =
       list(file = zerosnp_file, id_column = "id")
   }

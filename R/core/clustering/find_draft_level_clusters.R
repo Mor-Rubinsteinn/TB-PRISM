@@ -36,7 +36,7 @@
 #'   this is an input, an output that may be deleted in future runs, or a
 #'   final output).
 #' @param groupfile_name File name of the persisted 0-SNP cluster cache
-#'   (`Clusters_0SNPs/<groupfile_name>` under `draft_table$dir`).
+#'   (`Isogenic_groups/<groupfile_name>` under `draft_table$dir`).
 #' @param n_cores Number of cores to use for the comparison.
 #' @param ambigous_file File name of this draft level's ambiguous/uncovered
 #'   positions table (under `draft_table$dir`).
@@ -65,7 +65,7 @@ find_draft_level_clusters = function(pgroup,
   #                        "of samples, which were found to be identical in", 
   #                        "the current draft level in previous runs."))
   
-  clusterdir0 = file.path(draft_table$dir, "Clusters_0SNPs")
+  clusterdir0 = file.path(draft_table$dir, "Isogenic_groups")
   io_create_dirs(clusterdir0)
   prev_group0_file = file.path(clusterdir0, 
                                groupfile_name)
