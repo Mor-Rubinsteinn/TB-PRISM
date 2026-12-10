@@ -26,7 +26,7 @@ all:
       SNPs3500: "draft_3500SNPs"
       SNPs30k: "draft_30kSNPs"
       SNPs150k: "draft_150kSNPs"
-    Clusters_0SNPs: "Clusters_0SNPs"
+    Isogenic_groups: "Isogenic_groups"
     Clusters: "Clusters"
 mtbseq:
   called: "Called"

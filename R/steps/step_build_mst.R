@@ -79,9 +79,14 @@ step_build_mst = function(config, sample_ids_file, output_dir, pipeline_dir,
   }
 
   if (!use_drafts) {
+    project_name = paste("mst", Sys.Date(), sep = "_") 
+    while (file.exists())
+    
+    
+    
     write_mst_outputs(sample_id = sample_id, draft_row = fg_row,
                       mtbseq_steps = mtbseq_steps, output_dir = output_dir,
-                      project_name = paste("mst", Sys.Date(), sep = "_"), 
+                      project_name = set_project_name(draft_dir = fg_row$dir), 
                       suffix = "", n_cores = n_cores, project_dir = project_dir)
     return(invisible())
   }
@@ -100,11 +105,30 @@ step_build_mst = function(config, sample_ids_file, output_dir, pipeline_dir,
                      paste(this_sample_id$id, collapse = ", "))
     write_mst_outputs(sample_id = this_sample_id, draft_row = fg_row,
                       mtbseq_steps = mtbseq_steps, output_dir = output_dir,
-                      project_name = paste("mst", Sys.Date(), g, sep = "_"), suffix = paste0("_", g),
+                      project_name = paste(set_project_name(draft_dir = fg_row$dir), g, sep = "_"), 
+                      suffix = paste0("_", g),
                       n_cores = n_cores, project_dir = project_dir)
   }
   invisible(NULL)
 }
+
+
+set_project_name = function(draft_dir) {
+  project_name = paste("mst", Sys.Date(), sep = "_")
+  l = list.files(draft_dir, pattern = paste(project_name, "sampleid", sep = "_"))
+  while (length(l) > 0)
+    project_name = paste("mst", format(Sys.time(), "%Y-%m-%d_%H%M%S"), sep = "_")
+  good = c(Joint = FALSE, Amend = FALSE, Groups = FALSE)
+  while(any(!good)) {
+    project_name = paste("mst", format(Sys.time(), "%Y-%m-%d_%H%M%S"), sep = "_")
+    for (mydir in file.path(draft_dir, names(good))) {
+      l = list.files(mydir, pattern = paste0(project_name, "_joint_cf"))
+      good[basename(mydir)] = (length(l) == 0)
+    }
+  }
+  return(project_name)
+}
+
 
 # Computes one distance matrix + Newick tree for one group of samples and
 # writes both to output_dir.
@@ -113,7 +137,7 @@ write_mst_outputs = function(sample_id, draft_row, mtbseq_steps, output_dir,
   mat = get_dist_matrix(sample_id = sample_id,
                         draftdir = draft_row$dir,
                         ref = draft_row$reference_name,
-                        project_name = project_name,
+                        project_name = project_name(draft_row$dir),
                         window = draft_row$window,
                         maxdist = draft_row$maxdist,
                         output_steps = mtbseq_steps[mtbseq_steps$comperative_analysis == "output", ],

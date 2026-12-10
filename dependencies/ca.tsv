@@ -7,5 +7,5 @@ Joint	joint	<project>_joint_cf4_cr4_fr75_ph4_samples<nsamples>.tab	output	TBjoin
 Amend	amend	<project>_joint_cf4_cr4_fr75_ph4_samples<nsamples>_amended.tab	output	TBamend	TBamend
 Groups	matrix	<project>_joint_cf4_cr4_fr75_ph4_samples<nsamples>_amended_u95_phylo_w[0-9]+.matrix$	output	TBgroups	TBgroups
 Groups	groups	<project>_joint_cf4_cr4_fr75_ph4_samples<nsamples>_amended_u95_phylo_w[0-9]+_d[0-9]+.groups	output	TBgroups	TBgroups
-Clusters_0SNPs	clusters	groups.tab	final_output		
-Clusters_0SNPs	clusters_w_date	groups_<date>.tab	final_output		
+Isogenic_groups	clusters	groups.tab	final_output		
+Isogenic_groups	clusters_w_date	groups_<date>.tab	final_output		

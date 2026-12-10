@@ -87,7 +87,7 @@ estimate_runtime_minutes = function(n_samples, draft_row) {
 #' cluster (which is now small, so that comparison is cheap).
 #'
 #' Note: [find_draft_level_clusters()] also updates each draft level's
-#' shared `Clusters_0SNPs` cache (a record of which samples are known to be
+#' shared `Isogenic_groups` cache (a record of which samples are known to be
 #' genuinely identical at that level) - that's a deliberate, useful side
 #' effect shared with the main pipeline's own `step_find_clusters()`, not
 #' something specific to this one call.

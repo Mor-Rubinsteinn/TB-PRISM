@@ -21,7 +21,7 @@ the `Dockerfile` since 2026-11-18).
 | htslib (`bgzip`, `tabix`) | 1.24 | `resistance` (Snakefile) | Compresses and indexes the VCFs | Yes (`Dockerfile`) |
 | SnpEff | 5.4.0c, database `Mycobacterium_tuberculosis_h37rv` | `resistance` (Snakefile) | Annotates variants | Yes (`Dockerfile`) |
 | R | 4.4.3 | all steps | Runs tbprism 0.2.0 | Yes (`r-base=4.4.3`, `Dockerfile`) |
-| Java | 25.0.2 (base and trimmomatic envs); 1.8.0 (`bioconda` env) | `quality_trim`, `fastqc`, `mtbseq`, SnpEff | Runtime for those tools | Follows the tools |
+| Java | 27.0.1.1 (`trimmomatic` env, the `java` on `PATH`); 25.0.2 (base env); 1.8.0 (`bioconda` env) | `quality_trim`, `fastqc`, `mtbseq`, SnpEff | Runtime for those tools | No: follows the tools |
 
 ## Notes
 
@@ -29,9 +29,19 @@ the `Dockerfile` since 2026-11-18).
   `samtools rmdup` itself (`io_run_bwa_dedup()`) and writes `*.gatk.bam`
   directly. The GATK 3.8 and Picard 3.0.0 that sit in MTBseq's environment are
   not run, and neither are MTBseq's own `TBbwa` and `TBrefine`.
-- **Two samtools in the image.** `map` uses 1.6 inside MTBseq's environment
-  (MTBseq needs it); the resistance Snakefile uses 1.24 from the base
-  environment.
+- **Two samtools and two bwa in the image.** `map` uses samtools 1.6 and bwa
+  0.7.17 inside MTBseq's environment (MTBseq needs them); the resistance
+  Snakefile uses samtools 1.24 from the base environment. The base
+  environment also has bwa 0.7.19, which is only used to index the reference
+  when the image is built. A bare `samtools --version` in the image shows 1.24.
+- **Which Java runs what.** Three Javas are installed: 1.8.0 in the `bioconda`
+  env (MTBseq, GATK, Picard), 25.0.2 in the base env, and 27.0.1.1 in the
+  `trimmomatic` env. That env comes first on `PATH` in the image, so the
+  `java` that FastQC and Trimmomatic find is 27.0.1.1. None of the Javas is
+  pinned.
+- **Versions the programs print differ from the package versions.** MTBseq
+  1.0.4 prints "1.0.3", SnpEff 5.4.0c prints "5.4c", and bwa prints
+  "0.7.17-r1188" and "0.7.19-r1273".
 - **R packages of note:** vcfR 1.16.0, Biostrings 2.74.1, ShortRead 1.64.0,
   data.table 1.18.6.1, logger 0.4.3. The rest are listed in
   `tbprism/DESCRIPTION`.
