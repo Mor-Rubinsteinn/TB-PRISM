@@ -174,7 +174,7 @@ about 8 GB of disk space for the image, and the Kraken2 database
 **1. Build the image** (once, and again after updating the repository):
 
 ```bash
-git clone https://github.com/Mor-Rubinsteinn/TB-PRISM.git
+git clone https://github.com/PHLTA/TB-PRISM.git
 cd TB-PRISM
 docker build -t tbprism:dev .
 ```
@@ -322,7 +322,7 @@ to the ones in the Docker image (see [`docs/TOOLS.md`](docs/TOOLS.md)):
 **Steps**
 
 ```bash
-git clone https://github.com/Mor-Rubinsteinn/TB-PRISM.git
+git clone https://github.com/PHLTA/TB-PRISM.git
 cd TB-PRISM
 ```
 

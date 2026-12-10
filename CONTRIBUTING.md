@@ -7,7 +7,7 @@ PR.
 
 ## Reporting a bug
 
-Open a [GitHub Issue](https://github.com/Mor-Rubinsteinn/TB-PRISM/issues)
+Open a [GitHub Issue](https://github.com/PHLTA/TB-PRISM/issues)
 with:
 
 - What you ran (which step/function, or `run_pipeline()`) and what you
